@@ -1,15 +1,11 @@
+import { redirect } from "next/navigation";
+
 /**
  * Dashboard Root Page
  *
- * Redirects users to their role-specific dashboard:
- * - ADMIN/SUPERVISOR -> /overview
- * - TEACHER -> /my-circle
- * - EXAMINER -> /exams
- * - STUDENT -> /student-portal
+ * Middleware handles role-based redirects for authenticated users.
+ * Unauthenticated users are sent to login.
  */
-
-import DashboardRedirect from "./_components/dashboard-redirect";
-
 export default function DashboardRootPage() {
-  return <DashboardRedirect />;
+  redirect("/login");
 }

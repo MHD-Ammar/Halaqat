@@ -55,7 +55,7 @@ jobs:
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           port: 22
           # Docker builds take several minutes — set a generous timeout
-          command_timeout: 30m
+          command_timeout: 60m
           script_stop: true
           script: |
             # 1. Navigate to project directory
