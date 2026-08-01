@@ -20,6 +20,7 @@ import { StudentMushafState } from "./entities/student-mushaf-state.entity";
 import { MushafController } from "./mushaf.controller";
 import { MushafService } from "./mushaf.service";
 import { Recitation } from "../progress/entities/recitation.entity";
+import { Student } from "../students/entities/student.entity";
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { Recitation } from "../progress/entities/recitation.entity";
       StudentMushafState,
       RecitationMistake,
       Recitation,
+      Student,
     ]),
   ],
   controllers: [MushafController],

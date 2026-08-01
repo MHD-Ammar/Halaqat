@@ -116,9 +116,20 @@ export class ProgressService {
     // Auto-link: Get surahId from pageNumber using cached lookup
     const surahId = this.curriculumService.getSurahIdByPage(dto.pageNumber);
 
+    // Fetch the student up-front: needed for the recitation's (NOT NULL) mosque_id
+    // and for the XP/level reward calculation below.
+    const student = await this.studentRepository.findOne({
+      where: { id: dto.studentId },
+      select: ["id", "mosqueId", "totalXp", "currentLevel"],
+    });
+    if (!student) {
+      throw new NotFoundException("Student not found");
+    }
+
     // Create recitation record with auto-linked surahId
     const recitation = this.recitationRepository.create({
       studentId: dto.studentId,
+      mosqueId: student.mosqueId,
       sessionId: dto.sessionId,
       pageNumber: dto.pageNumber,
       type: dto.type,
@@ -129,12 +140,6 @@ export class ProgressService {
     });
 
     await this.recitationRepository.save(recitation);
-
-    // Get student's mosqueId & current XP for point rule lookup
-    const student = await this.studentRepository.findOne({
-      where: { id: dto.studentId },
-      select: ["id", "mosqueId", "totalXp", "currentLevel"],
-    });
 
     let awardedXp = 0;
 
@@ -204,6 +209,9 @@ export class ProgressService {
       where: { id: dto.studentId },
       select: ["id", "mosqueId", "totalXp", "currentLevel"],
     });
+    if (!student) {
+      throw new NotFoundException("Student not found");
+    }
 
     const recitationsToSave: Recitation[] = [];
     let totalXpToAward = 0;
@@ -228,6 +236,7 @@ export class ProgressService {
       // Create recitation record for this page with auto-linked surahId
       const recitation = this.recitationRepository.create({
         studentId: dto.studentId,
+        mosqueId: student.mosqueId,
         sessionId: dto.sessionId,
         pageNumber: detail.pageNumber,
         type: detail.type,
@@ -333,6 +342,7 @@ export class ProgressService {
           this.mistakeRepository.create({
             recitationId: recitation.id,
             studentId: dto.studentId,
+            mosqueId: recitation.mosqueId,
             wordLocation: m.wordLocation,
             pageNumber: page.pageNumber,
             surahNumber: m.surahNumber,

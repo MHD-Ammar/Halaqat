@@ -20,12 +20,14 @@ import {
 } from "typeorm";
 
 import { BaseEntity } from "../../common/entities/base.entity";
+import { Mosque } from "../../mosques/entities/mosque.entity";
 import { Recitation } from "../../progress/entities/recitation.entity";
 import { Student } from "../../students/entities/student.entity";
 
 @Entity("recitation_mistake")
 @Index(["studentId", "pageNumber"]) // Fast page-level lookups for Student Viewer
 @Index(["studentId", "wordLocation"]) // For dedup and word-level queries
+@Index(["mosqueId", "createdAt"]) // Mosque-scoped, time-ordered reads
 export class RecitationMistake extends BaseEntity {
   // ── Recitation Relationship ───────────────────────────────────
 
@@ -111,4 +113,21 @@ export class RecitationMistake extends BaseEntity {
    */
   @Column({ type: "text", nullable: true })
   notes!: string | null;
+
+  // ── Multi-tenancy ─────────────────────────────────────────────
+
+  /**
+   * The mosque this mistake belongs to.
+   * Denormalized from the owning student so mosque-scoped analytics can filter
+   * on an indexed column directly instead of joining through student/recitation.
+   */
+  @ManyToOne(() => Mosque, { onDelete: "CASCADE" })
+  @JoinColumn({ name: "mosque_id" })
+  mosque!: Mosque;
+
+  /**
+   * Foreign key for the mosque (always populated).
+   */
+  @Column({ name: "mosque_id", type: "uuid" })
+  mosqueId!: string;
 }

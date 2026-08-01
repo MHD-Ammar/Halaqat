@@ -10,9 +10,13 @@ import { Entity, Column, ManyToOne, JoinColumn, Index } from "typeorm";
 
 import { BaseEntity } from "../../common/entities/base.entity";
 import { Surah } from "../../curriculum/entities/surah.entity";
+import { Mosque } from "../../mosques/entities/mosque.entity";
 import { Session } from "../../sessions/entities/session.entity";
 import { Student } from "../../students/entities/student.entity";
 
+// Composite index for mosque-scoped, time-ordered reads. Leftmost prefix
+// (mosque_id) also serves plain mosque filters and backs the FK.
+@Index(["mosqueId", "createdAt"])
 @Entity("recitation")
 export class Recitation extends BaseEntity {
   /**
@@ -110,4 +114,21 @@ export class Recitation extends BaseEntity {
    */
   @Column({ name: "reward_seen", type: "boolean", default: false })
   rewardSeen!: boolean;
+
+  // ── Multi-tenancy ────────────────────────────────────────────
+
+  /**
+   * The mosque this recitation belongs to.
+   * Denormalized from the owning student so mosque-scoped analytics can filter
+   * on an indexed column directly instead of joining through student/session.
+   */
+  @ManyToOne(() => Mosque, { onDelete: "CASCADE" })
+  @JoinColumn({ name: "mosque_id" })
+  mosque!: Mosque;
+
+  /**
+   * Foreign key for the mosque (always populated).
+   */
+  @Column({ name: "mosque_id", type: "uuid" })
+  mosqueId!: string;
 }

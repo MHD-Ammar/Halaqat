@@ -10,7 +10,7 @@
  * concurrent writes from multiple teachers.
  */
 
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { In, IsNull, Not, Repository } from "typeorm";
 
@@ -21,6 +21,7 @@ import { UpdateMushafStateDto } from "./dto/update-mushaf-state.dto";
 import { RecitationMistake } from "./entities/recitation-mistake.entity";
 import { StudentMushafState } from "./entities/student-mushaf-state.entity";
 import { Recitation } from "../progress/entities/recitation.entity";
+import { Student } from "../students/entities/student.entity";
 
 @Injectable()
 export class MushafService {
@@ -31,6 +32,8 @@ export class MushafService {
     private mistakeRepo: Repository<RecitationMistake>,
     @InjectRepository(Recitation)
     private recitationRepo: Repository<Recitation>,
+    @InjectRepository(Student)
+    private studentRepo: Repository<Student>,
   ) {}
 
   // ── Mushaf State ────────────────────────────────────────────────
@@ -241,10 +244,41 @@ export class MushafService {
   async bulkCreateMistakes(
     dto: BulkCreateMistakesDto,
   ): Promise<{ count: number; mistakes: RecitationMistake[] }> {
+    // Resolve the mosque for tenant scoping. When the mistakes attach to a parent
+    // recitation, source the mosque from that recitation (and verify it belongs to
+    // the same student) so a mistake can never disagree with its parent's mosque.
+    // For standalone mistakes (no recitation), fall back to the student.
+    let mosqueId: string;
+    if (dto.recitationId) {
+      const recitation = await this.recitationRepo.findOne({
+        where: { id: dto.recitationId },
+        select: ["id", "studentId", "mosqueId"],
+      });
+      if (!recitation) {
+        throw new NotFoundException("Recitation not found");
+      }
+      if (recitation.studentId !== dto.studentId) {
+        throw new BadRequestException(
+          "Recitation does not belong to this student",
+        );
+      }
+      mosqueId = recitation.mosqueId;
+    } else {
+      const student = await this.studentRepo.findOne({
+        where: { id: dto.studentId },
+        select: ["id", "mosqueId"],
+      });
+      if (!student) {
+        throw new NotFoundException("Student not found");
+      }
+      mosqueId = student.mosqueId;
+    }
+
     const entities = dto.mistakes.map((item) =>
       this.mistakeRepo.create({
         recitationId: dto.recitationId ?? null,
         studentId: dto.studentId,
+        mosqueId,
         wordLocation: item.wordLocation,
         pageNumber: item.pageNumber,
         surahNumber: item.surahNumber,
