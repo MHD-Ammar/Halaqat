@@ -104,8 +104,9 @@ export class StudentPortalService {
     }
   }
 
-  private calculateLevel(totalXp: number): number {
-    return calculateLevelFromXp(totalXp);
+  /** Level after gaining XP; spending XP in the store never lowers the level. */
+  private levelAfterGain(currentLevel: number, totalXp: number): number {
+    return Math.max(currentLevel, calculateLevelFromXp(totalXp));
   }
 
   /**
@@ -142,7 +143,7 @@ export class StudentPortalService {
 
     const oldLevel = student.currentLevel;
     student.totalXp += earnedXp;
-    student.currentLevel = this.calculateLevel(student.totalXp);
+    student.currentLevel = this.levelAfterGain(student.currentLevel, student.totalXp);
     const levelUp = student.currentLevel > oldLevel;
 
     let unlockedMilestones: StudentMilestone[] = [];
@@ -689,7 +690,7 @@ export class StudentPortalService {
     student.totalXp += xpAwarded;
 
     const oldLevel = student.currentLevel;
-    const newLevel = this.calculateLevel(student.totalXp);
+    const newLevel = this.levelAfterGain(student.currentLevel, student.totalXp);
     const levelUp = newLevel > oldLevel;
     student.currentLevel = newLevel;
 
@@ -966,7 +967,7 @@ export class StudentPortalService {
 
       // Calculate new level based on updated XP
       const oldLevel = freshStudent.currentLevel;
-      const newLevel = this.calculateLevel(freshStudent.totalXp);
+      const newLevel = this.levelAfterGain(freshStudent.currentLevel, freshStudent.totalXp);
       const levelUp = newLevel > oldLevel;
       freshStudent.currentLevel = newLevel;
 

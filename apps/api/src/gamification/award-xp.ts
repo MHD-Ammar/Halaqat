@@ -1,3 +1,4 @@
+import { NotFoundException } from "@nestjs/common";
 import { EntityManager } from "typeorm";
 
 import { StudentMilestone } from "./entities/student-milestone.entity";
@@ -30,7 +31,7 @@ export async function awardXp(
     lock: { mode: "pessimistic_write" },
     select: ["id", "mosqueId", "totalXp", "currentLevel", "activeTitle"],
   });
-  if (!student) throw new Error(`Student ${studentId} not found while awarding XP`);
+  if (!student) throw new NotFoundException("Student not found");
 
   const totalXp = student.totalXp + xp;
   // Spending XP in the store never lowers the level, so never move it down here.

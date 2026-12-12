@@ -404,7 +404,8 @@ export class PointsService {
       mosqueId: student.mosqueId,
       amount: pointsToAward,
       reason: rule.description,
-      sourceType: PointSourceType.MANUAL_REWARD,
+      // A negative rule is a penalty; counting it as a reward would lower the weekly usage
+      sourceType: pointsToAward >= 0 ? PointSourceType.MANUAL_REWARD : PointSourceType.MANUAL_PENALTY,
       sessionId: dto.sessionId,
       caller,
     });

@@ -1,5 +1,10 @@
 import { StoreItemType } from '@halaqat/types';
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 
@@ -131,9 +136,11 @@ export class StoreService {
       let newTotalXp = student.totalXp;
       if (item.type === StoreItemType.DOUBLE_XP) {
         const bonusXp = parseInt(item.rewardValue, 10);
-        if (!isNaN(bonusXp) && bonusXp > 0) {
-          newTotalXp = (await awardXp(queryRunner.manager, studentId, bonusXp)).totalXp;
+        if (isNaN(bonusXp) || bonusXp <= 0) {
+          // Rolls back the purchase so the student keeps their XP
+          throw new UnprocessableEntityException('This item is misconfigured; ask your mosque admin');
         }
+        newTotalXp = (await awardXp(queryRunner.manager, studentId, bonusXp)).totalXp;
       }
 
       // Record purchase
