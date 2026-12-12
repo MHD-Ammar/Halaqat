@@ -20,14 +20,14 @@ export class StudentMilestone {
   studentId!: string;
 
   @ManyToOne(() => Student, { onDelete: "CASCADE" })
-  @JoinColumn({ name: "studentId" })
+  @JoinColumn({ name: "student_id" })
   student!: Student;
 
   @Column({ type: "uuid" })
   milestoneId!: string;
 
   @ManyToOne(() => MilestoneReward, { onDelete: "CASCADE" })
-  @JoinColumn({ name: "milestoneId" })
+  @JoinColumn({ name: "milestone_id" })
   milestone!: MilestoneReward;
 
   @Column({ type: "boolean", default: false })

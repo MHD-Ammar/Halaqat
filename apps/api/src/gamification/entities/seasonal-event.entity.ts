@@ -1,18 +1,9 @@
-import {
-  Column,
-  Entity,
-  Index,
-  PrimaryGeneratedColumn,
-  CreateDateColumn,
-  UpdateDateColumn,
-  BaseEntity,
-} from 'typeorm';
+import { Column, Entity, Index } from 'typeorm';
+
+import { BaseEntity } from '../../common/entities/base.entity';
 
 @Entity('seasonal_event')
 export class SeasonalEvent extends BaseEntity {
-  @PrimaryGeneratedColumn('uuid')
-  id!: string;
-
   @Column({ type: 'varchar', length: 255 })
   name!: string;
 
@@ -65,10 +56,4 @@ export class SeasonalEvent extends BaseEntity {
   @Column({ name: 'mosque_id', type: 'uuid' })
   @Index()
   mosqueId!: string;
-
-  @CreateDateColumn({ name: 'created_at' })
-  createdAt!: Date;
-
-  @UpdateDateColumn({ name: 'updated_at' })
-  updatedAt!: Date;
 }

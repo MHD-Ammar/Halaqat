@@ -4,21 +4,17 @@ import {
   Index,
   JoinColumn,
   ManyToOne,
-  PrimaryGeneratedColumn,
   Unique,
-  BaseEntity,
 } from 'typeorm';
 
 import { SeasonalEvent } from './seasonal-event.entity';
+import { BaseEntity } from '../../common/entities/base.entity';
 import { Quest } from '../../quests/entities/quest.entity';
 
 @Entity('event_quest')
 @Unique(['eventId', 'questId'])
 @Index(['eventId', 'questId'])
 export class EventQuest extends BaseEntity {
-  @PrimaryGeneratedColumn('uuid')
-  id!: string;
-
   @Column({ name: 'event_id', type: 'uuid' })
   @Index()
   eventId!: string;
