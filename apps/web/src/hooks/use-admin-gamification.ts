@@ -19,6 +19,7 @@ export interface Quest {
   isActive: boolean;
   target: number;
   targetUnit: string | null;
+  mosqueId: string | null;
   createdAt: string;
 }
 
@@ -28,6 +29,7 @@ export interface MilestoneReward {
   title: string;
   rewardType: RewardType;
   rewardValue: string;
+  mosqueId: string | null;
   createdAt: string;
 }
 
@@ -39,6 +41,7 @@ export interface Achievement {
   criteriaType: AchievementCriteriaType;
   criteriaTarget: number;
   criteriaCategory: QuestCategory | null;
+  mosqueId: string | null;
   createdAt: string;
   rarity: "COMMON" | "RARE" | "EPIC" | "LEGENDARY";
 }

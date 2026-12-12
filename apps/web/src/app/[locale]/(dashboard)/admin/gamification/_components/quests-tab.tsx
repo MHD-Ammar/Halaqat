@@ -2,7 +2,7 @@
 
 import { QuestCategory, QuestFrequency } from "@halaqat/types";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -33,6 +33,8 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { useAdminQuests, useCreateQuest, useUpdateQuest, useDeleteQuest, type Quest } from "@/hooks/use-admin-gamification";
 import { useToast } from "@/hooks/use-toast";
+
+import { ConfigRowActions } from "./config-row-actions";
 
 const questSchema = z.object({
   title: z.string().min(2, "Title is required"),
@@ -178,26 +180,14 @@ export function QuestsTab() {
       header: t("columns.actions"),
       className: "w-[120px] text-right",
       cell: (row: Quest) => (
-        <div className="flex items-center justify-end gap-2">
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={() => handleOpenEdit(row)}
-          >
-            <Pencil className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="text-destructive hover:bg-destructive/10"
-            onClick={() => {
-              setQuestToDelete(row.id);
-              setDeleteDialogOpen(true);
-            }}
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
-        </div>
+        <ConfigRowActions
+          mosqueId={row.mosqueId}
+          onEdit={() => handleOpenEdit(row)}
+          onDelete={() => {
+            setQuestToDelete(row.id);
+            setDeleteDialogOpen(true);
+          }}
+        />
       ),
     },
   ];

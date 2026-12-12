@@ -25,9 +25,9 @@ import { CreatePointRuleDto } from "./dto/create-point-rule.dto";
 import { UpdatePointRuleDto } from "./dto/update-point-rule.dto";
 import { PointRule } from "./entities/point-rule.entity";
 import { PointTransaction } from "./entities/point-transaction.entity";
-import { assertInMosque, findInMosqueOrFail } from "../common/utils/tenant-scope";
+import { findInMosqueOrFail } from "../common/utils/tenant-scope";
 import { Mosque } from "../mosques/entities/mosque.entity";
-import { Session } from "../sessions/entities/session.entity";
+import { loadStudentForSession, SessionCaller } from "../sessions/session-access";
 import { Student } from "../students/entities/student.entity";
 
 /**
@@ -360,12 +360,12 @@ export class PointsService {
    * Award points by rule ID (for teacher Quick Reward)
    * Supports both fixed-value and variable-input rules
    * @param dto - Award data including ruleId and optional customAmount
-   * @param teacherId - The teacher awarding points
+   * @param caller - The staff member awarding points
    * @param mosqueId - The mosque ID (for authorization)
    */
   async awardPointsByRule(
     dto: AwardByRuleDto,
-    teacherId: string,
+    caller: SessionCaller,
     mosqueId: string,
   ): Promise<PointTransaction> {
     const rule = await this.findRuleById(dto.ruleId);
@@ -380,7 +380,7 @@ export class PointsService {
 
     // The student and session must belong to the caller's mosque, which also
     // guarantees the transaction's mosque_id matches the student's mosque.
-    const student = await this.loadStudentForAward(dto.studentId, dto.sessionId, mosqueId);
+    const student = await this.loadStudentForAward(dto.studentId, dto.sessionId, mosqueId, caller);
 
     // Determine the points to award
     let pointsToAward: number;
@@ -407,7 +407,7 @@ export class PointsService {
       const limit = mosque?.manualPointLimit ?? 20;
 
       const currentUsage = await this.getTeacherWeeklyBudgetUsage(
-        teacherId,
+        caller.id,
         mosqueId,
       );
 
@@ -429,7 +429,7 @@ export class PointsService {
       reason: rule.description,
       sourceType: PointSourceType.MANUAL_REWARD,
       sessionId: dto.sessionId,
-      awardedById: teacherId,
+      awardedById: caller.id,
     });
 
     await this.transactionRepository.save(transaction);
@@ -452,11 +452,11 @@ export class PointsService {
    */
   async addManualPoints(
     dto: AddManualPointsDto,
-    teacherId: string,
+    caller: SessionCaller,
     mosqueId: string,
   ): Promise<PointTransaction> {
     // The student and session must belong to the caller's mosque
-    await this.loadStudentForAward(dto.studentId, dto.sessionId, mosqueId);
+    await this.loadStudentForAward(dto.studentId, dto.sessionId, mosqueId, caller);
 
     // Calculate current budget usage for this teacher in this week (only if positive reward)
     if (dto.amount > 0) {
@@ -464,7 +464,7 @@ export class PointsService {
       const limit = mosque?.manualPointLimit ?? 20;
 
       const currentUsage = await this.getTeacherWeeklyBudgetUsage(
-        teacherId,
+        caller.id,
         mosqueId,
       );
 
@@ -492,7 +492,7 @@ export class PointsService {
       reason: dto.reason,
       sourceType,
       sessionId: dto.sessionId,
-      awardedById: teacherId,
+      awardedById: caller.id,
     });
 
     await this.transactionRepository.save(transaction);
@@ -567,20 +567,23 @@ export class PointsService {
   }
 
   /**
-   * Check that a student and a session both belong to the caller's mosque
-   * before points are awarded (404 otherwise), and return the student.
+   * Check that the caller may award points to this student in this session
+   * (same mosque, teacher owns the circle, student in the circle), and return
+   * the student.
    */
-  private async loadStudentForAward(
+  private loadStudentForAward(
     studentId: string,
     sessionId: string,
     mosqueId: string,
-  ): Promise<Student> {
-    await assertInMosque(
-      this.transactionRepository.manager.getRepository(Session),
+    caller: SessionCaller,
+  ): Promise<Pick<Student, "id" | "mosqueId" | "circleId">> {
+    return loadStudentForSession(
+      this.transactionRepository.manager,
+      studentId,
       sessionId,
       mosqueId,
-      "Session",
+      caller,
+      [],
     );
-    return findInMosqueOrFail(this.studentRepository, studentId, mosqueId, "Student");
   }
 }

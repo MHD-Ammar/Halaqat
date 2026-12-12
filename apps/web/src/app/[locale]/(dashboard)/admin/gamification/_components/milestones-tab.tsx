@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -37,6 +37,8 @@ import {
   type RewardType,
 } from "@/hooks/use-admin-gamification";
 import { useToast } from "@/hooks/use-toast";
+
+import { ConfigRowActions } from "./config-row-actions";
 
 const REWARD_TYPES: RewardType[] = ["BONUS_XP", "AVATAR_FRAME", "TITLE"];
 
@@ -150,26 +152,14 @@ export function MilestonesTab() {
       header: t("columns.actions"),
       className: "w-[120px] text-right",
       cell: (row: MilestoneReward) => (
-        <div className="flex items-center justify-end gap-2">
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={() => handleOpenEdit(row)}
-          >
-            <Pencil className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="text-destructive hover:bg-destructive/10"
-            onClick={() => {
-              setMilestoneToDelete(row.id);
-              setDeleteDialogOpen(true);
-            }}
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
-        </div>
+        <ConfigRowActions
+          mosqueId={row.mosqueId}
+          onEdit={() => handleOpenEdit(row)}
+          onDelete={() => {
+            setMilestoneToDelete(row.id);
+            setDeleteDialogOpen(true);
+          }}
+        />
       ),
     },
   ];

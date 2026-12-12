@@ -41,6 +41,7 @@ import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { RolesGuard } from "../auth/guards/roles.guard";
+import { SessionCaller } from "../sessions/session-access";
 import { UsersService } from "../users/users.service";
 
 @ApiTags("Points")
@@ -189,10 +190,10 @@ export class PointsController {
   @ApiResponse({ status: 404, description: "Rule not found" })
   awardByRule(
     @Body() dto: AwardByRuleDto,
-    @CurrentUser() user: { id: string },
+    @CurrentUser() user: SessionCaller,
     @CurrentMosqueId() mosqueId: string,
   ) {
-    return this.pointsService.awardPointsByRule(dto, user.id, mosqueId);
+    return this.pointsService.awardPointsByRule(dto, user, mosqueId);
   }
 
   // ==================== MANUAL POINTS ====================
@@ -214,10 +215,10 @@ export class PointsController {
   })
   addManualPoints(
     @Body() dto: AddManualPointsDto,
-    @CurrentUser() user: { id: string },
+    @CurrentUser() user: SessionCaller,
     @CurrentMosqueId() mosqueId: string,
   ) {
-    return this.pointsService.addManualPoints(dto, user.id, mosqueId);
+    return this.pointsService.addManualPoints(dto, user, mosqueId);
   }
 
   /**

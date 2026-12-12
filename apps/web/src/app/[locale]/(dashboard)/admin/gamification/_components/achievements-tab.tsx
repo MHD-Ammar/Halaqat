@@ -2,7 +2,7 @@
 
 import { QuestCategory } from "@halaqat/types";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -39,6 +39,8 @@ import {
   type AchievementCriteriaType,
 } from "@/hooks/use-admin-gamification";
 import { useToast } from "@/hooks/use-toast";
+
+import { ConfigRowActions } from "./config-row-actions";
 
 const CRITERIA_TYPES: AchievementCriteriaType[] = [
   "STREAK_DAYS",
@@ -189,26 +191,14 @@ export function AchievementsTab() {
       header: t("columns.actions"),
       className: "w-[120px] text-right",
       cell: (row: Achievement) => (
-        <div className="flex items-center justify-end gap-2">
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={() => handleOpenEdit(row)}
-          >
-            <Pencil className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="text-destructive hover:bg-destructive/10"
-            onClick={() => {
-              setAchievementToDelete(row.id);
-              setDeleteDialogOpen(true);
-            }}
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
-        </div>
+        <ConfigRowActions
+          mosqueId={row.mosqueId}
+          onEdit={() => handleOpenEdit(row)}
+          onDelete={() => {
+            setAchievementToDelete(row.id);
+            setDeleteDialogOpen(true);
+          }}
+        />
       ),
     },
   ];

@@ -75,9 +75,11 @@ export class StoreService {
       });
       if (!student) throw new NotFoundException('Student not found');
 
-      // Only items from the student's own mosque can be bought
+      // Only items from the student's own mosque can be bought. Lock the row so
+      // two students can't both buy the last unit of a limited-stock item.
       const item = await queryRunner.manager.findOne(StoreItem, {
         where: { id: itemId, mosqueId: student.mosqueId },
+        lock: { mode: 'pessimistic_write' },
       });
       if (!item) throw new NotFoundException('Item not found');
       if (!item.isActive) throw new BadRequestException('Item is not available');

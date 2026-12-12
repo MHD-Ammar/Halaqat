@@ -1263,7 +1263,9 @@
     "confirmCancellation": "Cancel Order",
     "fulfillmentNotes": "Additional Notes (Optional)",
     "cancel": "Go Back",
-    "confirm": "Confirm"
+    "confirm": "Confirm",
+    "platformDefault": "Platform default",
+    "platformDefaultHint": "Shared by every mosque, can't be edited here"
   },
   "PageHistorySheet": {
     "title": "Page {pageNumber} Recitation History",

@@ -8,12 +8,12 @@
  */
 
 import { RecitationQuality } from "@halaqat/types";
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { Injectable } from "@nestjs/common";
 import { InjectDataSource, InjectRepository } from "@nestjs/typeorm";
 import { DataSource, Repository } from "typeorm";
 
 import { calculateLevelFromXp } from "../common/constants/leveling-curve";
-import { assertInMosque, findInMosqueOrFail } from "../common/utils/tenant-scope";
+import { findInMosqueOrFail } from "../common/utils/tenant-scope";
 import { CurriculumService } from "../curriculum/curriculum.service";
 import { unlockEligibleMilestones } from "../gamification/milestone-unlocks";
 import { RecitationMistake } from "../mushaf/entities/recitation-mistake.entity";
@@ -22,7 +22,7 @@ import { AssessMushafDto } from "./dto/assess-mushaf.dto";
 import { BulkRecitationDto } from "./dto/bulk-recitation.dto";
 import { RecordRecitationDto } from "./dto/record-recitation.dto";
 import { Recitation } from "./entities/recitation.entity";
-import { Session } from "../sessions/entities/session.entity";
+import { loadStudentForSession, SessionCaller } from "../sessions/session-access";
 import { Student } from "../students/entities/student.entity";
 
 /**
@@ -75,13 +75,17 @@ export class ProgressService {
    * Record a single page recitation and award points automatically.
    * Auto-links the page to its corresponding Surah.
    */
-  async recordRecitation(dto: RecordRecitationDto, mosqueId: string): Promise<Recitation> {
+  async recordRecitation(
+    dto: RecordRecitationDto,
+    mosqueId: string,
+    caller: SessionCaller,
+  ): Promise<Recitation> {
     // Auto-link: Get surahId from pageNumber using cached lookup
     const surahId = this.curriculumService.getSurahIdByPage(dto.pageNumber);
 
     // Student and session must both be in the caller's mosque; the student row
     // is also needed for the XP/level reward calculation below.
-    const student = await this.loadStudentForRecording(dto.studentId, dto.sessionId, mosqueId);
+    const student = await this.loadStudentForRecording(dto.studentId, dto.sessionId, mosqueId, caller);
 
     // Create recitation record with auto-linked surahId
     const recitation = this.recitationRepository.create({
@@ -158,12 +162,13 @@ export class ProgressService {
   async recordBulkRecitation(
     dto: BulkRecitationDto,
     mosqueId: string,
+    caller: SessionCaller,
   ): Promise<BulkRecitationResult> {
     const recitations: Recitation[] = [];
     let totalPointsAwarded = 0;
 
     // Get the student's current XP once for all point calculations
-    const student = await this.loadStudentForRecording(dto.studentId, dto.sessionId, mosqueId);
+    const student = await this.loadStudentForRecording(dto.studentId, dto.sessionId, mosqueId, caller);
 
     const recitationsToSave: Recitation[] = [];
     let totalXpToAward = 0;
@@ -261,6 +266,7 @@ export class ProgressService {
   async recordMushafAssessment(
     dto: AssessMushafDto,
     mosqueId: string,
+    caller: SessionCaller,
   ): Promise<BulkRecitationResult> {
     // Reuse the existing, well-tested bulk path for points / XP / milestones.
     const bulkResult = await this.recordBulkRecitation({
@@ -271,7 +277,7 @@ export class ProgressService {
         quality: p.quality,
         type: p.type,
       })),
-    }, mosqueId);
+    }, mosqueId, caller);
 
     // Map page number → created recitation id so we can link mistakes. If the
     // same page somehow appears twice, the last write wins — callers send one
@@ -385,19 +391,15 @@ export class ProgressService {
    * Load the student a recitation is recorded for, after checking that both
    * the student and the session belong to the caller's mosque (404 otherwise).
    */
-  private async loadStudentForRecording(
+  private loadStudentForRecording(
     studentId: string,
     sessionId: string,
     mosqueId: string,
+    caller: SessionCaller,
   ): Promise<Pick<Student, "id" | "mosqueId" | "totalXp" | "currentLevel">> {
-    await assertInMosque(this.dataSource.getRepository(Session), sessionId, mosqueId, "Session");
-    const student = await this.studentRepository.findOne({
-      where: { id: studentId, mosqueId },
-      select: ["id", "mosqueId", "totalXp", "currentLevel"],
-    });
-    if (!student) {
-      throw new NotFoundException(`Student with ID ${studentId} not found`);
-    }
-    return student;
+    return loadStudentForSession(this.dataSource.manager, studentId, sessionId, mosqueId, caller, [
+      "totalXp",
+      "currentLevel",
+    ]);
   }
 }

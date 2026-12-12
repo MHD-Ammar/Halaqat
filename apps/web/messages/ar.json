@@ -1326,7 +1326,9 @@
     "confirmCancellation": "إلغاء الطلب",
     "fulfillmentNotes": "ملاحظات إضافية (اختياري)",
     "cancel": "تراجع",
-    "confirm": "تأكيد"
+    "confirm": "تأكيد",
+    "platformDefault": "افتراضي للمنصة",
+    "platformDefaultHint": "عنصر مشترك بين كل الجوامع، ما بينعدّل من هون"
   },
   "PageHistorySheet": {
     "title": "سجل تسميع صفحة {pageNumber}",

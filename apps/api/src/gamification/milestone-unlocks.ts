@@ -33,24 +33,25 @@ export async function unlockEligibleMilestones(
   if (missing.length === 0) return [];
 
   // ON CONFLICT DO NOTHING: a concurrent award may unlock the same milestone;
-  // the unique (student_id, milestone_id) index keeps one row.
-  const missingIds = missing.map((m) => m.id);
-  await manager
+  // the unique (student_id, milestone_id) index keeps one row. RETURNING only
+  // yields the rows this call inserted, so each unlock is reported once.
+  const inserted = await manager
     .createQueryBuilder()
     .insert()
     .into(StudentMilestone)
     .values(
-      missingIds.map((milestoneId) => ({
+      missing.map((m) => ({
         studentId,
-        milestoneId,
+        milestoneId: m.id,
         isClaimed: false,
         unlockedAt: new Date(),
       })),
     )
     .orIgnore()
+    .returning(["id"])
     .execute();
 
-  return manager.find(StudentMilestone, {
-    where: { studentId, milestoneId: In(missingIds) },
-  });
+  const insertedIds = (inserted.raw as { id: string }[]).map((r) => r.id);
+  if (insertedIds.length === 0) return [];
+  return manager.find(StudentMilestone, { where: { id: In(insertedIds) } });
 }

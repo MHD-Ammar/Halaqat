@@ -30,9 +30,11 @@ import { BulkRecitationDto } from "./dto/bulk-recitation.dto";
 import { RecordRecitationDto } from "./dto/record-recitation.dto";
 import { ProgressService } from "./progress.service";
 import { CurrentMosqueId } from "../auth/decorators/current-mosque-id.decorator";
+import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { RolesGuard } from "../auth/guards/roles.guard";
+import { SessionCaller } from "../sessions/session-access";
 
 @ApiTags("Progress")
 @ApiBearerAuth("JWT-auth")
@@ -55,8 +57,12 @@ export class ProgressController {
   })
   @ApiResponse({ status: 201, description: "Recitation recorded successfully" })
   @ApiResponse({ status: 400, description: "Validation error" })
-  recordRecitation(@Body() dto: RecordRecitationDto, @CurrentMosqueId() mosqueId: string) {
-    return this.progressService.recordRecitation(dto, mosqueId);
+  recordRecitation(
+    @Body() dto: RecordRecitationDto,
+    @CurrentMosqueId() mosqueId: string,
+    @CurrentUser() user: SessionCaller,
+  ) {
+    return this.progressService.recordRecitation(dto, mosqueId, user);
   }
 
   /**
@@ -75,8 +81,12 @@ export class ProgressController {
     description: "Recitations recorded successfully",
   })
   @ApiResponse({ status: 400, description: "Validation error" })
-  recordBulkRecitation(@Body() dto: BulkRecitationDto, @CurrentMosqueId() mosqueId: string) {
-    return this.progressService.recordBulkRecitation(dto, mosqueId);
+  recordBulkRecitation(
+    @Body() dto: BulkRecitationDto,
+    @CurrentMosqueId() mosqueId: string,
+    @CurrentUser() user: SessionCaller,
+  ) {
+    return this.progressService.recordBulkRecitation(dto, mosqueId, user);
   }
 
   /**
@@ -93,8 +103,12 @@ export class ProgressController {
   })
   @ApiResponse({ status: 201, description: "Assessment recorded successfully" })
   @ApiResponse({ status: 400, description: "Validation error" })
-  recordMushafAssessment(@Body() dto: AssessMushafDto, @CurrentMosqueId() mosqueId: string) {
-    return this.progressService.recordMushafAssessment(dto, mosqueId);
+  recordMushafAssessment(
+    @Body() dto: AssessMushafDto,
+    @CurrentMosqueId() mosqueId: string,
+    @CurrentUser() user: SessionCaller,
+  ) {
+    return this.progressService.recordMushafAssessment(dto, mosqueId, user);
   }
 
   /**

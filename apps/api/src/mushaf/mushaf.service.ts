@@ -40,10 +40,6 @@ export class MushafService {
   // ── Mushaf State ────────────────────────────────────────────────
 
   /**
-   * Get or create the student's Mushaf state.
-   * If no state exists, creates one with page 1 as default.
-   */
-  /**
    * 404 unless the student belongs to the given mosque. Callers check this
    * before the student-keyed reads and writes below.
    */
@@ -51,6 +47,10 @@ export class MushafService {
     await assertInMosque(this.studentRepo, studentId, mosqueId, "Student");
   }
 
+  /**
+   * Get or create the student's Mushaf state.
+   * If no state exists, creates one with page 1 as default.
+   */
   async getState(studentId: string): Promise<StudentMushafState> {
     let state = await this.stateRepo.findOne({ where: { studentId } });
 
