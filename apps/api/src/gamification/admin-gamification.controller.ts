@@ -141,8 +141,8 @@ export class AdminGamificationController {
 
   @Post("leagues/process-weekly-reset")
   @ApiOperation({ summary: "Process weekly league reset now (Admin)" })
-  async processWeeklyLeagueReset() {
-    return this.leagueService.processWeeklyReset();
+  async processWeeklyLeagueReset(@CurrentMosqueId() mosqueId: string) {
+    return this.leagueService.processWeeklyReset(mosqueId);
   }
 
   // --- Store Items ---

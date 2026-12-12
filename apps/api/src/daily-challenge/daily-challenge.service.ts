@@ -16,6 +16,8 @@ import { SubmitDailyChallengeDto } from "./dto/submit-daily-challenge.dto";
 import { Campaign } from "./entities/campaign.entity";
 import { DailySubmission } from "./entities/daily-submission.entity";
 import { Circle } from "../circles/entities/circle.entity";
+import { calculateLevelFromXp } from "../common/constants/leveling-curve";
+import { findInMosqueOrFail } from "../common/utils/tenant-scope";
 import { Mosque } from "../mosques/entities/mosque.entity";
 import { Student } from "../students/entities/student.entity";
 
@@ -410,12 +412,13 @@ export class DailyChallengeService {
    */
   async getWeeklySubmissions(
     circleId: string,
+    mosqueId: string,
     startDateStr: string,
     campaignParam: string = "ramadan",
   ) {
     const campaignId = await this.resolveCampaignId(campaignParam);
     const students = await this.studentRepo.find({
-      where: { circleId },
+      where: { circleId, mosqueId },
       select: ["id", "name"],
       order: { name: "ASC" },
     });
@@ -442,6 +445,7 @@ export class DailyChallengeService {
         studentIds: students.map((s) => s.id),
       })
       .andWhere("submission.campaignId = :campaignId", { campaignId })
+      .andWhere("submission.mosqueId = :mosqueId", { mosqueId })
       .andWhere("submission.submissionDate >= :startDate", {
         startDate: startDateStr,
       })
@@ -471,15 +475,10 @@ export class DailyChallengeService {
   /**
    * Get single submission by ID with full data
    */
-  async getSubmissionById(id: string) {
-    const submission = await this.submissionRepo.findOne({
-      where: { id },
-      relations: ["student"],
+  async getSubmissionById(id: string, mosqueId: string) {
+    const submission = await findInMosqueOrFail(this.submissionRepo, id, mosqueId, "Submission", {
+      student: true,
     });
-
-    if (!submission) {
-      throw new NotFoundException("Submission not found");
-    }
 
     return {
       id: submission.id,
@@ -538,6 +537,7 @@ export class DailyChallengeService {
    * Returns an ExcelJS Workbook ready to stream.
    */
   async exportToExcel(
+    mosqueId: string,
     campaignParam: string,
     startDate: string,
     endDate: string,
@@ -564,6 +564,7 @@ export class DailyChallengeService {
     const submissions = await this.submissionRepo.find({
       where: {
         campaignId,
+        mosqueId,
         submissionDate: Between(startDate, endDate) as any,
       },
       relations: ["student", "student.circle"],
@@ -621,6 +622,7 @@ export class DailyChallengeService {
    * Paginates students (not submissions) for consistent matrix view.
    */
   async getAdminSubmissionsList(
+    mosqueId: string,
     page: number = 1,
     limit: number = 20,
     startDate: string,
@@ -632,6 +634,7 @@ export class DailyChallengeService {
 
     // 1. Paginate students
     const [students, total] = await this.studentRepo.findAndCount({
+      where: { mosqueId },
       select: ["id", "name", "circleId"],
       relations: ["circle"],
       order: { name: "ASC" },
@@ -651,6 +654,7 @@ export class DailyChallengeService {
     const submissions = await this.submissionRepo.find({
       where: {
         studentId: In(studentIds),
+        mosqueId,
         campaignId,
         submissionDate: Between(startDate, endDate) as any,
       },
@@ -697,16 +701,16 @@ export class DailyChallengeService {
    */
   async overrideSubmission(
     submissionId: string,
+    mosqueId: string,
     dto: { submissionData?: Record<string, any>; xpEarned?: number },
   ) {
-    const submission = await this.submissionRepo.findOne({
-      where: { id: submissionId },
-      relations: ["student"],
-    });
-
-    if (!submission) {
-      throw new NotFoundException("Submission not found");
-    }
+    const submission = await findInMosqueOrFail(
+      this.submissionRepo,
+      submissionId,
+      mosqueId,
+      "Submission",
+      { student: true },
+    );
 
     const queryRunner = this.submissionRepo.manager.connection.createQueryRunner();
     await queryRunner.connect();
@@ -737,9 +741,8 @@ export class DailyChallengeService {
         if (student) {
           student.totalXp += xpDelta;
 
-          // Recalculate level based on new XP
-          const XP_PER_LEVEL = 500; // Same as in StudentPortalService, should probably be centralized
-          student.currentLevel = Math.floor(student.totalXp / XP_PER_LEVEL) + 1;
+          // Recalculate level with the shared leveling curve
+          student.currentLevel = calculateLevelFromXp(student.totalXp);
 
           await queryRunner.manager.save(student);
         }
@@ -759,18 +762,17 @@ export class DailyChallengeService {
    * Reset Streaks (Admin)
    * Bulk reset the `current_streak` column to 0 for all students.
    * Does NOT reset total_xp or max_streak.
-   * Optionally filter by mosqueId or circleId.
+   * Always limited to the caller's mosque, optionally to one of its circles.
    */
-  async resetStreaks(filters?: { mosqueId?: string; circleId?: string }) {
+  async resetStreaks(mosqueId: string, circleId?: string) {
     const qb = this.studentRepo
       .createQueryBuilder()
       .update(Student)
-      .set({ currentStreak: 0 });
+      .set({ currentStreak: 0 })
+      .where("mosque_id = :mosqueId", { mosqueId });
 
-    if (filters?.circleId) {
-      qb.where("circle_id = :circleId", { circleId: filters.circleId });
-    } else if (filters?.mosqueId) {
-      qb.where("mosque_id = :mosqueId", { mosqueId: filters.mosqueId });
+    if (circleId) {
+      qb.andWhere("circle_id = :circleId", { circleId });
     }
 
     const result = await qb.execute();

@@ -23,7 +23,7 @@ import {
 
 import { UpdateMosqueDto } from "./dto/update-mosque.dto";
 import { MosquesService } from "./mosques.service";
-import { CurrentUser } from "../auth/decorators/current-user.decorator";
+import { CurrentMosqueId } from "../auth/decorators/current-mosque-id.decorator";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { RolesGuard } from "../auth/guards/roles.guard";
@@ -46,8 +46,8 @@ export class MosquesController {
     description: "Get the current user's mosque information",
   })
   @ApiResponse({ status: 200, description: "Mosque details" })
-  async getMyMosque(@CurrentUser() user: { mosqueId: string }) {
-    const mosque = await this.mosquesService.findById(user.mosqueId);
+  async getMyMosque(@CurrentMosqueId() mosqueId: string) {
+    const mosque = await this.mosquesService.findById(mosqueId);
     return {
       message: "Mosque retrieved successfully",
       data: mosque,
@@ -69,10 +69,10 @@ export class MosquesController {
   @ApiResponse({ status: 403, description: "Forbidden - requires ADMIN role" })
   @ApiResponse({ status: 404, description: "Mosque not found" })
   async updateMyMosque(
-    @CurrentUser() user: { mosqueId: string },
+    @CurrentMosqueId() mosqueId: string,
     @Body() dto: UpdateMosqueDto,
   ) {
-    const mosque = await this.mosquesService.updateMosque(user.mosqueId, dto);
+    const mosque = await this.mosquesService.updateMosque(mosqueId, dto);
     return {
       message: "Mosque updated successfully",
       data: mosque,

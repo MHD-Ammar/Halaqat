@@ -15,6 +15,7 @@ import {
 } from "@nestjs/swagger";
 
 import { AnalyticsService } from "./analytics.service";
+import { CurrentMosqueId } from "../auth/decorators/current-mosque-id.decorator";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
@@ -42,8 +43,8 @@ export class AnalyticsController {
     status: 403,
     description: "Forbidden - requires ADMIN or SUPERVISOR role",
   })
-  async getOverview(@CurrentUser() user: { mosqueId?: string }) {
-    const data = await this.analyticsService.getDailyOverview(user.mosqueId);
+  async getOverview(@CurrentMosqueId() mosqueId: string) {
+    const data = await this.analyticsService.getDailyOverview(mosqueId);
     return {
       message: "Daily overview retrieved successfully",
       data,
@@ -69,12 +70,13 @@ export class AnalyticsController {
     description: "Forbidden - requires ADMIN, TEACHER, or EXAMINER role",
   })
   async getMyOverview(
-    @CurrentUser() user: { id: string; role: string; mosqueId?: string },
+    @CurrentUser() user: { id: string; role: string },
+    @CurrentMosqueId() mosqueId: string,
   ) {
     const data = await this.analyticsService.getRoleBasedOverview(
       user.id,
       user.role,
-      user.mosqueId,
+      mosqueId,
     );
     return {
       message: "Overview retrieved successfully",
@@ -97,9 +99,9 @@ export class AnalyticsController {
     status: 403,
     description: "Forbidden - requires ADMIN or SUPERVISOR role",
   })
-  async getTeacherPerformance(@CurrentUser() user: { mosqueId?: string }) {
+  async getTeacherPerformance(@CurrentMosqueId() mosqueId: string) {
     const data = await this.analyticsService.getTeacherPerformance(
-      user.mosqueId,
+      mosqueId,
     );
     return {
       message: "Teacher performance retrieved successfully",
@@ -134,7 +136,8 @@ export class AnalyticsController {
     description: "Forbidden - requires TEACHER role",
   })
   async getTeacherDashboard(
-    @CurrentUser() user: { id: string; mosqueId?: string },
+    @CurrentUser() user: { id: string },
+    @CurrentMosqueId() mosqueId: string,
     @Query("from") fromStr?: string,
     @Query("to") toStr?: string,
   ) {
@@ -150,7 +153,7 @@ export class AnalyticsController {
 
     const data = await this.analyticsService.getTeacherDashboard(
       user.id,
-      user.mosqueId,
+      mosqueId,
       from,
       to,
     );

@@ -255,7 +255,13 @@ export class LeagueService {
     };
   }
 
-  async processWeeklyReset(): Promise<{ weekStart: string; nextWeekStart: string; processed: number }> {
+  /**
+   * Settle last week's leagues. The weekly scheduler runs it for every mosque;
+   * an admin's manual run passes their mosqueId so it only touches their mosque.
+   */
+  async processWeeklyReset(
+    mosqueId?: string,
+  ): Promise<{ weekStart: string; nextWeekStart: string; processed: number }> {
     const currentWeekStartDate = this.getUtcWeekStart(new Date());
     const previousWeekStartDate = this.addDays(currentWeekStartDate, -7);
 
@@ -272,7 +278,7 @@ export class LeagueService {
     const maxRank = tiers[tiers.length - 1]!.rank;
 
     const weekRows = await this.studentLeagueRepo.find({
-      where: { weekStart, result: IsNull() },
+      where: { weekStart, result: IsNull(), ...(mosqueId ? { mosqueId } : {}) },
       order: { createdAt: "ASC" },
     });
 

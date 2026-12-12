@@ -69,15 +69,18 @@ export class StoreService {
     await queryRunner.startTransaction();
 
     try {
-      const item = await queryRunner.manager.findOne(StoreItem, { where: { id: itemId } });
-      if (!item) throw new NotFoundException('Item not found');
-      if (!item.isActive) throw new BadRequestException('Item is not available');
-
       const student = await queryRunner.manager.findOne(Student, {
         where: { id: studentId },
         lock: { mode: 'pessimistic_write' },
       });
       if (!student) throw new NotFoundException('Student not found');
+
+      // Only items from the student's own mosque can be bought
+      const item = await queryRunner.manager.findOne(StoreItem, {
+        where: { id: itemId, mosqueId: student.mosqueId },
+      });
+      if (!item) throw new NotFoundException('Item not found');
+      if (!item.isActive) throw new BadRequestException('Item is not available');
 
       // Validate purchase
       if (student.totalXp < item.xpCost) throw new BadRequestException('Not enough XP');

@@ -11,12 +11,14 @@ import {
   UseGuards,
   NotFoundException,
   BadRequestException,
+  ParseUUIDPipe,
 } from "@nestjs/common";
 import { ApiTags, ApiOperation } from "@nestjs/swagger";
 import { Response } from "express";
 
 import { DailyChallengeService } from "./daily-challenge.service";
 import { SubmitDailyChallengeDto } from "./dto/submit-daily-challenge.dto";
+import { CurrentMosqueId } from "../auth/decorators/current-mosque-id.decorator";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { RolesGuard } from "../auth/guards/roles.guard";
@@ -83,20 +85,24 @@ export class DailyChallengeController {
   async getWeeklySubmissions(
     @Query("circleId") circleId: string,
     @Query("startDate") startDate: string,
+    @CurrentMosqueId() mosqueId: string,
     @Query("campaign") campaign: string = "ramadan",
   ) {
     if (!circleId || !startDate) {
       throw new NotFoundException("circleId and startDate are required");
     }
-    return this.challengeService.getWeeklySubmissions(circleId, startDate, campaign);
+    return this.challengeService.getWeeklySubmissions(circleId, mosqueId, startDate, campaign);
   }
 
   @Get("submission/:id")
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.TEACHER, UserRole.ADMIN, UserRole.SUPERVISOR)
   @ApiOperation({ summary: "Get single submission details (Teacher)" })
-  async getSubmission(@Param("id") id: string) {
-    return this.challengeService.getSubmissionById(id);
+  async getSubmission(
+    @Param("id", ParseUUIDPipe) id: string,
+    @CurrentMosqueId() mosqueId: string,
+  ) {
+    return this.challengeService.getSubmissionById(id, mosqueId);
   }
 
   @Get("leaderboard")
@@ -128,16 +134,18 @@ export class DailyChallengeController {
     description: "Streams an .xlsx file with all submissions in the date range",
   })
   async exportToExcel(
-    @Query("campaign") campaign: string = "ramadan",
+    @CurrentMosqueId() mosqueId: string,
     @Query("startDate") startDate: string,
     @Query("endDate") endDate: string,
     @Res() res: Response,
+    @Query("campaign") campaign: string = "ramadan",
   ) {
     if (!startDate || !endDate) {
       throw new BadRequestException("startDate and endDate are required");
     }
 
     const workbook = await this.challengeService.exportToExcel(
+      mosqueId,
       campaign,
       startDate,
       endDate,
@@ -164,10 +172,11 @@ export class DailyChallengeController {
     description: "Paginates by students with their submissions in date range",
   })
   async getAdminSubmissionsList(
-    @Query("page") page: string = "1",
-    @Query("limit") limit: string = "20",
+    @CurrentMosqueId() mosqueId: string,
     @Query("startDate") startDate: string,
     @Query("endDate") endDate: string,
+    @Query("page") page: string = "1",
+    @Query("limit") limit: string = "20",
     @Query("campaign") campaign: string = "ramadan",
   ) {
     if (!startDate || !endDate) {
@@ -175,6 +184,7 @@ export class DailyChallengeController {
     }
 
     return this.challengeService.getAdminSubmissionsList(
+      mosqueId,
       Number(page) || 1,
       Number(limit) || 20,
       startDate,
@@ -191,10 +201,11 @@ export class DailyChallengeController {
     description: "Manually adjust a student's submission data or XP",
   })
   async overrideSubmission(
-    @Param("id") id: string,
+    @Param("id", ParseUUIDPipe) id: string,
     @Body() dto: { submissionData?: Record<string, any>; xpEarned?: number },
+    @CurrentMosqueId() mosqueId: string,
   ) {
-    return this.challengeService.overrideSubmission(id, dto);
+    return this.challengeService.overrideSubmission(id, mosqueId, dto);
   }
 
   @Post("campaigns/reset-streaks")
@@ -202,9 +213,12 @@ export class DailyChallengeController {
   @Roles(UserRole.ADMIN)
   @ApiOperation({
     summary: "Reset Streaks (Admin)",
-    description: "Bulk reset streaks to 0 for all students, optionally filtered by mosque or circle.",
+    description: "Reset streaks to 0 for the admin's mosque, optionally one circle. Any mosqueId in the body is ignored.",
   })
-  async resetStreaks(@Body() dto: { mosqueId?: string; circleId?: string }) {
-    return this.challengeService.resetStreaks(dto);
+  async resetStreaks(
+    @Body() dto: { mosqueId?: string; circleId?: string },
+    @CurrentMosqueId() mosqueId: string,
+  ) {
+    return this.challengeService.resetStreaks(mosqueId, dto?.circleId);
   }
 }
