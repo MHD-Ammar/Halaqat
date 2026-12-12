@@ -3,6 +3,7 @@ import { Injectable, NotFoundException, BadRequestException } from '@nestjs/comm
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 
+import { awardXp } from './award-xp';
 import { StoreItem } from './entities/store-item.entity';
 import { StorePurchase } from './entities/store-purchase.entity';
 import { Student } from '../students/entities/student.entity';
@@ -117,9 +118,8 @@ export class StoreService {
           student.activeTitle = item.rewardValue;
           break;
         case StoreItemType.DOUBLE_XP:
-          // Store a "double XP until" timestamp (would need a new column)
-          // For now, just grant bonus XP equal to rewardValue
-          student.totalXp += parseInt(item.rewardValue, 10);
+          // Store a "double XP until" timestamp (would need a new column).
+          // For now, bonus XP equal to rewardValue is granted after the save below.
           break;
         case StoreItemType.REAL_WORLD:
           // No automatic application — admin fulfills manually
@@ -127,6 +127,14 @@ export class StoreService {
       }
 
       await queryRunner.manager.save(student);
+
+      let newTotalXp = student.totalXp;
+      if (item.type === StoreItemType.DOUBLE_XP) {
+        const bonusXp = parseInt(item.rewardValue, 10);
+        if (!isNaN(bonusXp) && bonusXp > 0) {
+          newTotalXp = (await awardXp(queryRunner.manager, studentId, bonusXp)).totalXp;
+        }
+      }
 
       // Record purchase
       const purchase = queryRunner.manager.create(StorePurchase, {
@@ -141,7 +149,7 @@ export class StoreService {
 
       return {
         success: true,
-        newTotalXp: student.totalXp,
+        newTotalXp,
         itemName: item.nameAr,
         itemType: item.type,
       };

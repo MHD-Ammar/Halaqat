@@ -12,10 +12,9 @@ import { Injectable } from "@nestjs/common";
 import { InjectDataSource, InjectRepository } from "@nestjs/typeorm";
 import { DataSource, Repository } from "typeorm";
 
-import { calculateLevelFromXp } from "../common/constants/leveling-curve";
 import { findInMosqueOrFail } from "../common/utils/tenant-scope";
 import { CurriculumService } from "../curriculum/curriculum.service";
-import { unlockEligibleMilestones } from "../gamification/milestone-unlocks";
+import { awardXp } from "../gamification/award-xp";
 import { RecitationMistake } from "../mushaf/entities/recitation-mistake.entity";
 import { PointsService } from "../points/points.service";
 import { AssessMushafDto } from "./dto/assess-mushaf.dto";
@@ -61,8 +60,6 @@ export class ProgressService {
   constructor(
     @InjectRepository(Recitation)
     private recitationRepository: Repository<Recitation>,
-    @InjectRepository(Student)
-    private studentRepository: Repository<Student>,
     @InjectRepository(RecitationMistake)
     private mistakeRepository: Repository<RecitationMistake>,
     @InjectDataSource()
@@ -137,18 +134,7 @@ export class ProgressService {
     await this.recitationRepository.save(recitation);
 
     if (student && awardedXp > 0) {
-      const newTotalXp = student.totalXp + awardedXp;
-      const newLevel = calculateLevelFromXp(newTotalXp);
-      const levelUp = newLevel > student.currentLevel;
-
-      await this.studentRepository.update(student.id, {
-        totalXp: newTotalXp,
-        currentLevel: newLevel,
-      });
-
-      if (levelUp) {
-        await unlockEligibleMilestones(this.dataSource.manager, student.id, student.mosqueId, newLevel);
-      }
+      await this.dataSource.transaction((manager) => awardXp(manager, student.id, awardedXp));
     }
 
     // Load full recitation with relations
@@ -231,18 +217,7 @@ export class ProgressService {
       }
 
       if (totalXpToAward > 0) {
-        const newTotalXp = student.totalXp + totalXpToAward;
-        const newLevel = calculateLevelFromXp(newTotalXp);
-        const levelUp = newLevel > student.currentLevel;
-
-        await this.studentRepository.update(student.id, {
-          totalXp: newTotalXp,
-          currentLevel: newLevel,
-        });
-
-        if (levelUp) {
-          await unlockEligibleMilestones(this.dataSource.manager, student.id, student.mosqueId, newLevel);
-        }
+        await this.dataSource.transaction((manager) => awardXp(manager, student.id, totalXpToAward));
       }
     }
 
@@ -396,10 +371,7 @@ export class ProgressService {
     sessionId: string,
     mosqueId: string,
     caller: SessionCaller,
-  ): Promise<Pick<Student, "id" | "mosqueId" | "totalXp" | "currentLevel">> {
-    return loadStudentForSession(this.dataSource.manager, studentId, sessionId, mosqueId, caller, [
-      "totalXp",
-      "currentLevel",
-    ]);
+  ): Promise<Pick<Student, "id" | "mosqueId">> {
+    return loadStudentForSession(this.dataSource.manager, studentId, sessionId, mosqueId, caller, []);
   }
 }

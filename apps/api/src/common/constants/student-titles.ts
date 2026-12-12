@@ -19,3 +19,13 @@ export function getTitleKeyForLevel(level: number): string {
   }
   return bestTitleKey;
 }
+
+/**
+ * Title to show after a level-up. A level title is upgraded to the new level's
+ * title; a title the student chose (store item, milestone reward) is kept.
+ */
+export function titleAfterLevelUp(currentTitle: string | null, newLevel: number): string {
+  const levelTitles = new Set(Object.values(LEVEL_TITLES));
+  if (currentTitle && !levelTitles.has(currentTitle)) return currentTitle;
+  return getTitleKeyForLevel(newLevel);
+}

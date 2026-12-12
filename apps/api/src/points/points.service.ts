@@ -16,7 +16,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Repository, MoreThanOrEqual } from "typeorm";
+import { EntityManager, Repository, MoreThanOrEqual } from "typeorm";
 
 import { AddManualPointsDto } from "./dto/add-manual-points.dto";
 import { AwardByRuleDto } from "./dto/award-by-rule.dto";
@@ -42,8 +42,6 @@ export class PointsService {
     private transactionRepository: Repository<PointTransaction>,
     @InjectRepository(Student)
     private studentRepository: Repository<Student>,
-    @InjectRepository(Mosque)
-    private mosqueRepository: Repository<Mosque>,
   ) {}
 
   // ==================== POINT RULES ====================
@@ -400,48 +398,16 @@ export class PointsService {
       pointsToAward = rule.points;
     }
 
-    // Check teacher weekly budget (only for MANUAL rewards)
-    if (pointsToAward > 0) {
-      // Get config for mosque
-      const mosque = await this.mosqueRepository.findOne({ where: { id: mosqueId } });
-      const limit = mosque?.manualPointLimit ?? 20;
-
-      const currentUsage = await this.getTeacherWeeklyBudgetUsage(
-        caller.id,
-        mosqueId,
-      );
-
-      const newTotal = currentUsage + pointsToAward;
-
-      if (newTotal > limit) {
-        throw new BadRequestException(
-          `You have exceeded your weekly manual points limit. ` +
-            `Limit: ${limit}, Used: ${currentUsage}, Requested: ${pointsToAward}`,
-        );
-      }
-    }
-
-    // Create transaction (mosque_id sourced from the verified student)
-    const transaction = this.transactionRepository.create({
+    // mosque_id is taken from the verified student
+    return this.saveBudgetedAward({
       studentId: dto.studentId,
       mosqueId: student.mosqueId,
       amount: pointsToAward,
       reason: rule.description,
       sourceType: PointSourceType.MANUAL_REWARD,
       sessionId: dto.sessionId,
-      awardedById: caller.id,
+      caller,
     });
-
-    await this.transactionRepository.save(transaction);
-
-    // Update student's total points
-    await this.studentRepository.increment(
-      { id: dto.studentId },
-      "totalPoints",
-      pointsToAward,
-    );
-
-    return transaction;
   }
 
   // ==================== MANUAL POINTS ====================
@@ -458,53 +424,52 @@ export class PointsService {
     // The student and session must belong to the caller's mosque
     await this.loadStudentForAward(dto.studentId, dto.sessionId, mosqueId, caller);
 
-    // Calculate current budget usage for this teacher in this week (only if positive reward)
-    if (dto.amount > 0) {
-      const mosque = await this.mosqueRepository.findOne({ where: { id: mosqueId } });
-      const limit = mosque?.manualPointLimit ?? 20;
-
-      const currentUsage = await this.getTeacherWeeklyBudgetUsage(
-        caller.id,
-        mosqueId,
-      );
-
-      const newTotal = currentUsage + dto.amount;
-
-      if (newTotal > limit) {
-        throw new BadRequestException(
-          `You have exceeded your weekly manual points limit. ` +
-            `Limit: ${limit}, Used: ${currentUsage}, Requested: ${dto.amount}`,
-        );
-      }
-    }
-
-    // Determine source type
-    const sourceType =
-      dto.amount >= 0
-        ? PointSourceType.MANUAL_REWARD
-        : PointSourceType.MANUAL_PENALTY;
-
-    // Create transaction
-    const transaction = this.transactionRepository.create({
+    return this.saveBudgetedAward({
       studentId: dto.studentId,
       mosqueId,
       amount: dto.amount,
       reason: dto.reason,
-      sourceType,
+      sourceType: dto.amount >= 0 ? PointSourceType.MANUAL_REWARD : PointSourceType.MANUAL_PENALTY,
       sessionId: dto.sessionId,
-      awardedById: caller.id,
+      caller,
     });
+  }
 
-    await this.transactionRepository.save(transaction);
+  /**
+   * Saves a manual award and updates the student's total. A positive award is
+   * checked against the mosque's weekly limit for the caller; an advisory lock
+   * per caller makes the check-and-insert safe against parallel requests.
+   */
+  private saveBudgetedAward(award: {
+    studentId: string;
+    mosqueId: string;
+    amount: number;
+    reason: string;
+    sourceType: PointSourceType;
+    sessionId: string;
+    caller: SessionCaller;
+  }): Promise<PointTransaction> {
+    const { caller, ...fields } = award;
+    return this.transactionRepository.manager.transaction(async (manager) => {
+      if (award.amount > 0) {
+        await manager.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`manual-points:${caller.id}`]);
+        const mosque = await manager.findOne(Mosque, { where: { id: award.mosqueId } });
+        const limit = mosque?.manualPointLimit ?? 20;
+        const currentUsage = await this.getTeacherWeeklyBudgetUsage(caller.id, award.mosqueId, manager);
+        if (currentUsage + award.amount > limit) {
+          throw new BadRequestException(
+            `You have exceeded your weekly manual points limit. ` +
+              `Limit: ${limit}, Used: ${currentUsage}, Requested: ${award.amount}`,
+          );
+        }
+      }
 
-    // Update student's total points
-    await this.studentRepository.increment(
-      { id: dto.studentId },
-      "totalPoints",
-      dto.amount,
-    );
-
-    return transaction;
+      const transaction = await manager.save(
+        manager.create(PointTransaction, { ...fields, awardedById: caller.id }),
+      );
+      await manager.increment(Student, { id: award.studentId }, "totalPoints", award.amount);
+      return transaction;
+    });
   }
 
   /**
@@ -513,6 +478,7 @@ export class PointsService {
   async getTeacherWeeklyBudgetUsage(
     teacherId: string,
     _mosqueId: string, // Not strictly used for filtering transactions, but good for context if needed later
+    manager: EntityManager = this.transactionRepository.manager,
   ): Promise<number> {
     // Calculate start of week (Sunday 00:00:00)
     const now = new Date();
@@ -521,7 +487,7 @@ export class PointsService {
     const startOfWeek = new Date(now.setDate(diff));
     startOfWeek.setHours(0, 0, 0, 0);
 
-    const budgetTransactions = await this.transactionRepository.find({
+    const budgetTransactions = await manager.find(PointTransaction, {
       where: {
         awardedById: teacherId,
         createdAt: MoreThanOrEqual(startOfWeek),

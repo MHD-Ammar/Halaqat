@@ -15,6 +15,7 @@ import {
   InternalServerErrorException,
   Logger,
   NotFoundException,
+  UnprocessableEntityException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { DataSource, EntityManager, In, Repository, MoreThan } from "typeorm";
@@ -22,10 +23,11 @@ import { DataSource, EntityManager, In, Repository, MoreThan } from "typeorm";
 import { SubmitStudentQuestDto } from "./dto/submit-student-quest.dto";
 import { calculateLevelFromXp, XP_LEVEL_CURVE } from "../common/constants/leveling-curve";
 import { getNextMultiplierTier, getStreakMultiplier } from "../common/constants/streak-multiplier";
-import { getTitleKeyForLevel } from "../common/constants/student-titles";
+import { titleAfterLevelUp } from "../common/constants/student-titles";
 import { Campaign } from "../daily-challenge/entities/campaign.entity";
 import { DailySubmission } from "../daily-challenge/entities/daily-submission.entity";
 import { AchievementService } from "../gamification/achievement.service";
+import { awardXp, AwardXpResult } from "../gamification/award-xp";
 import { Achievement } from "../gamification/entities/achievement.entity";
 import { FeedReaction } from "../gamification/entities/feed-reaction.entity";
 import { RewardType } from "../gamification/entities/milestone-reward.entity";
@@ -151,8 +153,7 @@ export class StudentPortalService {
         student.mosqueId,
         student.currentLevel,
       );
-      const newTitle = getTitleKeyForLevel(student.currentLevel);
-      student.activeTitle = newTitle;
+      student.activeTitle = titleAfterLevelUp(student.activeTitle, student.currentLevel);
     }
 
     // Save first: evaluateAchievements reloads the student, and TOTAL_XP
@@ -978,9 +979,7 @@ export class StudentPortalService {
           freshStudent.mosqueId,
           freshStudent.currentLevel,
         );
-        const newTitle = getTitleKeyForLevel(freshStudent.currentLevel);
-        // Auto-assign the level-based title (students can also have milestone titles)
-        freshStudent.activeTitle = newTitle;
+        freshStudent.activeTitle = titleAfterLevelUp(freshStudent.activeTitle, freshStudent.currentLevel);
       }
 
       // Update streak
@@ -1179,66 +1178,42 @@ export class StudentPortalService {
         );
       }
 
-      const student = await manager.findOne(Student, {
-        where: { id: studentId },
-        lock: { mode: "pessimistic_write" },
-      });
-      if (!student) throw new NotFoundException("Student not found");
-
-      let rewardGiven = false;
-      let newTotalXp: number | undefined;
-      let unlockedMilestones: StudentMilestone[] = [];
-
+      let xpResult: AwardXpResult | undefined;
       switch (milestone.rewardType) {
         case RewardType.BONUS_XP: {
           const bonusXp = parseInt(milestone.rewardValue, 10);
-          if (isNaN(bonusXp)) break;
-          const oldLevel = student.currentLevel;
-          student.totalXp += bonusXp;
-          student.currentLevel = this.calculateLevel(student.totalXp);
-          if (student.currentLevel > oldLevel) {
-            unlockedMilestones = await unlockEligibleMilestones(
-              manager,
-              studentId,
-              student.mosqueId,
-              student.currentLevel,
-            );
-            student.activeTitle = getTitleKeyForLevel(student.currentLevel);
+          if (isNaN(bonusXp)) {
+            // Throwing rolls back the claim so it can be claimed once fixed
+            throw new UnprocessableEntityException("This reward is misconfigured; ask your mosque admin");
           }
-          newTotalXp = student.totalXp;
-          rewardGiven = true;
+          xpResult = await awardXp(manager, studentId, bonusXp);
           break;
         }
         case RewardType.TITLE:
-          student.activeTitle = milestone.rewardValue;
-          rewardGiven = true;
+          await manager.update(Student, studentId, { activeTitle: milestone.rewardValue });
           break;
         case RewardType.AVATAR_FRAME:
-          student.activeAvatarFrame = milestone.rewardValue;
-          rewardGiven = true;
+          await manager.update(Student, studentId, { activeAvatarFrame: milestone.rewardValue });
           break;
         default:
           this.logger.warn(`Unknown reward type: ${milestone.rewardType} for milestone ${milestoneId}`);
+          throw new UnprocessableEntityException("This reward is misconfigured; ask your mosque admin");
       }
 
-      if (rewardGiven) {
-        await manager.save(student);
-      }
-      const newAchievements =
-        newTotalXp !== undefined
-          ? await this.achievementService.evaluateAchievements(studentId, manager)
-          : [];
+      const newAchievements = xpResult
+        ? await this.achievementService.evaluateAchievements(studentId, manager)
+        : [];
 
       return {
         success: true,
         rewardDetails: {
           type: milestone.rewardType,
           value: milestone.rewardValue,
-          applied: rewardGiven,
+          applied: true,
         },
-        newTotalXp,
-        newLevel: student.currentLevel,
-        unlockedMilestones,
+        newTotalXp: xpResult?.totalXp,
+        newLevel: xpResult?.currentLevel,
+        unlockedMilestones: xpResult?.unlockedMilestones ?? [],
         newAchievements,
       };
     });
