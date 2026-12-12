@@ -25,7 +25,9 @@ import { CreatePointRuleDto } from "./dto/create-point-rule.dto";
 import { UpdatePointRuleDto } from "./dto/update-point-rule.dto";
 import { PointRule } from "./entities/point-rule.entity";
 import { PointTransaction } from "./entities/point-transaction.entity";
+import { assertInMosque, findInMosqueOrFail } from "../common/utils/tenant-scope";
 import { Mosque } from "../mosques/entities/mosque.entity";
+import { Session } from "../sessions/entities/session.entity";
 import { Student } from "../students/entities/student.entity";
 
 /**
@@ -376,24 +378,9 @@ export class PointsService {
       throw new BadRequestException("This reward rule is not active");
     }
 
-    // Verify the target student exists and belongs to the teacher's mosque.
-    // This closes a cross-mosque authorization gap and guarantees the
-    // transaction's mosque_id always matches the student's mosque (consistent
-    // with how historical rows are backfilled from student.mosque_id).
-    const student = await this.studentRepository.findOne({
-      where: { id: dto.studentId },
-      select: ["id", "mosqueId"],
-    });
-
-    if (!student) {
-      throw new NotFoundException("Student not found");
-    }
-
-    if (student.mosqueId !== mosqueId) {
-      throw new ForbiddenException(
-        "You cannot award points to a student from another mosque",
-      );
-    }
+    // The student and session must belong to the caller's mosque, which also
+    // guarantees the transaction's mosque_id matches the student's mosque.
+    const student = await this.loadStudentForAward(dto.studentId, dto.sessionId, mosqueId);
 
     // Determine the points to award
     let pointsToAward: number;
@@ -466,25 +453,15 @@ export class PointsService {
   async addManualPoints(
     dto: AddManualPointsDto,
     teacherId: string,
+    mosqueId: string,
   ): Promise<PointTransaction> {
-      // Get student's mosque to check limit
-      // Assuming teacher is authorized to award to this student (checked by guard/roles)
-      const student = await this.studentRepository.findOne({
-        where: { id: dto.studentId },
-        relations: ["mosque"],
-      });
-      
-      if (!student) {
-        throw new NotFoundException("Student not found");
-      }
-
-      const mosqueId = student.mosque.id;
+    // The student and session must belong to the caller's mosque
+    await this.loadStudentForAward(dto.studentId, dto.sessionId, mosqueId);
 
     // Calculate current budget usage for this teacher in this week (only if positive reward)
     if (dto.amount > 0) {
-      // The mosque is already loaded via the student relation above — reuse it
-      // instead of issuing a second query for the same row.
-      const limit = student.mosque?.manualPointLimit ?? 20;
+      const mosque = await this.mosqueRepository.findOne({ where: { id: mosqueId } });
+      const limit = mosque?.manualPointLimit ?? 20;
 
       const currentUsage = await this.getTeacherWeeklyBudgetUsage(
         teacherId,
@@ -570,10 +547,11 @@ export class PointsService {
    */
   async getStudentHistory(
     studentId: string,
+    mosqueId: string,
     limit: number = 50,
   ): Promise<PointTransaction[]> {
     return this.transactionRepository.find({
-      where: { studentId },
+      where: { studentId, mosqueId },
       relations: ["session"],
       order: { createdAt: "DESC" },
       take: limit,
@@ -583,12 +561,26 @@ export class PointsService {
   /**
    * Get student's total points
    */
-  async getStudentTotalPoints(studentId: string): Promise<number> {
-    const student = await this.studentRepository.findOne({
-      where: { id: studentId },
-      select: ["totalPoints"],
-    });
+  async getStudentTotalPoints(studentId: string, mosqueId: string): Promise<number> {
+    const student = await findInMosqueOrFail(this.studentRepository, studentId, mosqueId, "Student");
+    return student.totalPoints || 0;
+  }
 
-    return student?.totalPoints || 0;
+  /**
+   * Check that a student and a session both belong to the caller's mosque
+   * before points are awarded (404 otherwise), and return the student.
+   */
+  private async loadStudentForAward(
+    studentId: string,
+    sessionId: string,
+    mosqueId: string,
+  ): Promise<Student> {
+    await assertInMosque(
+      this.transactionRepository.manager.getRepository(Session),
+      sessionId,
+      mosqueId,
+      "Session",
+    );
+    return findInMosqueOrFail(this.studentRepository, studentId, mosqueId, "Student");
   }
 }

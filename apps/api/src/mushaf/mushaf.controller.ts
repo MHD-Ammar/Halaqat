@@ -10,6 +10,7 @@
 import { UserRole } from "@halaqat/types";
 import {
   BadRequestException,
+  ForbiddenException,
   Controller,
   Get,
   Patch,
@@ -36,6 +37,7 @@ import { BulkCreateMistakesDto } from "./dto/bulk-create-mistakes.dto";
 import { GetMistakesQueryDto } from "./dto/get-mistakes-query.dto";
 import { UpdateMushafStateDto } from "./dto/update-mushaf-state.dto";
 import { MushafService } from "./mushaf.service";
+import { CurrentMosqueId } from "../auth/decorators/current-mosque-id.decorator";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
@@ -98,7 +100,11 @@ export class MushafController {
   })
   @ApiParam({ name: "studentId", description: "Student UUID" })
   @ApiResponse({ status: 200, description: "Mushaf state returned" })
-  async getStudentState(@Param("studentId", ParseUUIDPipe) studentId: string) {
+  async getStudentState(
+    @Param("studentId", ParseUUIDPipe) studentId: string,
+    @CurrentMosqueId() mosqueId: string,
+  ) {
+    await this.mushafService.assertStudentInMosque(studentId, mosqueId);
     return this.mushafService.getState(studentId);
   }
 
@@ -116,8 +122,10 @@ export class MushafController {
   @ApiResponse({ status: 200, description: "State updated" })
   async updateStudentState(
     @Param("studentId", ParseUUIDPipe) studentId: string,
-    @Body() dto: UpdateMushafStateDto
+    @Body() dto: UpdateMushafStateDto,
+    @CurrentMosqueId() mosqueId: string,
   ) {
+    await this.mushafService.assertStudentInMosque(studentId, mosqueId);
     return this.mushafService.updateState(studentId, dto);
   }
 
@@ -137,8 +145,11 @@ export class MushafController {
   @ApiResponse({ status: 200, description: "List of mistakes" })
   async getStudentMistakes(
     @Param("studentId", ParseUUIDPipe) studentId: string,
-    @Query() query: GetMistakesQueryDto
+    @Query() query: GetMistakesQueryDto,
+    @CurrentUser() user: { id: string; role: UserRole },
+    @CurrentMosqueId() mosqueId: string,
   ) {
+    await this.checkStudentAccess(user, studentId, mosqueId);
     return this.mushafService.getMistakes(studentId, query);
   }
 
@@ -159,7 +170,10 @@ export class MushafController {
   async getPageHistory(
     @Param("studentId", ParseUUIDPipe) studentId: string,
     @Query() query: GetMistakesQueryDto,
+    @CurrentUser() user: { id: string; role: UserRole },
+    @CurrentMosqueId() mosqueId: string,
   ) {
+    await this.checkStudentAccess(user, studentId, mosqueId);
     if (!query.pageNumber) {
       throw new BadRequestException("pageNumber is required (1–604)");
     }
@@ -178,8 +192,11 @@ export class MushafController {
   })
   @ApiResponse({ status: 201, description: "Mistakes created" })
   @ApiResponse({ status: 400, description: "Validation error" })
-  async bulkCreateMistakes(@Body() dto: BulkCreateMistakesDto) {
-    return this.mushafService.bulkCreateMistakes(dto);
+  async bulkCreateMistakes(
+    @Body() dto: BulkCreateMistakesDto,
+    @CurrentMosqueId() mosqueId: string,
+  ) {
+    return this.mushafService.bulkCreateMistakes(dto, mosqueId);
   }
 
   /**
@@ -195,8 +212,29 @@ export class MushafController {
   @ApiParam({ name: "id", description: "Mistake UUID" })
   @ApiResponse({ status: 200, description: "Mistake soft-deleted" })
   @ApiResponse({ status: 404, description: "Mistake not found" })
-  async deleteMistake(@Param("id", ParseUUIDPipe) id: string) {
-    await this.mushafService.deleteMistake(id);
+  async deleteMistake(
+    @Param("id", ParseUUIDPipe) id: string,
+    @CurrentMosqueId() mosqueId: string,
+  ) {
+    await this.mushafService.deleteMistake(id, mosqueId);
     return { success: true };
+  }
+
+  /**
+   * A student may only read their own records; staff may read any student
+   * in their own mosque.
+   */
+  private async checkStudentAccess(
+    user: { id: string; role: UserRole },
+    studentId: string,
+    mosqueId: string,
+  ): Promise<void> {
+    if (user.role === UserRole.STUDENT) {
+      if (user.id !== studentId) {
+        throw new ForbiddenException("You can only view your own records");
+      }
+      return;
+    }
+    await this.mushafService.assertStudentInMosque(studentId, mosqueId);
   }
 }

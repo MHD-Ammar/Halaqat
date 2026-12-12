@@ -36,6 +36,7 @@ import { BulkUpdatePointRulesDto } from "./dto/bulk-update-point-rules.dto";
 import { CreatePointRuleDto } from "./dto/create-point-rule.dto";
 import { UpdatePointRuleDto } from "./dto/update-point-rule.dto";
 import { PointsService } from "./points.service";
+import { CurrentMosqueId } from "../auth/decorators/current-mosque-id.decorator";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
@@ -67,8 +68,8 @@ export class PointsController {
   })
   @ApiResponse({ status: 200, description: "List of point rules" })
   @ApiResponse({ status: 403, description: "Forbidden - requires ADMIN role" })
-  findAllRules(@CurrentUser() user: { mosqueId: string }) {
-    return this.pointsService.findAllRules(user.mosqueId);
+  findAllRules(@CurrentMosqueId() mosqueId: string) {
+    return this.pointsService.findAllRules(mosqueId);
   }
 
   /**
@@ -82,8 +83,8 @@ export class PointsController {
     description: "Get reward rules visible to teachers for Quick Reward menu",
   })
   @ApiResponse({ status: 200, description: "List of teacher-visible rules" })
-  findTeacherRules(@CurrentUser() user: { mosqueId: string }) {
-    return this.pointsService.findTeacherVisibleRules(user.mosqueId);
+  findTeacherRules(@CurrentMosqueId() mosqueId: string) {
+    return this.pointsService.findTeacherVisibleRules(mosqueId);
   }
 
   /**
@@ -100,9 +101,9 @@ export class PointsController {
   @ApiResponse({ status: 403, description: "Forbidden - requires ADMIN role" })
   createRule(
     @Body() dto: CreatePointRuleDto,
-    @CurrentUser() user: { mosqueId: string },
+    @CurrentMosqueId() mosqueId: string,
   ) {
-    return this.pointsService.createCustomRule(user.mosqueId, dto);
+    return this.pointsService.createCustomRule(mosqueId, dto);
   }
 
   /**
@@ -121,9 +122,9 @@ export class PointsController {
   @ApiResponse({ status: 404, description: "Rule not found" })
   async deleteRule(
     @Param("id", ParseIntPipe) id: number,
-    @CurrentUser() user: { mosqueId: string },
+    @CurrentMosqueId() mosqueId: string,
   ) {
-    await this.pointsService.deleteCustomRule(id, user.mosqueId);
+    await this.pointsService.deleteCustomRule(id, mosqueId);
     return { message: "Rule deleted successfully" };
   }
 
@@ -143,9 +144,9 @@ export class PointsController {
   updateRule(
     @Param("key") key: string,
     @Body() dto: UpdatePointRuleDto,
-    @CurrentUser() user: { mosqueId: string },
+    @CurrentMosqueId() mosqueId: string,
   ) {
-    return this.pointsService.updateRule(key, user.mosqueId, dto);
+    return this.pointsService.updateRule(key, mosqueId, dto);
   }
 
   /**
@@ -162,9 +163,9 @@ export class PointsController {
   @ApiResponse({ status: 403, description: "Forbidden - requires ADMIN role" })
   async bulkUpdateRules(
     @Body() dto: BulkUpdatePointRulesDto,
-    @CurrentUser() user: { mosqueId: string },
+    @CurrentMosqueId() mosqueId: string,
   ) {
-    const updatedRules = await this.pointsService.bulkUpdateRules(user.mosqueId, dto);
+    const updatedRules = await this.pointsService.bulkUpdateRules(mosqueId, dto);
     return {
       message: "Point rules updated successfully",
       data: updatedRules,
@@ -188,9 +189,10 @@ export class PointsController {
   @ApiResponse({ status: 404, description: "Rule not found" })
   awardByRule(
     @Body() dto: AwardByRuleDto,
-    @CurrentUser() user: { id: string; mosqueId: string },
+    @CurrentUser() user: { id: string },
+    @CurrentMosqueId() mosqueId: string,
   ) {
-    return this.pointsService.awardPointsByRule(dto, user.id, user.mosqueId);
+    return this.pointsService.awardPointsByRule(dto, user.id, mosqueId);
   }
 
   // ==================== MANUAL POINTS ====================
@@ -213,8 +215,9 @@ export class PointsController {
   addManualPoints(
     @Body() dto: AddManualPointsDto,
     @CurrentUser() user: { id: string },
+    @CurrentMosqueId() mosqueId: string,
   ) {
-    return this.pointsService.addManualPoints(dto, user.id);
+    return this.pointsService.addManualPoints(dto, user.id, mosqueId);
   }
 
   /**
@@ -270,10 +273,12 @@ export class PointsController {
   @ApiResponse({ status: 200, description: "List of point transactions" })
   getStudentHistory(
     @Param("studentId", ParseUUIDPipe) studentId: string,
+    @CurrentMosqueId() mosqueId: string,
     @Query("limit") limit?: string,
   ) {
     return this.pointsService.getStudentHistory(
       studentId,
+      mosqueId,
       limit ? parseInt(limit, 10) : 50,
     );
   }
@@ -290,7 +295,10 @@ export class PointsController {
   })
   @ApiParam({ name: "studentId", description: "Student UUID" })
   @ApiResponse({ status: 200, description: "Total points" })
-  getStudentTotalPoints(@Param("studentId", ParseUUIDPipe) studentId: string) {
-    return this.pointsService.getStudentTotalPoints(studentId);
+  getStudentTotalPoints(
+    @Param("studentId", ParseUUIDPipe) studentId: string,
+    @CurrentMosqueId() mosqueId: string,
+  ) {
+    return this.pointsService.getStudentTotalPoints(studentId, mosqueId);
   }
 }
