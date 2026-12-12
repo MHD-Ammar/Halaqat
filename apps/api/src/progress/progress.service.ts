@@ -10,12 +10,11 @@
 import { RecitationQuality } from "@halaqat/types";
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { InjectDataSource, InjectRepository } from "@nestjs/typeorm";
-import { DataSource, Repository, LessThanOrEqual, IsNull } from "typeorm";
+import { DataSource, Repository } from "typeorm";
 
 import { calculateLevelFromXp } from "../common/constants/leveling-curve";
 import { CurriculumService } from "../curriculum/curriculum.service";
-import { MilestoneReward } from "../gamification/entities/milestone-reward.entity";
-import { StudentMilestone } from "../gamification/entities/student-milestone.entity";
+import { unlockEligibleMilestones } from "../gamification/milestone-unlocks";
 import { RecitationMistake } from "../mushaf/entities/recitation-mistake.entity";
 import { PointsService } from "../points/points.service";
 import { AssessMushafDto } from "./dto/assess-mushaf.dto";
@@ -62,10 +61,6 @@ export class ProgressService {
     private recitationRepository: Repository<Recitation>,
     @InjectRepository(Student)
     private studentRepository: Repository<Student>,
-    @InjectRepository(MilestoneReward)
-    private milestoneRewardRepo: Repository<MilestoneReward>,
-    @InjectRepository(StudentMilestone)
-    private studentMilestoneRepo: Repository<StudentMilestone>,
     @InjectRepository(RecitationMistake)
     private mistakeRepository: Repository<RecitationMistake>,
     @InjectDataSource()
@@ -73,45 +68,6 @@ export class ProgressService {
     private pointsService: PointsService,
     private curriculumService: CurriculumService,
   ) {}
-
-  /**
-   * Process level-ups and milestone unlocks
-   */
-  private async processMilestoneUnlocks(
-    studentId: string,
-    newLevel: number,
-    mosqueId: string,
-  ): Promise<StudentMilestone[]> {
-    // Tenant-aware: platform defaults (mosque_id IS NULL) + this mosque's milestones.
-    const eligibleMilestones = await this.milestoneRewardRepo.find({
-      where: [
-        { targetLevel: LessThanOrEqual(newLevel), mosqueId: IsNull() },
-        { targetLevel: LessThanOrEqual(newLevel), mosqueId },
-      ],
-    });
-    
-    if (eligibleMilestones.length === 0) return [];
-
-    const existing = await this.studentMilestoneRepo.find({
-      where: { studentId },
-    });
-    
-    const existingIds = new Set(existing.map((sm) => sm.milestoneId));
-    const missing = eligibleMilestones.filter((m) => !existingIds.has(m.id));
-    
-    if (missing.length === 0) return [];
-
-    const newStudentMilestones = missing.map((m) =>
-      this.studentMilestoneRepo.create({
-        studentId,
-        milestoneId: m.id,
-        isClaimed: false,
-        unlockedAt: new Date(),
-      }),
-    );
-    
-    return this.studentMilestoneRepo.save(newStudentMilestones);
-  }
 
   /**
    * Record a single page recitation and award points automatically.
@@ -191,7 +147,7 @@ export class ProgressService {
       });
 
       if (levelUp) {
-        await this.processMilestoneUnlocks(student.id, newLevel, student.mosqueId);
+        await unlockEligibleMilestones(this.dataSource.manager, student.id, student.mosqueId, newLevel);
       }
     }
 
@@ -289,7 +245,7 @@ export class ProgressService {
         });
 
         if (levelUp) {
-          await this.processMilestoneUnlocks(student.id, newLevel, student.mosqueId);
+          await unlockEligibleMilestones(this.dataSource.manager, student.id, student.mosqueId, newLevel);
         }
       }
     }

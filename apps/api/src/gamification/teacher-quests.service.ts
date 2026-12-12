@@ -14,6 +14,7 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { In, Repository } from "typeorm";
 
 import { Circle } from "../circles/entities/circle.entity";
+import { writableFields } from "../common/utils/writable-fields";
 import { Quest } from "../quests/entities/quest.entity";
 
 @Injectable()
@@ -76,12 +77,15 @@ export class TeacherQuestsService {
       throw new ForbiddenException("No circle assigned to you");
     }
 
-    // Force circleId to teacher's circle (use first circle)
+    // Force circleId to teacher's circle (use first circle); the quest belongs
+    // to that circle's mosque so it never shows up as a platform default.
     const circleId = circleIds[0]!;
+    const circle = await this.circleRepo.findOneOrFail({ where: { id: circleId } });
 
     const quest = this.questRepo.create({
-      ...data,
+      ...writableFields(data, ["circle", "circleId"]),
       circleId,
+      mosqueId: circle.mosqueId,
       isActive: true,
     });
     return this.questRepo.save(quest);
@@ -99,10 +103,8 @@ export class TeacherQuestsService {
 
     await this.ensureCircleOwnership(teacherId, quest.circleId);
 
-    const originalCircleId = quest.circleId;
-    Object.assign(quest, data);
-    // Prevent overriding circleId
-    quest.circleId = originalCircleId;
+    // circleId and the tenant stay as they are.
+    Object.assign(quest, writableFields(data, ["circle", "circleId"]));
     return this.questRepo.save(quest);
   }
 

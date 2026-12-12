@@ -17,7 +17,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { DataSource, EntityManager, In, Repository, LessThanOrEqual, MoreThan } from "typeorm";
+import { DataSource, EntityManager, In, Repository, MoreThan } from "typeorm";
 
 import { SubmitStudentQuestDto } from "./dto/submit-student-quest.dto";
 import { calculateLevelFromXp, XP_LEVEL_CURVE } from "../common/constants/leveling-curve";
@@ -28,11 +28,12 @@ import { DailySubmission } from "../daily-challenge/entities/daily-submission.en
 import { AchievementService } from "../gamification/achievement.service";
 import { Achievement } from "../gamification/entities/achievement.entity";
 import { FeedReaction } from "../gamification/entities/feed-reaction.entity";
-import { MilestoneReward, RewardType } from "../gamification/entities/milestone-reward.entity";
+import { RewardType } from "../gamification/entities/milestone-reward.entity";
 import { StudentAchievement } from "../gamification/entities/student-achievement.entity";
 import { StudentLeague } from "../gamification/entities/student-league.entity";
 import { StudentMilestone } from "../gamification/entities/student-milestone.entity";
 import { LastWeekLeagueResultResponse, LeagueService } from "../gamification/league.service";
+import { unlockEligibleMilestones } from "../gamification/milestone-unlocks";
 import { SeasonalEventService } from "../gamification/seasonal-event.service";
 import { Recitation } from "../progress/entities/recitation.entity";
 import { QuestCompletion } from "../quests/entities/quest-completion.entity";
@@ -85,33 +86,20 @@ export class StudentPortalService {
     private readonly eventService: SeasonalEventService,
   ) {}
 
-  private async processMilestoneUnlocks(
-    manager: EntityManager,
-    studentId: string,
-    newLevel: number,
-  ): Promise<StudentMilestone[]> {
-    const eligibleMilestones = await manager.find(MilestoneReward, {
-      where: { targetLevel: LessThanOrEqual(newLevel) },
-    });
-    if (eligibleMilestones.length === 0) return [];
-
-    const existing = await manager.find(StudentMilestone, {
-      where: { studentId },
-    });
-    const existingIds = new Set(existing.map((sm) => sm.milestoneId));
-
-    const missing = eligibleMilestones.filter((m) => !existingIds.has(m.id));
-    if (missing.length === 0) return [];
-
-    const newStudentMilestones = missing.map((m) =>
-      manager.create(StudentMilestone, {
-        studentId,
-        milestoneId: m.id,
-        isClaimed: false,
-        unlockedAt: new Date(),
-      }),
-    );
-    return manager.save(StudentMilestone, newStudentMilestones);
+  /**
+   * Tenant scope: a student may only act on quests visible to them, meaning
+   * platform defaults or their own mosque's, and global or their own circle's.
+   * Mirrors the filter in getQuests().
+   */
+  private assertQuestVisibleTo(
+    quest: Pick<Quest, "mosqueId" | "circleId">,
+    student: Pick<Student, "mosqueId" | "circleId">,
+  ): void {
+    const mosqueOk = quest.mosqueId === null || quest.mosqueId === student.mosqueId;
+    const circleOk = quest.circleId === null || quest.circleId === student.circleId;
+    if (!mosqueOk || !circleOk) {
+      throw new NotFoundException("Quest not found");
+    }
   }
 
   private calculateLevel(totalXp: number): number {
@@ -157,18 +145,20 @@ export class StudentPortalService {
 
     let unlockedMilestones: StudentMilestone[] = [];
     if (levelUp) {
-      unlockedMilestones = await this.processMilestoneUnlocks(
+      unlockedMilestones = await unlockEligibleMilestones(
         manager,
         studentId,
+        student.mosqueId,
         student.currentLevel,
       );
       const newTitle = getTitleKeyForLevel(student.currentLevel);
       student.activeTitle = newTitle;
     }
 
-    const newAchievements = await this.achievementService.evaluateAchievements(studentId, manager);
-
+    // Save first: evaluateAchievements reloads the student, and TOTAL_XP
+    // achievements must see the XP this quest just added.
     await manager.save(student);
+    const newAchievements = await this.achievementService.evaluateAchievements(studentId, manager);
     
     return {
       earnedXp,
@@ -413,25 +403,19 @@ export class StudentPortalService {
     if (!quest) {
       throw new NotFoundException("Quest not found");
     }
-    if (!quest.isActive) {
-      throw new BadRequestException("Quest is not active");
-    }
-    if (quest.target > 1) {
-      throw new BadRequestException("Use log-progress for multi-step quests");
-    }
 
     const student = await this.studentRepo.findOne({ where: { id: studentId } });
     if (!student) {
       throw new NotFoundException("Student not found");
     }
+    // Before any other check, so a foreign quest looks exactly like a missing one.
+    this.assertQuestVisibleTo(quest, student);
 
-    // Tenant scope: a student may only act on quests visible to them
-    // (platform default or own mosque) and to their circle.
-    if (
-      (quest.mosqueId !== null && quest.mosqueId !== student.mosqueId) ||
-      (quest.circleId !== null && quest.circleId !== student.circleId)
-    ) {
-      throw new NotFoundException("Quest not found");
+    if (!quest.isActive) {
+      throw new BadRequestException("Quest is not active");
+    }
+    if (quest.target > 1) {
+      throw new BadRequestException("Use log-progress for multi-step quests");
     }
 
     const { todayStart, todayEnd, weekStart, weekEnd } = this.getDateBounds();
@@ -514,10 +498,6 @@ export class StudentPortalService {
 
     const quest = await this.questRepo.findOne({ where: { id: questId } });
     if (!quest) throw new NotFoundException("Quest not found");
-    if (!quest.isActive) throw new BadRequestException("Quest is not active");
-    if (quest.target <= 1) {
-      throw new BadRequestException("Use complete endpoint for single-step quests");
-    }
 
     const student = await this.studentRepo.findOne({
       where: { id: studentId },
@@ -526,13 +506,12 @@ export class StudentPortalService {
     if (!student) {
       throw new NotFoundException("Student not found");
     }
-    // Tenant scope: a student may only act on quests visible to them
-    // (platform default or own mosque) and to their circle.
-    if (
-      (quest.mosqueId !== null && quest.mosqueId !== student.mosqueId) ||
-      (quest.circleId !== null && quest.circleId !== student.circleId)
-    ) {
-      throw new NotFoundException("Quest not found");
+    // Before any other check, so a foreign quest looks exactly like a missing one.
+    this.assertQuestVisibleTo(quest, student);
+
+    if (!quest.isActive) throw new BadRequestException("Quest is not active");
+    if (quest.target <= 1) {
+      throw new BadRequestException("Use complete endpoint for single-step quests");
     }
 
     const { todayStart, todayEnd, weekStart, weekEnd } = this.getDateBounds();
@@ -993,9 +972,10 @@ export class StudentPortalService {
       // Unlock milestones if leveled up
       let unlockedMilestones: StudentMilestone[] = [];
       if (levelUp) {
-        unlockedMilestones = await this.processMilestoneUnlocks(
+        unlockedMilestones = await unlockEligibleMilestones(
           queryRunner.manager,
           studentId,
+          freshStudent.mosqueId,
           freshStudent.currentLevel,
         );
         const newTitle = getTitleKeyForLevel(freshStudent.currentLevel);

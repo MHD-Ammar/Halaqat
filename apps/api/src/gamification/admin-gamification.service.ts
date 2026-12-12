@@ -9,6 +9,8 @@ import { MilestoneReward } from "./entities/milestone-reward.entity";
 import { SeasonalEvent } from "./entities/seasonal-event.entity";
 import { StoreItem } from "./entities/store-item.entity";
 import { StorePurchase } from "./entities/store-purchase.entity";
+import { Circle } from "../circles/entities/circle.entity";
+import { writableFields } from "../common/utils/writable-fields";
 import { Quest } from "../quests/entities/quest.entity";
 import { Student } from "../students/entities/student.entity";
 
@@ -31,6 +33,8 @@ export class AdminGamificationService {
     private readonly purchaseRepo: Repository<StorePurchase>,
     @InjectRepository(Student)
     private readonly studentRepo: Repository<Student>,
+    @InjectRepository(Circle)
+    private readonly circleRepo: Repository<Circle>,
   ) {}
 
   // --- Quests ---
@@ -42,8 +46,16 @@ export class AdminGamificationService {
     });
   }
 
+  /** A quest may only target a circle of the admin's own mosque. */
+  private async assertOwnCircle(circleId: string | null | undefined, mosqueId: string) {
+    if (!circleId) return;
+    const exists = await this.circleRepo.exists({ where: { id: circleId, mosqueId } });
+    if (!exists) throw new NotFoundException(`Circle with ID ${circleId} not found`);
+  }
+
   async createQuest(mosqueId: string, data: Partial<Quest>) {
-    const quest = this.questRepo.create({ ...data, mosqueId });
+    await this.assertOwnCircle(data.circleId, mosqueId);
+    const quest = this.questRepo.create({ ...writableFields(data, ["circle"]), mosqueId });
     return this.questRepo.save(quest);
   }
 
@@ -51,7 +63,8 @@ export class AdminGamificationService {
     // Admins can only edit their own mosque's quests, not platform defaults.
     const quest = await this.questRepo.findOne({ where: { id, mosqueId } });
     if (!quest) throw new NotFoundException(`Quest with ID ${id} not found`);
-    Object.assign(quest, data, { mosqueId });
+    await this.assertOwnCircle(data.circleId, mosqueId);
+    Object.assign(quest, writableFields(data, ["circle"]));
     return this.questRepo.save(quest);
   }
 
@@ -72,7 +85,7 @@ export class AdminGamificationService {
   }
 
   async createMilestone(mosqueId: string, data: Partial<MilestoneReward>) {
-    const milestone = this.milestoneRepo.create({ ...data, mosqueId });
+    const milestone = this.milestoneRepo.create({ ...writableFields(data), mosqueId });
     return this.milestoneRepo.save(milestone);
   }
 
@@ -80,7 +93,7 @@ export class AdminGamificationService {
     // Admins can only edit their own mosque's milestones, not platform defaults.
     const milestone = await this.milestoneRepo.findOne({ where: { id, mosqueId } });
     if (!milestone) throw new NotFoundException(`Milestone with ID ${id} not found`);
-    Object.assign(milestone, data, { mosqueId });
+    Object.assign(milestone, writableFields(data));
     return this.milestoneRepo.save(milestone);
   }
 
@@ -101,7 +114,7 @@ export class AdminGamificationService {
   }
 
   async createAchievement(mosqueId: string, data: Partial<Achievement>) {
-    const achievement = this.achievementRepo.create({ ...data, mosqueId });
+    const achievement = this.achievementRepo.create({ ...writableFields(data), mosqueId });
     return this.achievementRepo.save(achievement);
   }
 
@@ -109,7 +122,7 @@ export class AdminGamificationService {
     // Admins can only edit their own mosque's achievements, not platform defaults.
     const achievement = await this.achievementRepo.findOne({ where: { id, mosqueId } });
     if (!achievement) throw new NotFoundException(`Achievement with ID ${id} not found`);
-    Object.assign(achievement, data, { mosqueId });
+    Object.assign(achievement, writableFields(data));
     return this.achievementRepo.save(achievement);
   }
 
@@ -121,21 +134,22 @@ export class AdminGamificationService {
   }
 
   // --- Store Items ---
-  async getStoreItems() {
+  async getStoreItems(mosqueId: string) {
     return this.storeItemRepo.find({
+      where: { mosqueId },
       order: { xpCost: "ASC" },
     });
   }
 
   async createStoreItem(mosqueId: string, data: Partial<StoreItem>) {
-    const item = this.storeItemRepo.create({ ...data, mosqueId });
+    const item = this.storeItemRepo.create({ ...writableFields(data), mosqueId });
     return this.storeItemRepo.save(item);
   }
 
   async updateStoreItem(id: string, mosqueId: string, data: Partial<StoreItem>) {
     const item = await this.storeItemRepo.findOne({ where: { id, mosqueId } });
     if (!item) throw new NotFoundException(`Store item with ID ${id} not found`);
-    Object.assign(item, data);
+    Object.assign(item, writableFields(data));
     return this.storeItemRepo.save(item);
   }
 
@@ -162,14 +176,14 @@ export class AdminGamificationService {
   }
 
   async createEvent(mosqueId: string, data: Partial<SeasonalEvent>) {
-    const event = this.eventRepo.create({ ...data, mosqueId });
+    const event = this.eventRepo.create({ ...writableFields(data), mosqueId });
     return this.eventRepo.save(event);
   }
 
   async updateEvent(id: string, mosqueId: string, data: Partial<SeasonalEvent>) {
     const event = await this.eventRepo.findOne({ where: { id, mosqueId } });
     if (!event) throw new NotFoundException(`Event with ID ${id} not found`);
-    Object.assign(event, data);
+    Object.assign(event, writableFields(data));
     return this.eventRepo.save(event);
   }
 
@@ -180,19 +194,36 @@ export class AdminGamificationService {
     }
   }
 
-  async addQuestToEvent(eventId: string, questId: string, bonusXp: number = 0) {
+  /** Throws unless the event belongs to the admin's mosque. */
+  private async assertOwnEvent(eventId: string, mosqueId: string) {
+    const exists = await this.eventRepo.exists({ where: { id: eventId, mosqueId } });
+    if (!exists) throw new NotFoundException(`Event with ID ${eventId} not found`);
+  }
+
+  async addQuestToEvent(eventId: string, mosqueId: string, questId: string, bonusXp: number = 0) {
+    await this.assertOwnEvent(eventId, mosqueId);
+    // Only quests this mosque can see: platform defaults or its own.
+    const questVisible = await this.questRepo.exists({
+      where: [
+        { id: questId, mosqueId: IsNull() },
+        { id: questId, mosqueId },
+      ],
+    });
+    if (!questVisible) throw new NotFoundException(`Quest with ID ${questId} not found`);
     const eventQuest = this.eventQuestRepo.create({ eventId, questId, bonusXp });
     return this.eventQuestRepo.save(eventQuest);
   }
 
-  async removeQuestFromEvent(eventId: string, questId: string) {
+  async removeQuestFromEvent(eventId: string, mosqueId: string, questId: string) {
+    await this.assertOwnEvent(eventId, mosqueId);
     const result = await this.eventQuestRepo.delete({ eventId, questId });
     if (result.affected === 0) {
       throw new NotFoundException(`Quest ${questId} not found in event ${eventId}`);
     }
   }
 
-  async getEventQuests(eventId: string) {
+  async getEventQuests(eventId: string, mosqueId: string) {
+    await this.assertOwnEvent(eventId, mosqueId);
     return this.eventQuestRepo.find({
       where: { eventId },
       relations: ["quest"],

@@ -37,11 +37,11 @@
 ## حالة الـ git (شو مرفوع وشو لأ) — لحظة التسليم
 - `main == origin/main` تماماً → **كل المتثبّت مرفوع، مافي ولا كوميت محلي عالق**.
 - **مرفوع على origin/main:** كل P0-2 (الجداول الخمسة: `16c4b3d`, `9d4e55d`, `dbfbd4e`) + migration الـ Align + إصلاح سكربت generate + كل إصلاحات الجودة.
-- **غير متثبّت (بشجرة العمل، لسا بدها commit + push):**
-  - 8 ملفات P0-3 (معدّلة): `quest.entity`, `achievement.entity`, `milestone-reward.entity`, `achievement.service`, `admin-gamification.service`, `admin-gamification.controller`, `progress.service`, `student-portal.service`.
-  - migration الـ P0-3 **لسا ما انعمل** (لازم `migration:generate` بعد ما القاعدة تشتغل).
-  - `MULTITENANCY-HANDOFF.md` (هالملف — untracked).
-- يعني: **الوحيد اللي بده رفع = P0-3** (كود + migrationه)، وهو موقوف على تشغيل قاعدة بيانات محلية أول.
+- **تحديث:** P0-3 صار متثبّت على فرع `feat/p0-3-tenant-config` (فوق `p1-04`):
+  - الـ 8 ملفات + هالملف.
+  - migration الـ P0-3 انعمل بـ `migration:generate`: `1797107860288-MakeGamificationConfigTenantAware` (3× `ADD "mosque_id"`، بلا NOT NULL/UPDATE/RENAME). **لا تعيد توليده.**
+  - backfill يدوي: `1797107860289-BackfillQuestMosqueFromCircle` (مهام الحلقات بتاخد مسجد الحلقة).
+  - إصلاحات تسريب بين الجوامع لقيناها بالمراجعة (milestones بمسار المهام، store-items، event quests، create بـ id غريب، مسجد null للأدمن).
 
 ---
 
@@ -67,7 +67,7 @@
 
 ---
 
-## 5) 🟡 P0-3 — مكتوب بالكود بس **لسا مش متثبّت** (ولا اتعمل له migration)
+## 5) ✅ P0-3 — متثبّت على `feat/p0-3-tenant-config` (الخطوات تحت للتاريخ بس)
 
 **gamification tenant-aware** — نموذج **additive**: عمود `mosque_id` **nullable** على `quest` + `achievement` + `milestone_rewards`:
 - `mosque_id = NULL` → افتراضي للمنصّة (ظاهر لكل المساجد).
