@@ -664,51 +664,46 @@ export class StudentPortalService {
    * Awards 20 XP if the student hasn't claimed it today
    */
   async claimLoginBonus(studentId: string) {
-    const student = await this.studentRepo.findOne({
-      where: { id: studentId },
+    // Lock the student row so two requests at the same moment can't both claim
+    const result = await this.dataSource.transaction(async (manager) => {
+      const student = await manager.findOne(Student, {
+        where: { id: studentId },
+        lock: { mode: "pessimistic_write" },
+      });
+      if (!student) {
+        throw new NotFoundException("Student not found");
+      }
+
+      const todayStart = new Date();
+      todayStart.setHours(0, 0, 0, 0);
+      if (student.lastLoginBonusAt && student.lastLoginBonusAt >= todayStart) {
+        return null;
+      }
+
+      const { multiplier: streakMultiplier } = getStreakMultiplier(student.currentStreak);
+      const activeEvent = await this.eventService.getActiveEvent(student.mosqueId);
+      const eventMultiplier = activeEvent?.xpMultiplier ?? 1.0;
+      const xpAwarded = Math.round(20 * streakMultiplier * eventMultiplier);
+
+      await manager.update(Student, studentId, { lastLoginBonusAt: new Date() });
+      const xp = await awardXp(manager, studentId, xpAwarded);
+      return { xpAwarded, xp };
     });
 
-    if (!student) {
-      throw new NotFoundException("Student not found");
-    }
+    if (!result) return { claimed: false };
 
-    const todayStart = new Date();
-    todayStart.setHours(0, 0, 0, 0);
-
-    // If already claimed today
-    if (student.lastLoginBonusAt && student.lastLoginBonusAt >= todayStart) {
-      return { claimed: false };
-    }
-
-    const { multiplier: streakMultiplier } = getStreakMultiplier(student.currentStreak);
-    const activeEvent = await this.eventService.getActiveEvent(student.mosqueId);
-    const eventMultiplier = activeEvent?.xpMultiplier ?? 1.0;
-
-    const baseXp = 20;
-    const xpAwarded = Math.round(baseXp * streakMultiplier * eventMultiplier);
-
-    student.totalXp += xpAwarded;
-
-    const oldLevel = student.currentLevel;
-    const newLevel = this.levelAfterGain(student.currentLevel, student.totalXp);
-    const levelUp = newLevel > oldLevel;
-    student.currentLevel = newLevel;
-
-    student.lastLoginBonusAt = new Date();
-
-    await this.studentRepo.save(student);
     try {
-      await this.leagueService.addWeeklyXp(studentId, xpAwarded);
+      await this.leagueService.addWeeklyXp(studentId, result.xpAwarded);
     } catch (error) {
       this.logger.error(`Failed to add weekly league XP after claimLoginBonus: ${String(error)}`);
     }
 
     return {
       claimed: true,
-      xpAwarded,
-      newTotalXp: student.totalXp,
-      levelUp,
-      newLevel,
+      xpAwarded: result.xpAwarded,
+      newTotalXp: result.xp.totalXp,
+      levelUp: result.xp.levelUp,
+      newLevel: result.xp.currentLevel,
     };
   }
 
