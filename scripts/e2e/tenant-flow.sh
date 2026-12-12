@@ -1,0 +1,266 @@
+#!/usr/bin/env bash
+# Two-mosque isolation check for P0-3 (quests, milestones, achievements) and
+# the admin gamification endpoints. Expects a freshly seeded DB and a running API.
+set -u
+API=${API:-http://127.0.0.1:3001/api}
+PSQL="psql -h ${DB_HOST:-127.0.0.1} -p ${DB_PORT:-5432} -U ${DB_USER:-postgres} -d ${DB_NAME:?set DB_NAME} -Atc"
+export PGPASSWORD="${DB_PASSWORD:-}"
+TMP=${TMP_DIR:-$(mktemp -d)}
+MA=00000000-0000-4000-a000-000000000001
+MB=00000000-0000-4000-a000-0000000000b2
+CB=00000000-0000-4000-a000-0000000000c2
+STA=f1111111-1111-4111-a111-111111111111
+STB=00000000-0000-4000-a000-0000000000d2
+UNA=00000000-0000-4000-a000-0000000000d3
+CA=11111111-2222-4333-a444-555555555555
+TCH=bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb
+pass=0; fail=0
+check() { if [ "$2" = "$3" ]; then echo "PASS  $1"; pass=$((pass+1)); else echo "FAIL  $1 (got: $2, want: $3)"; fail=$((fail+1)); fi; }
+J='content-type: application/json'
+login() { curl -s -X POST $API/auth/login -H "$J" -d "{\"email\":\"$1\",\"password\":\"password123\"}" | jq -r '.accessToken // .access_token // .token'; }
+slogin() { local c u p; c=$(curl -s -X POST $API/students/$1/generate-credentials -H "authorization: Bearer $2"); u=$(echo "$c"|jq -r .username); p=$(echo "$c"|jq -r .password)
+  curl -s -X POST $API/auth/student/login -H "$J" -d "{\"username\":\"$u\",\"password\":\"$p\"}" | jq -r '.accessToken // .access_token // .token'; }
+code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+
+# --- Setup: a second mosque with its own admin, circle and student ---
+$PSQL "
+insert into mosque(id,name,code) values ('$MB','Test Mosque B','TESTB2');
+insert into \"user\"(email,password,full_name,phone_number,role,mosque_id)
+  select 'adminb@halaqat.test', password, 'Admin B', '0999000002', 'ADMIN', '$MB' from \"user\" where email='admin@halaqat.test';
+insert into \"user\"(email,password,full_name,phone_number,role,mosque_id)
+  select 'nomosque@halaqat.test', password, 'No Mosque', '0999000003', 'ADMIN', null from \"user\" where email='admin@halaqat.test';
+insert into circle(id,name,mosque_id) values ('$CB','Circle B','$MB');
+insert into student(id,name,circle_id,mosque_id,total_xp,current_level) values ('$STB','Student B','$CB','$MB',90,1);
+insert into student(id,name,circle_id,mosque_id) values ('$UNA','Unassigned A',null,'$MA');
+update student set total_xp=90, current_level=1 where id='$STA';
+delete from student_milestones where student_id in ('$STA','$STB');
+delete from quest_completion where student_id in ('$STA','$STB');" >/dev/null
+
+AA=$(login admin@halaqat.test); AB=$(login adminb@halaqat.test); TA=$(login teacher@halaqat.test)
+check "logins (admin A, admin B, teacher A)" "$([ "$AA" != null ] && [ "$AB" != null ] && [ "$TA" != null ] && echo ok)" ok
+SA=$(slogin $STA "$AA"); SB=$(slogin $STB "$AB")
+check "student logins (A, B)" "$([ "$SA" != null ] && [ "$SB" != null ] && echo ok)" ok
+
+# --- Quests ---
+QA=$(curl -s -X POST $API/gamification/admin/quests -H "authorization: Bearer $AA" -H "$J" \
+  -d '{"title":"Mosque A quest","category":"QURAN","frequency":"DAILY","xpReward":5}' | jq -r .id)
+check "admin A creates quest -> mosque A" "$($PSQL "select mosque_id from quest where id='$QA'")" "$MA"
+check "admin B list hides A's quest" "$(curl -s $API/gamification/admin/quests -H "authorization: Bearer $AB" | jq --arg id "$QA" '[.[]|select(.id==$id)]|length')" 0
+check "admin B list shows platform defaults" "$(curl -s $API/gamification/admin/quests -H "authorization: Bearer $AB" | jq '[.[]|select(.mosqueId==null)]|length')" "$($PSQL "select count(*) from quest where mosque_id is null")"
+check "admin B cannot edit A's quest" "$(code -X PUT $API/gamification/admin/quests/$QA -H "authorization: Bearer $AB" -H "$J" -d '{"title":"hacked"}')" 404
+check "admin B cannot delete A's quest" "$(code -X DELETE $API/gamification/admin/quests/$QA -H "authorization: Bearer $AB")" 404
+QB=$(curl -s -X POST $API/gamification/admin/quests -H "authorization: Bearer $AB" -H "$J" \
+  -d "{\"id\":\"$QA\",\"mosqueId\":\"$MA\",\"title\":\"hijack\",\"category\":\"QURAN\",\"frequency\":\"DAILY\",\"xpReward\":5}" | jq -r .id)
+check "create with foreign id makes a new row" "$([ "$QB" != "$QA" ] && [ "$QB" != null ] && echo ok)" ok
+check "A's quest untouched by that create" "$($PSQL "select title||'|'||mosque_id from quest where id='$QA'")" "Mosque A quest|$MA"
+check "B's new quest is in mosque B" "$($PSQL "select mosque_id from quest where id='$QB'")" "$MB"
+curl -s -o /dev/null -X PUT $API/gamification/admin/quests/$QA -H "authorization: Bearer $AA" -H "$J" -d "{\"mosqueId\":\"$MB\",\"title\":\"Mosque A quest 2\"}"
+check "update cannot move quest to another mosque" "$($PSQL "select title||'|'||mosque_id from quest where id='$QA'")" "Mosque A quest 2|$MA"
+check "student A sees A's quest" "$(curl -s $API/student-portal/quests -H "authorization: Bearer $SA" | jq --arg id "$QA" '[.. | objects | select(.id?==$id)]|length')" 1
+check "student B does not see A's quest" "$(curl -s $API/student-portal/quests -H "authorization: Bearer $SB" | jq --arg id "$QA" '[.. | objects | select(.id?==$id)]|length')" 0
+check "student B cannot complete A's quest" "$(code -X POST $API/student-portal/quests/$QA/complete -H "authorization: Bearer $SB")" 404
+
+# --- Teacher quests get their circle's mosque ---
+TQ=$(curl -s -X POST $API/teacher/quests -H "authorization: Bearer $TA" -H "$J" \
+  -d "{\"title\":\"Teacher quest\",\"category\":\"QURAN\",\"frequency\":\"DAILY\",\"xpReward\":5,\"mosqueId\":\"$MB\"}" | jq -r .id)
+check "teacher quest -> circle's mosque" "$($PSQL "select mosque_id from quest where id='$TQ'")" "$MA"
+check "admin B list hides teacher A's quest" "$(curl -s $API/gamification/admin/quests -H "authorization: Bearer $AB" | jq --arg id "$TQ" '[.[]|select(.id==$id)]|length')" 0
+
+# --- Milestones: a level-up only unlocks platform + own-mosque milestones ---
+MSA=$(curl -s -X POST $API/gamification/admin/milestones -H "authorization: Bearer $AA" -H "$J" \
+  -d '{"title":"A only box","targetLevel":2,"rewardType":"BONUS_XP","rewardValue":"50"}' | jq -r .id)
+check "admin A creates milestone -> mosque A" "$($PSQL "select mosque_id from milestone_rewards where id='$MSA'")" "$MA"
+check "admin B list hides A's milestone" "$(curl -s $API/gamification/admin/milestones -H "authorization: Bearer $AB" | jq --arg id "$MSA" '[.[]|select(.id==$id)]|length')" 0
+GQ=$($PSQL "select id from quest where mosque_id is null and circle_id is null and is_active order by xp_reward desc limit 1")
+curl -s -o /dev/null -X POST $API/student-portal/quests/$GQ/complete -H "authorization: Bearer $SB"
+check "student B levelled up" "$($PSQL "select current_level>1 from student where id='$STB'")" t
+check "student B did not get A's milestone" "$($PSQL "select count(*) from student_milestones where student_id='$STB' and milestone_id='$MSA'")" 0
+check "student B got the platform milestone" "$($PSQL "select count(*) from student_milestones sm join milestone_rewards m on m.id=sm.milestone_id where sm.student_id='$STB' and m.mosque_id is null and m.target_level=2")" 1
+curl -s -o /dev/null -X POST $API/student-portal/quests/$GQ/complete -H "authorization: Bearer $SA"
+check "student A got A's milestone" "$($PSQL "select count(*) from student_milestones where student_id='$STA' and milestone_id='$MSA'")" 1
+
+# --- Achievements ---
+ACA=$(curl -s -X POST $API/gamification/admin/achievements -H "authorization: Bearer $AA" -H "$J" \
+  -d '{"title":"A only badge","description":"x","badgeIcon":"🏅","criteriaType":"STREAK_DAYS","criteriaTarget":99}' | jq -r .id)
+check "admin A creates achievement -> mosque A" "$($PSQL "select mosque_id from achievement where id='$ACA'")" "$MA"
+check "student B achievements hide A's" "$(curl -s $API/student-portal/achievements -H "authorization: Bearer $SB" | jq --arg id "$ACA" '[.. | objects | select(.id?==$id)]|length')" 0
+check "student A achievements show A's" "$(curl -s $API/student-portal/achievements -H "authorization: Bearer $SA" | jq --arg id "$ACA" '[.. | objects | select(.id?==$id)]|length')" 1
+
+# --- Store items and seasonal events ---
+check "admin B store list hides A's items" "$(curl -s $API/gamification/admin/store-items -H "authorization: Bearer $AB" | jq "[.[]|select(.mosqueId==\"$MA\")]|length")" 0
+EVA=$(curl -s -X POST $API/gamification/admin/events -H "authorization: Bearer $AA" -H "$J" \
+  -d '{"name":"A event","nameAr":"حدث","startsAt":"2026-12-01T00:00:00Z","endsAt":"2027-01-01T00:00:00Z","xpMultiplier":1.5}' | jq -r .id)
+check "admin B cannot list A's event quests" "$(code $API/gamification/admin/events/$EVA/quests -H "authorization: Bearer $AB")" 404
+check "admin B cannot add a quest to A's event" "$(code -X POST $API/gamification/admin/events/$EVA/quests -H "authorization: Bearer $AB" -H "$J" -d "{\"questId\":\"$QB\"}")" 404
+check "admin A cannot add B's quest to own event" "$(code -X POST $API/gamification/admin/events/$EVA/quests -H "authorization: Bearer $AA" -H "$J" -d "{\"questId\":\"$QB\"}")" 404
+check "admin A adds own quest to own event" "$(code -X POST $API/gamification/admin/events/$EVA/quests -H "authorization: Bearer $AA" -H "$J" -d "{\"questId\":\"$QA\"}")" 201
+check "admin B cannot remove it" "$(code -X DELETE $API/gamification/admin/events/$EVA/quests/$QA -H "authorization: Bearer $AB")" 404
+curl -s -o /dev/null -X PUT $API/gamification/admin/events/$EVA -H "authorization: Bearer $AA" -H "$J" -d "{\"mosqueId\":\"$MB\",\"name\":\"A event 2\"}"
+check "event update cannot change mosque" "$($PSQL "select name||'|'||mosque_id from seasonal_event where id='$EVA'")" "A event 2|$MA"
+
+# --- Review fixes ---
+AN=$(login nomosque@halaqat.test)
+check "admin with no mosque is refused" "$(code $API/gamification/admin/quests -H "authorization: Bearer $AN")" 403
+check "admin with no mosque cannot create" "$(code -X POST $API/gamification/admin/quests -H "authorization: Bearer $AN" -H "$J" -d '{"title":"x","category":"QURAN","frequency":"DAILY","xpReward":5}')" 403
+check "admin A cannot target mosque B's circle" "$(code -X POST $API/gamification/admin/quests -H "authorization: Bearer $AA" -H "$J" -d "{\"title\":\"x\",\"category\":\"QURAN\",\"frequency\":\"DAILY\",\"xpReward\":5,\"circleId\":\"$CB\"}")" 404
+check "admin A cannot move own quest to B's circle" "$(code -X PUT $API/gamification/admin/quests/$QA -H "authorization: Bearer $AA" -H "$J" -d "{\"circleId\":\"$CB\"}")" 404
+curl -s -o /dev/null -X PUT $API/gamification/admin/quests/$QA -H "authorization: Bearer $AA" -H "$J" -d '{"isActive":false}'
+check "inactive foreign quest still looks missing (404)" "$(code -X POST $API/student-portal/quests/$QA/complete -H "authorization: Bearer $SB")" 404
+XPB=$($PSQL "select total_xp from student where id='$STB'")
+ACX=$(curl -s -X POST $API/gamification/admin/achievements -H "authorization: Bearer $AB" -H "$J" \
+  -d "{\"title\":\"XP badge\",\"description\":\"x\",\"badgeIcon\":\"⭐\",\"criteriaType\":\"TOTAL_XP\",\"criteriaTarget\":$((XPB+1))}" | jq -r .id)
+GQ2=$($PSQL "select id from quest where mosque_id is null and circle_id is null and is_active and target<=1 and id<>'$GQ' order by xp_reward desc limit 1")
+curl -s -o /dev/null -X POST $API/student-portal/quests/$GQ2/complete -H "authorization: Bearer $SB"
+check "TOTAL_XP badge unlocks on the quest that crosses it" "$($PSQL "select count(*) from student_achievement where student_id='$STB' and achievement_id='$ACX'")" 1
+
+# === P0-1: core modules scoped to the caller's mosque ===
+H() { echo "authorization: Bearer $1"; }
+T2=$(login teacher2@halaqat.test); EXA=$(login examiner@halaqat.test)
+
+# --- Users ---
+check "admin B user list hides A's staff" "$(curl -s $API/users -H "$(H $AB)" | jq '[.. | objects | select(.email?=="teacher@halaqat.test")]|length')" 0
+check "admin B cannot edit A's teacher" "$(code -X PATCH $API/users/$TCH -H "$(H $AB)" -H "$J" -d '{"fullName":"hacked"}')" 404
+check "admin B cannot change A's teacher role" "$(code -X PATCH $API/users/$TCH/role -H "$(H $AB)" -H "$J" -d '{"role":"ADMIN"}')" 404
+check "admin B cannot reset A's teacher password" "$(code -X PATCH $API/users/$TCH/reset-password -H "$(H $AB)" -H "$J" -d '{"password":"hacked123"}')" 404
+check "admin B cannot delete A's teacher" "$(code -X DELETE $API/users/$TCH -H "$(H $AB)")" 404
+check "A's teacher unchanged" "$($PSQL "select full_name||'|'||role||'|'||(deleted_at is null) from \"user\" where id='$TCH'")" "$($PSQL "select full_name from \"user\" where id='$TCH'")|TEACHER|true"
+NU=$(curl -s -X POST $API/users -H "$(H $AB)" -H "$J" -d "{\"email\":\"newb@halaqat.test\",\"password\":\"password123\",\"fullName\":\"New B\",\"phoneNumber\":\"0999000004\",\"role\":\"TEACHER\",\"mosqueId\":\"$MA\"}" | jq -r '.id // .user.id')
+check "admin B new user lands in mosque B" "$($PSQL "select mosque_id from \"user\" where email='newb@halaqat.test'")" "$MB"
+
+# --- Students ---
+check "admin B cannot read A's student" "$(code $API/students/$STA -H "$(H $AB)")" 404
+check "admin B cannot read A's student profile" "$(code $API/students/$STA/profile -H "$(H $AB)")" 404
+check "admin B cannot edit A's student" "$(code -X PATCH $API/students/$STA -H "$(H $AB)" -H "$J" -d '{"name":"hacked"}')" 404
+check "admin B cannot move A's student to B's circle" "$(code -X PATCH $API/students/$STA -H "$(H $AB)" -H "$J" -d "{\"circleId\":\"$CB\"}")" 404
+check "admin A cannot move own student to B's circle" "$(code -X PATCH $API/students/$STA -H "$(H $AA)" -H "$J" -d "{\"circleId\":\"$CB\"}")" 404
+check "admin B cannot reset A's student password" "$(code -X POST $API/students/$STA/generate-credentials -H "$(H $AB)")" 404
+check "other teacher cannot reset A's student password" "$(code -X POST $API/students/$STA/generate-credentials -H "$(H $T2)")" 403
+check "admin B cannot delete A's student" "$(code -X DELETE $API/students/$STA -H "$(H $AB)")" 404
+check "A's student unchanged" "$($PSQL "select circle_id||'|'||(deleted_at is null) from student where id='$STA'")" "$CA|true"
+check "admin B student list hides A's" "$(curl -s "$API/students?limit=50" -H "$(H $AB)" | jq "[.data[]|select(.mosqueId!=\"$MB\")]|length")" 0
+check "admin B search hides A's students" "$(curl -s "$API/students/search?term=a" -H "$(H $AB)" | jq "[.[]|select(.mosqueId!=\"$MB\")]|length")" 0
+check "admin B unassigned hides A's" "$(curl -s "$API/students/unassigned" -H "$(H $AB)" | jq "[.[]|select(.id==\"$UNA\")]|length")" 0
+check "admin A unassigned shows own" "$(curl -s "$API/students/unassigned" -H "$(H $AA)" | jq "[.[]|select(.id==\"$UNA\")]|length")" 1
+check "admin B by-circle on A's circle is empty" "$(curl -s "$API/students/by-circle/$CA" -H "$(H $AB)" | jq length)" 0
+check "admin B cannot add a student to A's circle" "$(code -X POST $API/students -H "$(H $AB)" -H "$J" -d "{\"name\":\"x\",\"circleId\":\"$CA\"}")" 404
+check "admin B cannot bulk-add to A's circle" "$(code -X POST $API/students/bulk -H "$(H $AB)" -H "$J" -d "{\"circleId\":\"$CA\",\"names\":[\"x\"]}")" 404
+check "admin B adds a student to own circle" "$(code -X POST $API/students -H "$(H $AB)" -H "$J" -d "{\"name\":\"New B student\",\"circleId\":\"$CB\"}")" 201
+
+# --- Circles ---
+check "admin B cannot read A's circle" "$(code $API/circles/$CA -H "$(H $AB)")" 404
+check "student cannot read a circle" "$(code $API/circles/$CA -H "$(H $SA)")" 403
+check "admin B cannot edit A's circle" "$(code -X PATCH $API/circles/$CA -H "$(H $AB)" -H "$J" -d '{"name":"hacked"}')" 404
+check "admin B cannot delete A's circle" "$(code -X DELETE $API/circles/$CA -H "$(H $AB)")" 404
+check "A's circle and students unchanged" "$($PSQL "select (c.deleted_at is null)||'|'||count(s.id) from circle c left join student s on s.circle_id=c.id where c.id='$CA' group by c.id")" "true|$($PSQL "select count(*) from student where circle_id='$CA'")"
+check "admin B cannot give a circle to A's teacher" "$(code -X POST $API/circles -H "$(H $AB)" -H "$J" -d "{\"name\":\"x\",\"gender\":\"MALE\",\"teacherId\":\"$TCH\"}")" 404
+check "admin B circle list hides A's" "$(curl -s $API/circles -H "$(H $AB)" | jq "[.[]|select(.mosqueId!=\"$MB\")]|length")" 0
+
+# --- Sessions ---
+check "admin B cannot read A's today session" "$(code "$API/sessions/today?circleId=$CA" -H "$(H $AB)")" 404
+check "admin B cannot start A's session" "$(code -X POST "$API/sessions/today?circleId=$CA" -H "$(H $AB)")" 404
+check "admin B cannot read A's history" "$(code "$API/sessions/history?circleId=$CA" -H "$(H $AB)")" 404
+SID=$(curl -s -X POST "$API/sessions/today?circleId=$CA" -H "$(H $TA)" | jq -r .id)
+check "teacher A starts own session" "$([ -n "$SID" ] && [ "$SID" != null ] && echo ok)" ok
+check "admin B cannot read A's session" "$(code $API/sessions/$SID -H "$(H $AB)")" 404
+check "admin B cannot mark A's attendance" "$(code -X PATCH $API/sessions/$SID/attendance -H "$(H $AB)" -H "$J" -d "{\"updates\":[{\"studentId\":\"$STA\",\"status\":\"ABSENT\"}]}")" 404
+check "admin B cannot close A's session" "$(code -X PATCH $API/sessions/$SID/close -H "$(H $AB)")" 404
+check "teacher A marks own attendance" "$(code -X PATCH $API/sessions/$SID/attendance -H "$(H $TA)" -H "$J" -d "{\"updates\":[{\"studentId\":\"$STA\",\"status\":\"LATE\"}]}")" 200
+
+# --- Exams ---
+check "admin B cannot examine A's student" "$(code -X POST $API/exams -H "$(H $AB)" -H "$J" -d "{\"studentId\":\"$STA\",\"juzNumber\":30}")" 404
+EXID=$(curl -s -X POST $API/exams -H "$(H $EXA)" -H "$J" -d "{\"studentId\":\"$STA\",\"juzNumber\":30}" | jq -r .id)
+check "examiner A creates exam -> mosque A" "$($PSQL "select mosque_id from exam where id='$EXID'")" "$MA"
+check "admin B exam list hides A's" "$(curl -s $API/exams -H "$(H $AB)" | jq "[.[]|select(.id==\"$EXID\")]|length")" 0
+check "admin B cannot read A's exam" "$(code $API/exams/$EXID -H "$(H $AB)")" 404
+check "admin B cannot submit A's exam" "$(code -X POST $API/exams/$EXID/submit -H "$(H $AB)" -H "$J" -d '{"questions":[{"type":"CURRENT_PART","mistakesCount":0,"maxScore":10}]}')" 404
+check "admin B cannot read A's exam card" "$(code $API/exams/student/$STA/card -H "$(H $AB)")" 404
+check "admin B student exams for A's student is empty" "$(curl -s $API/exams/student/$STA -H "$(H $AB)" | jq length)" 0
+check "admin B exam search by A's student id is empty" "$(curl -s "$API/exams/search?q=$STA" -H "$(H $AB)" | jq length)" 0
+
+# --- Progress (recitations) ---
+REC="{\"studentId\":\"$STA\",\"sessionId\":\"$SID\",\"pageNumber\":1,\"type\":\"NEW_LESSON\",\"quality\":\"GOOD\"}"
+check "admin B cannot record for A's student" "$(code -X POST $API/progress/recitations -H "$(H $AB)" -H "$J" -d "$REC")" 404
+check "admin B cannot use A's session for own student" "$(code -X POST $API/progress/recitations -H "$(H $AB)" -H "$J" -d "{\"studentId\":\"$STB\",\"sessionId\":\"$SID\",\"pageNumber\":1,\"type\":\"NEW_LESSON\",\"quality\":\"GOOD\"}")" 404
+check "admin B cannot bulk-record for A's student" "$(code -X POST $API/progress/recitations/bulk -H "$(H $AB)" -H "$J" -d "{\"studentId\":\"$STA\",\"sessionId\":\"$SID\",\"details\":[{\"pageNumber\":2,\"type\":\"NEW_LESSON\",\"quality\":\"GOOD\"}]}")" 404
+RID=$(curl -s -X POST $API/progress/recitations -H "$(H $TA)" -H "$J" -d "$REC" | jq -r .id)
+check "teacher A records own student" "$($PSQL "select mosque_id from recitation where id='$RID'")" "$MA"
+check "admin B cannot read A's recitation" "$(code $API/progress/recitations/$RID -H "$(H $AB)")" 404
+check "admin B student recitations for A's student is empty" "$(curl -s $API/progress/students/$STA/recitations -H "$(H $AB)" | jq length)" 0
+check "admin B session recitations for A's session is empty" "$(curl -s $API/progress/sessions/$SID/recitations -H "$(H $AB)" | jq length)" 0
+check "admin B total pages for A's student is 0" "$(curl -s $API/progress/students/$STA/total-pages -H "$(H $AB)")" 0
+
+# --- Same mosque: teacher ownership and session/student match ---
+T2=$(login teacher2@halaqat.test)
+OTH=f6666666-6666-4666-a666-666666666666   # student in teacher2's circle
+check "teacher2 cannot record in teacher A's session" "$(code -X POST $API/progress/recitations -H "$(H $T2)" -H "$J" -d "$REC")" 403
+check "teacher2 cannot award points in teacher A's session" "$(code -X POST $API/points/manual -H "$(H $T2)" -H "$J" -d "{\"studentId\":\"$STA\",\"amount\":1,\"reason\":\"x\",\"sessionId\":\"$SID\"}")" 403
+check "teacher A cannot record a student from another circle" "$(code -X POST $API/progress/recitations -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$OTH\",\"sessionId\":\"$SID\",\"pageNumber\":3,\"type\":\"NEW_LESSON\",\"quality\":\"GOOD\"}")" 400
+check "admin A cannot attach another circle's student to the session" "$(code -X POST $API/points/manual -H "$(H $AA)" -H "$J" -d "{\"studentId\":\"$OTH\",\"amount\":1,\"reason\":\"x\",\"sessionId\":\"$SID\"}")" 400
+
+# --- Points ---
+check "admin B cannot give manual points to A's student" "$(code -X POST $API/points/manual -H "$(H $AB)" -H "$J" -d "{\"studentId\":\"$STA\",\"amount\":1,\"reason\":\"x\",\"sessionId\":\"$SID\"}")" 404
+check "admin B point history for A's student is empty" "$(curl -s $API/points/history/$STA -H "$(H $AB)" | jq length)" 0
+check "admin B cannot read A's student total" "$(code $API/points/total/$STA -H "$(H $AB)")" 404
+check "admin with no mosque cannot list point rules" "$(code $API/points/rules -H "$(H $AN)")" 403
+check "teacher A gives manual points to own student" "$(code -X POST $API/points/manual -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$STA\",\"amount\":1,\"reason\":\"good\",\"sessionId\":\"$SID\"}")" 201
+
+# Weekly manual-points limit holds under parallel requests
+$PSQL "update mosque set manual_point_limit=10 where id='$MA'; delete from point_transaction where awarded_by_id='$TCH' and source_type='MANUAL_REWARD'" >/dev/null
+for i in 1 2 3 4 5; do curl -s -o /dev/null -w '%{http_code}\n' -X POST $API/points/manual -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$STA\",\"amount\":3,\"reason\":\"p$i\",\"sessionId\":\"$SID\"}" & done > $TMP/budget_codes; wait
+check "parallel awards: 3 of 5 fit in the limit of 10" "$(grep -c 201 $TMP/budget_codes)" 3
+check "weekly usage stays within limit" "$($PSQL "select coalesce(sum(amount),0) from point_transaction where awarded_by_id='$TCH' and source_type='MANUAL_REWARD'")" 9
+XPB=$($PSQL "select total_xp from student where id='$STA'")
+curl -s -o /dev/null -X POST $API/progress/recitations -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$STA\",\"sessionId\":\"$SID\",\"pageNumber\":5,\"type\":\"NEW_LESSON\",\"quality\":\"EXCELLENT\"}"
+check "recitation still adds XP" "$([ "$($PSQL "select total_xp from student where id='$STA'")" -gt "$XPB" ] && echo ok)" ok
+
+# --- Mushaf ---
+MK="{\"studentId\":\"$STA\",\"recitationId\":\"$RID\",\"mistakes\":[{\"wordLocation\":\"1:1:1\",\"pageNumber\":1,\"surahNumber\":1,\"ayahNumber\":1,\"wordPosition\":1,\"mistakeType\":\"MEMORIZATION\"}]}"
+check "admin B cannot add mistakes to A's recitation" "$(code -X POST $API/mushaf/mistakes/bulk -H "$(H $AB)" -H "$J" -d "$MK")" 404
+MKID=$(curl -s -X POST $API/mushaf/mistakes/bulk -H "$(H $TA)" -H "$J" -d "$MK" | jq -r '.mistakes[0].id')
+check "teacher A adds a mistake" "$($PSQL "select mosque_id from recitation_mistake where id='$MKID'")" "$MA"
+check "admin B cannot read A's student mistakes" "$(code $API/mushaf/mistakes/$STA -H "$(H $AB)")" 404
+check "student B cannot read A's student mistakes" "$(code $API/mushaf/mistakes/$STA -H "$(H $SB)")" 403
+check "student A reads own mistakes" "$(code $API/mushaf/mistakes/$STA -H "$(H $SA)")" 200
+check "student B cannot read A's page history" "$(code "$API/mushaf/history/$STA?pageNumber=1" -H "$(H $SB)")" 403
+check "admin B cannot read A's mushaf state" "$(code $API/mushaf/state/$STA -H "$(H $AB)")" 404
+check "admin B cannot move A's mushaf page" "$(code -X PATCH $API/mushaf/state/$STA -H "$(H $AB)" -H "$J" -d '{"pageNumber":5}')" 404
+check "admin B cannot delete A's mistake" "$(code -X DELETE $API/mushaf/mistakes/$MKID -H "$(H $AB)")" 404
+check "A's mistake still there" "$($PSQL "select deleted_at is null from recitation_mistake where id='$MKID'")" t
+
+# --- Daily challenge (staff routes) ---
+SUBA=$($PSQL "select id from daily_submission where mosque_id='$MA' limit 1")
+WK=$($PSQL "select to_char(submission_date,'YYYY-MM-DD') from daily_submission where id='$SUBA'")
+check "admin B weekly board for A's circle is empty" "$(curl -s "$API/daily-challenge/submissions/weekly?circleId=$CA&startDate=$WK" -H "$(H $AB)" | jq length)" 0
+check "admin A weekly board shows own students" "$(curl -s "$API/daily-challenge/submissions/weekly?circleId=$CA&startDate=$WK" -H "$(H $AA)" | jq 'length>0')" true
+check "admin B cannot read A's submission" "$(code $API/daily-challenge/submission/$SUBA -H "$(H $AB)")" 404
+check "admin B cannot override A's submission" "$(code -X PATCH $API/daily-challenge/submissions/$SUBA -H "$(H $AB)" -H "$J" -d '{"xpEarned":999}')" 404
+check "admin B admin-list hides A's students" "$(curl -s "$API/daily-challenge/submissions/admin-list?startDate=2020-01-01&endDate=2030-01-01" -H "$(H $AB)" | jq "[.data[]|select(.student.id==\"$STA\")]|length")" 0
+curl -s -o $TMP/exB.xlsx "$API/daily-challenge/export/excel?startDate=2020-01-01&endDate=2030-01-01" -H "$(H $AB)"
+check "admin B Excel export has no A students" "$(unzip -p $TMP/exB.xlsx xl/sharedStrings.xml 2>/dev/null | grep -c "$($PSQL "select name from student where id='$STA'")")" 0
+curl -s -o $TMP/exA.xlsx "$API/daily-challenge/export/excel?startDate=2020-01-01&endDate=2030-01-01" -H "$(H $AA)"
+check "admin A Excel export has own students" "$(unzip -p $TMP/exA.xlsx xl/sharedStrings.xml 2>/dev/null | grep -c "$($PSQL "select name from student where id='$STA'")")" 1
+$PSQL "update student set current_streak=5 where id='$STA'" >/dev/null
+curl -s -o /dev/null -X POST $API/daily-challenge/campaigns/reset-streaks -H "$(H $AB)" -H "$J" -d "{\"mosqueId\":\"$MA\"}"
+curl -s -o /dev/null -X POST $API/daily-challenge/campaigns/reset-streaks -H "$(H $AB)" -H "$J" -d "{\"circleId\":\"$CA\"}"
+check "admin B streak reset leaves A's students alone" "$($PSQL "select current_streak from student where id='$STA'")" 5
+
+# --- Store, mosque settings, analytics ---
+ITA=$($PSQL "select id from store_item where mosque_id='$MA' limit 1")
+$PSQL "update student set total_xp=100000, current_level=50 where id='$STB'" >/dev/null
+check "student B cannot buy A's store item" "$(code -X POST $API/student-portal/store/$ITA/purchase -H "$(H $SB)")" 404
+# Limited stock: two students buy the last unit at the same time, only one gets it
+S2=f2222222-2222-4222-a222-222222222222
+$PSQL "update store_item set stock=1, max_per_student=null, min_level=1, is_active=true where id='$ITA'; update student set total_xp=100000, current_level=50 where id in ('$STA','$S2')" >/dev/null
+SA2=$(slogin $S2 "$AA")
+for tok in "$SA" "$SA2"; do curl -s -o /dev/null -w '%{http_code}\n' -X POST $API/student-portal/store/$ITA/purchase -H "$(H $tok)" & done > $TMP/stock_codes; wait
+check "last unit sold once" "$(grep -c 201 $TMP/stock_codes)" 1
+check "stock never negative" "$($PSQL "select stock from store_item where id='$ITA'")" 0
+check "one purchase recorded" "$($PSQL "select count(*) from store_purchase where item_id='$ITA'")" 1
+check "admin with no mosque cannot read my-mosque" "$(code $API/mosques/my-mosque -H "$(H $AN)")" 403
+check "admin with no mosque cannot edit a mosque" "$(code -X PATCH $API/mosques/my-mosque -H "$(H $AN)" -H "$J" -d '{"name":"hacked"}')" 403
+check "first mosque name unchanged" "$($PSQL "select count(*) from mosque where name='hacked'")" 0
+check "admin with no mosque cannot read analytics" "$(code $API/analytics/overview -H "$(H $AN)")" 403
+
+echo "RESULT: $pass passed, $fail failed"
+
+exit $(( fail > 0 ))
