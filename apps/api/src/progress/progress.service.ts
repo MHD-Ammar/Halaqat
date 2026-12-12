@@ -10,7 +10,7 @@
 import { RecitationQuality } from "@halaqat/types";
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { InjectDataSource, InjectRepository } from "@nestjs/typeorm";
-import { DataSource, Repository, LessThanOrEqual } from "typeorm";
+import { DataSource, Repository, LessThanOrEqual, IsNull } from "typeorm";
 
 import { calculateLevelFromXp } from "../common/constants/leveling-curve";
 import { CurriculumService } from "../curriculum/curriculum.service";
@@ -80,9 +80,14 @@ export class ProgressService {
   private async processMilestoneUnlocks(
     studentId: string,
     newLevel: number,
+    mosqueId: string,
   ): Promise<StudentMilestone[]> {
+    // Tenant-aware: platform defaults (mosque_id IS NULL) + this mosque's milestones.
     const eligibleMilestones = await this.milestoneRewardRepo.find({
-      where: { targetLevel: LessThanOrEqual(newLevel) },
+      where: [
+        { targetLevel: LessThanOrEqual(newLevel), mosqueId: IsNull() },
+        { targetLevel: LessThanOrEqual(newLevel), mosqueId },
+      ],
     });
     
     if (eligibleMilestones.length === 0) return [];
@@ -186,7 +191,7 @@ export class ProgressService {
       });
 
       if (levelUp) {
-        await this.processMilestoneUnlocks(student.id, newLevel);
+        await this.processMilestoneUnlocks(student.id, newLevel, student.mosqueId);
       }
     }
 
@@ -284,7 +289,7 @@ export class ProgressService {
         });
 
         if (levelUp) {
-          await this.processMilestoneUnlocks(student.id, newLevel);
+          await this.processMilestoneUnlocks(student.id, newLevel, student.mosqueId);
         }
       }
     }

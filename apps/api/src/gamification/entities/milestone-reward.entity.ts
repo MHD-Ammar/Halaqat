@@ -4,7 +4,12 @@ import {
   Column,
   CreateDateColumn,
   UpdateDateColumn,
+  ManyToOne,
+  JoinColumn,
+  Index,
 } from "typeorm";
+
+import { Mosque } from "../../mosques/entities/mosque.entity";
 
 export enum RewardType {
   BONUS_XP = "BONUS_XP",
@@ -29,6 +34,16 @@ export class MilestoneReward {
   // e.g. "500" if BONUS_XP or an Image URL if AVATAR_FRAME
   @Column({ type: "varchar" })
   rewardValue!: string;
+
+  // ── Mosque scoping (tenant-aware config) ──────────────────────
+  // null = platform default (visible to every mosque), set = mosque-specific.
+  @ManyToOne(() => Mosque, { nullable: true, onDelete: "CASCADE" })
+  @JoinColumn({ name: "mosque_id" })
+  mosque!: Mosque | null;
+
+  @Column({ name: "mosque_id", type: "uuid", nullable: true })
+  @Index()
+  mosqueId!: string | null;
 
   @CreateDateColumn()
   createdAt!: Date;

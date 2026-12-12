@@ -17,7 +17,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { DataSource, EntityManager, In, IsNull, Repository, LessThanOrEqual, MoreThan } from "typeorm";
+import { DataSource, EntityManager, In, Repository, LessThanOrEqual, MoreThan } from "typeorm";
 
 import { SubmitStudentQuestDto } from "./dto/submit-student-quest.dto";
 import { calculateLevelFromXp, XP_LEVEL_CURVE } from "../common/constants/leveling-curve";
@@ -197,29 +197,31 @@ export class StudentPortalService {
    * matching the student's circleId.
    */
   async getQuests(studentId: string): Promise<Record<QuestCategory, QuestWithCompletion[]>> {
-    // Fetch student to get their circleId
+    // Fetch student to get their circleId + mosqueId
     const student = await this.studentRepo.findOne({
       where: { id: studentId },
-      select: ["id", "circleId"],
+      select: ["id", "circleId", "mosqueId"],
     });
 
     if (!student) {
       return this.emptyGroupedQuests();
     }
 
-    // Build where conditions: global quests + circle-specific quests
-    const whereConditions: Array<Record<string, unknown>> = [
-      { isActive: true, circleId: IsNull() }, // Global quests
-    ];
-
-    if (student.circleId) {
-      whereConditions.push({ isActive: true, circleId: student.circleId });
-    }
-
-    const quests = await this.questRepo.find({
-      where: whereConditions,
-      order: { category: "ASC", title: "ASC" },
-    });
+    // Tenant-aware, additive resolution:
+    //   mosque → platform defaults (mosque_id IS NULL) + this mosque's quests
+    //   circle → global quests (circle_id IS NULL) + this student's circle quests
+    const quests = await this.questRepo
+      .createQueryBuilder("q")
+      .where("q.isActive = :isActive", { isActive: true })
+      .andWhere("(q.mosqueId IS NULL OR q.mosqueId = :mosqueId)", {
+        mosqueId: student.mosqueId,
+      })
+      .andWhere("(q.circleId IS NULL OR q.circleId = :circleId)", {
+        circleId: student.circleId ?? null,
+      })
+      .orderBy("q.category", "ASC")
+      .addOrderBy("q.title", "ASC")
+      .getMany();
 
     if (quests.length === 0) {
       return this.emptyGroupedQuests();
@@ -423,6 +425,15 @@ export class StudentPortalService {
       throw new NotFoundException("Student not found");
     }
 
+    // Tenant scope: a student may only act on quests visible to them
+    // (platform default or own mosque) and to their circle.
+    if (
+      (quest.mosqueId !== null && quest.mosqueId !== student.mosqueId) ||
+      (quest.circleId !== null && quest.circleId !== student.circleId)
+    ) {
+      throw new NotFoundException("Quest not found");
+    }
+
     const { todayStart, todayEnd, weekStart, weekEnd } = this.getDateBounds();
 
     const existingCompletions = await this.questCompletionRepo.find({
@@ -508,6 +519,22 @@ export class StudentPortalService {
       throw new BadRequestException("Use complete endpoint for single-step quests");
     }
 
+    const student = await this.studentRepo.findOne({
+      where: { id: studentId },
+      select: ["id", "mosqueId", "circleId"],
+    });
+    if (!student) {
+      throw new NotFoundException("Student not found");
+    }
+    // Tenant scope: a student may only act on quests visible to them
+    // (platform default or own mosque) and to their circle.
+    if (
+      (quest.mosqueId !== null && quest.mosqueId !== student.mosqueId) ||
+      (quest.circleId !== null && quest.circleId !== student.circleId)
+    ) {
+      throw new NotFoundException("Quest not found");
+    }
+
     const { todayStart, todayEnd, weekStart, weekEnd } = this.getDateBounds();
 
     const existingCompletions = await this.questCompletionRepo.find({
@@ -532,22 +559,6 @@ export class StudentPortalService {
     // If frequency is DAILY or WEEKLY, ensure the in-progress completion is actually from the current period
     // (We'll assume if it's null, it's the current one for now, as per simplified logic in Task-35.md)
 
-    // Resolve the student's mosque for any new completion row *before* opening the
-    // transaction, to avoid an extra query while row locks are held. An existing
-    // completion already carries the mosque (same student → same mosque); only fall
-    // back to a student lookup when there are no prior completions at all.
-    let mosqueId = existingCompletions[0]?.mosqueId;
-    if (!mosqueId) {
-      const student = await this.studentRepo.findOne({
-        where: { id: studentId },
-        select: ["id", "mosqueId"],
-      });
-      if (!student) {
-        throw new NotFoundException("Student not found");
-      }
-      mosqueId = student.mosqueId;
-    }
-
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
@@ -557,7 +568,7 @@ export class StudentPortalService {
         completion = queryRunner.manager.create(QuestCompletion, {
           studentId,
           questId,
-          mosqueId,
+          mosqueId: student.mosqueId,
           currentProgress: 0,
           completedAt: null,
         });

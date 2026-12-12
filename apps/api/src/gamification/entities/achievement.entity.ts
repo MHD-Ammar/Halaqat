@@ -1,7 +1,8 @@
 import { QuestCategory } from "@halaqat/types";
-import { Entity, Column } from "typeorm";
+import { Entity, Column, ManyToOne, JoinColumn, Index } from "typeorm";
 
 import { BaseEntity } from "../../common/entities/base.entity";
+import { Mosque } from "../../mosques/entities/mosque.entity";
 
 export enum AchievementCriteriaType {
   TOTAL_QUESTS_CATEGORY = "TOTAL_QUESTS_CATEGORY",
@@ -52,4 +53,14 @@ export class Achievement extends BaseEntity {
     default: AchievementRarity.COMMON,
   })
   rarity!: AchievementRarity;
+
+  // ── Mosque scoping (tenant-aware config) ──────────────────────
+  // null = platform default (visible to every mosque), set = mosque-specific.
+  @ManyToOne(() => Mosque, { nullable: true, onDelete: "CASCADE" })
+  @JoinColumn({ name: "mosque_id" })
+  mosque!: Mosque | null;
+
+  @Column({ name: "mosque_id", type: "uuid", nullable: true })
+  @Index()
+  mosqueId!: string | null;
 }

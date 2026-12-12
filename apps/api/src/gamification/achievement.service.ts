@@ -1,7 +1,7 @@
 import { QuestCategory } from "@halaqat/types";
 import { Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Repository, EntityManager } from "typeorm";
+import { Repository, EntityManager, IsNull } from "typeorm";
 
 import { Achievement, AchievementCriteriaType } from "./entities/achievement.entity";
 import { StudentAchievement } from "./entities/student-achievement.entity";
@@ -27,7 +27,13 @@ export class AchievementService {
     const studRepo = manager ? manager.getRepository(Student) : this.studentRepo;
     const questCompRepo = manager ? manager.getRepository(QuestCompletion) : this.questCompletionRepo;
 
-    const allAchievements = await achRepo.find();
+    const student = await studRepo.findOne({ where: { id: studentId } });
+    if (!student) return [];
+
+    // Tenant-aware: platform defaults (mosque_id IS NULL) + this mosque's achievements.
+    const allAchievements = await achRepo.find({
+      where: [{ mosqueId: IsNull() }, { mosqueId: student.mosqueId }],
+    });
     if (!allAchievements.length) return [];
 
     const existingStudentAchievements = await studentAchRepo.find({ where: { studentId } });
@@ -35,9 +41,6 @@ export class AchievementService {
 
     const lockedAchievements = allAchievements.filter(a => !unlockedIds.has(a.id));
     if (!lockedAchievements.length) return [];
-
-    const student = await studRepo.findOne({ where: { id: studentId } });
-    if (!student) return [];
 
     const totalQuestsCountCache: Record<string, number> = {};
     const getQuestCount = async (category: QuestCategory | null) => {
@@ -124,15 +127,21 @@ export class AchievementService {
   }
 
   async getStudentAchievements(studentId: string) {
-    const allAchievements = await this.achievementRepo.find({ order: { title: "ASC" } });
+    const student = await this.studentRepo.findOne({ where: { id: studentId } });
+
+    // Tenant-aware: platform defaults (mosque_id IS NULL) + this mosque's achievements.
+    const allAchievements = await this.achievementRepo.find({
+      where: student
+        ? [{ mosqueId: IsNull() }, { mosqueId: student.mosqueId }]
+        : { mosqueId: IsNull() },
+      order: { title: "ASC" },
+    });
     const studentAchievements = await this.studentAchievementRepo.find({ where: { studentId } });
-    
+
     const unlockedMap = new Map();
     for (const sa of studentAchievements) {
       unlockedMap.set(sa.achievementId, sa.unlockedAt);
     }
-    
-    const student = await this.studentRepo.findOne({ where: { id: studentId } });
     const totalQuestsCountCache: Record<string, number> = {};
     const results = [];
 

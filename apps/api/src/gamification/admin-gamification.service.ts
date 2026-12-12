@@ -1,7 +1,7 @@
 import { StoreItemType } from "@halaqat/types";
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Repository } from "typeorm";
+import { IsNull, Repository } from "typeorm";
 
 import { Achievement } from "./entities/achievement.entity";
 import { EventQuest } from "./entities/event-quest.entity";
@@ -34,78 +34,87 @@ export class AdminGamificationService {
   ) {}
 
   // --- Quests ---
-  async getQuests() {
+  async getQuests(mosqueId: string) {
+    // Platform defaults (mosque_id IS NULL) + this mosque's own quests.
     return this.questRepo.find({
+      where: [{ mosqueId: IsNull() }, { mosqueId }],
       order: { createdAt: "DESC" },
     });
   }
 
-  async createQuest(data: Partial<Quest>) {
-    const quest = this.questRepo.create(data);
+  async createQuest(mosqueId: string, data: Partial<Quest>) {
+    const quest = this.questRepo.create({ ...data, mosqueId });
     return this.questRepo.save(quest);
   }
 
-  async updateQuest(id: string, data: Partial<Quest>) {
-    const quest = await this.questRepo.findOne({ where: { id } });
+  async updateQuest(id: string, mosqueId: string, data: Partial<Quest>) {
+    // Admins can only edit their own mosque's quests, not platform defaults.
+    const quest = await this.questRepo.findOne({ where: { id, mosqueId } });
     if (!quest) throw new NotFoundException(`Quest with ID ${id} not found`);
-    Object.assign(quest, data);
+    Object.assign(quest, data, { mosqueId });
     return this.questRepo.save(quest);
   }
 
-  async deleteQuest(id: string) {
-    const result = await this.questRepo.delete(id);
+  async deleteQuest(id: string, mosqueId: string) {
+    const result = await this.questRepo.delete({ id, mosqueId });
     if (result.affected === 0) {
       throw new NotFoundException(`Quest with ID ${id} not found`);
     }
   }
 
   // --- Milestones ---
-  async getMilestones() {
+  async getMilestones(mosqueId: string) {
+    // Platform defaults (mosque_id IS NULL) + this mosque's own milestones.
     return this.milestoneRepo.find({
+      where: [{ mosqueId: IsNull() }, { mosqueId }],
       order: { targetLevel: "ASC" },
     });
   }
 
-  async createMilestone(data: Partial<MilestoneReward>) {
-    const milestone = this.milestoneRepo.create(data);
+  async createMilestone(mosqueId: string, data: Partial<MilestoneReward>) {
+    const milestone = this.milestoneRepo.create({ ...data, mosqueId });
     return this.milestoneRepo.save(milestone);
   }
 
-  async updateMilestone(id: string, data: Partial<MilestoneReward>) {
-    const milestone = await this.milestoneRepo.findOne({ where: { id } });
+  async updateMilestone(id: string, mosqueId: string, data: Partial<MilestoneReward>) {
+    // Admins can only edit their own mosque's milestones, not platform defaults.
+    const milestone = await this.milestoneRepo.findOne({ where: { id, mosqueId } });
     if (!milestone) throw new NotFoundException(`Milestone with ID ${id} not found`);
-    Object.assign(milestone, data);
+    Object.assign(milestone, data, { mosqueId });
     return this.milestoneRepo.save(milestone);
   }
 
-  async deleteMilestone(id: string) {
-    const result = await this.milestoneRepo.delete(id);
+  async deleteMilestone(id: string, mosqueId: string) {
+    const result = await this.milestoneRepo.delete({ id, mosqueId });
     if (result.affected === 0) {
       throw new NotFoundException(`Milestone with ID ${id} not found`);
     }
   }
 
   // --- Achievements ---
-  async getAchievements() {
+  async getAchievements(mosqueId: string) {
+    // Platform defaults (mosque_id IS NULL) + this mosque's own achievements.
     return this.achievementRepo.find({
+      where: [{ mosqueId: IsNull() }, { mosqueId }],
       order: { createdAt: "DESC" },
     });
   }
 
-  async createAchievement(data: Partial<Achievement>) {
-    const achievement = this.achievementRepo.create(data);
+  async createAchievement(mosqueId: string, data: Partial<Achievement>) {
+    const achievement = this.achievementRepo.create({ ...data, mosqueId });
     return this.achievementRepo.save(achievement);
   }
 
-  async updateAchievement(id: string, data: Partial<Achievement>) {
-    const achievement = await this.achievementRepo.findOne({ where: { id } });
+  async updateAchievement(id: string, mosqueId: string, data: Partial<Achievement>) {
+    // Admins can only edit their own mosque's achievements, not platform defaults.
+    const achievement = await this.achievementRepo.findOne({ where: { id, mosqueId } });
     if (!achievement) throw new NotFoundException(`Achievement with ID ${id} not found`);
-    Object.assign(achievement, data);
+    Object.assign(achievement, data, { mosqueId });
     return this.achievementRepo.save(achievement);
   }
 
-  async deleteAchievement(id: string) {
-    const result = await this.achievementRepo.delete(id);
+  async deleteAchievement(id: string, mosqueId: string) {
+    const result = await this.achievementRepo.delete({ id, mosqueId });
     if (result.affected === 0) {
       throw new NotFoundException(`Achievement with ID ${id} not found`);
     }
