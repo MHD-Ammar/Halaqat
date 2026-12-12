@@ -162,6 +162,7 @@ export class StoreService {
     return purchases.map(p => ({
       id: p.id,
       itemName: p.item.nameAr,
+      itemNameEn: p.item.name,
       itemIcon: p.item.icon,
       itemType: p.item.type,
       xpSpent: p.xpSpent,

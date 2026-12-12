@@ -14,13 +14,15 @@ export type StoreItemType =
 export interface StoreItem {
   id: string;
   name: string;
-  description: string;
+  nameAr: string;
+  description: string | null;
+  descriptionAr: string | null;
   type: StoreItemType;
   xpCost: number;
   rewardValue: string | null;
   isActive: boolean;
   stock: number | null;
-  limitPerStudent: number | null;
+  maxPerStudent: number | null;
   minLevel: number;
   createdAt: string;
   updatedAt: string;
@@ -74,6 +76,7 @@ export function usePurchaseItem() {
 export interface PurchaseHistoryItem {
   id: string;
   itemName: string;
+  itemNameEn: string;
   itemIcon: string;
   itemType: StoreItemType;
   xpSpent: number;

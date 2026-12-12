@@ -8,7 +8,7 @@
 
 import React from "react";
 
-import { cn } from "@/lib/utils";
+import { cn, surahTitle } from "@/lib/utils";
 
 interface MushafPageHeaderProps {
   surahName: string;
@@ -34,7 +34,7 @@ export const MushafPageHeader: React.FC<MushafPageHeaderProps> = ({
     >
       {/* Left: Surah Info */}
       <div className="flex items-center gap-2">
-        <span className="font-['Uthmanic'] text-lg text-primary">سورة {surahName}</span>
+        <span className="font-['Uthmanic'] text-lg text-primary">{surahTitle(surahName)}</span>
         <span className="hidden opacity-60 sm:inline">({surahEnglishName})</span>
       </div>
 

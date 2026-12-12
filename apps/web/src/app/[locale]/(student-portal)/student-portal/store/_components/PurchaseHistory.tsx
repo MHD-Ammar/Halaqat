@@ -1,18 +1,20 @@
 "use client";
 
 import { format } from "date-fns";
-import { ar } from "date-fns/locale";
+import { ar, enUS } from "date-fns/locale";
 import { Loader2, Package, Clock, CheckCircle2, XCircle } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { usePurchaseHistory } from "@/hooks/use-student-store";
+import { localizedText } from "@/lib/utils";
 
 export function PurchaseHistory() {
   const { data: purchases, isLoading } = usePurchaseHistory();
-  const t = useTranslations("StudentStore");
+  const t = useTranslations("Store");
+  const locale = useLocale();
 
   if (isLoading) {
     return (
@@ -26,7 +28,7 @@ export function PurchaseHistory() {
     return (
       <div className="flex flex-col items-center justify-center p-12 text-center text-muted-foreground border-2 border-dashed rounded-xl mt-4">
         <Package className="h-12 w-12 mb-4 opacity-20" />
-        <p>{t("noPurchases") || "لا يوجد سجل مشتريات حالياً"}</p>
+        <p>{t("noPurchases")}</p>
       </div>
     );
   }
@@ -37,21 +39,21 @@ export function PurchaseHistory() {
         return (
           <Badge variant="outline" className="bg-amber-50 text-amber-600 border-amber-200 flex items-center gap-1">
             <Clock className="h-3 w-3" />
-            {t("statusPending") || "قيد التسليم"}
+            {t("statusPending")}
           </Badge>
         );
       case "fulfilled":
         return (
           <Badge variant="outline" className="bg-emerald-50 text-emerald-600 border-emerald-200 flex items-center gap-1">
             <CheckCircle2 className="h-3 w-3" />
-            {t("statusFulfilled") || "تم التسليم"}
+            {t("statusFulfilled")}
           </Badge>
         );
       case "cancelled":
         return (
           <Badge variant="outline" className="bg-rose-50 text-rose-600 border-rose-200 flex items-center gap-1">
             <XCircle className="h-3 w-3" />
-            {t("statusCancelled") || "ملغي"}
+            {t("statusCancelled")}
           </Badge>
         );
       default:
@@ -61,7 +63,7 @@ export function PurchaseHistory() {
 
   return (
     <div className="mt-6 space-y-4">
-      <h3 className="text-xl font-bold mb-4">{t("historyTitle") || "سجل المشتريات"}</h3>
+      <h3 className="text-xl font-bold mb-4">{t("historyTitle")}</h3>
       <ScrollArea className="h-[400px] pr-4">
         <div className="space-y-3">
           {purchases.map((purchase) => (
@@ -72,9 +74,9 @@ export function PurchaseHistory() {
                     {purchase.itemIcon || "🎁"}
                   </div>
                   <div>
-                    <h4 className="font-semibold text-lg">{purchase.itemName}</h4>
+                    <h4 className="font-semibold text-lg">{localizedText(locale, purchase.itemNameEn, purchase.itemName)}</h4>
                     <p className="text-sm text-muted-foreground">
-                      {format(new Date(purchase.purchasedAt), "d MMMM yyyy", { locale: ar })}
+                      {format(new Date(purchase.purchasedAt), "d MMMM yyyy", { locale: locale === "ar" ? ar : enUS })}
                     </p>
                   </div>
                 </div>

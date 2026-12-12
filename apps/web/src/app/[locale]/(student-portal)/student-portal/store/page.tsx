@@ -2,7 +2,7 @@
 
 import { motion } from "framer-motion";
 import { Coins } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
 import {
@@ -20,12 +20,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useStudentDashboard } from "@/hooks/use-student-portal";
 import { useStoreItems, usePurchaseItem, StoreItemWithStatus } from "@/hooks/use-student-store";
 import { useToast } from "@/hooks/use-toast";
+import { localizedText } from "@/lib/utils";
 
 import { PurchaseHistory } from "./_components/PurchaseHistory";
 import { StoreItemCard } from "./_components/StoreItemCard";
 
 export default function StudentStorePage() {
   const t = useTranslations();
+  const locale = useLocale();
   const { toast } = useToast();
   
   const { data: storeItems, isLoading: isStoreLoading } = useStoreItems();
@@ -46,7 +48,7 @@ export default function StudentStorePage() {
       
       toast({
         title: t("Store.purchaseSuccess"),
-        description: selectedItem.name,
+        description: localizedText(locale, selectedItem.name, selectedItem.nameAr),
       });
     } catch (error: unknown) {
        const axiosError = error as { response?: { data?: { message?: string } } };
@@ -142,7 +144,7 @@ export default function StudentStorePage() {
             <AlertDialogHeader>
               <AlertDialogTitle>{t("Store.confirmPurchase")}</AlertDialogTitle>
               <AlertDialogDescription>
-                {selectedItem && t("Store.confirmPurchaseDesc", { item: selectedItem.name, xp: selectedItem.xpCost })}
+                {selectedItem && t("Store.confirmPurchaseDesc", { item: localizedText(locale, selectedItem.name, selectedItem.nameAr), xp: selectedItem.xpCost })}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

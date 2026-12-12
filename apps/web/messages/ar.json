@@ -851,7 +851,8 @@
     "historyDesc": "عرض سجل مفصل لجميع المحاولات لهذا الجزء",
     "viewDetails": "عرض التفاصيل",
     "noAttemptsYet": "لا توجد محاولات بعد",
-    "unknown": "غير معروف"
+    "unknown": "غير معروف",
+    "unknownStudent": "طالب غير معروف"
   },
   "Admin": {
     "usersManagement": "إدارة المستخدمين",
@@ -1003,7 +1004,7 @@
       "ATTENDANCE_LATE": "حضور متأخر",
       "ATTENDANCE_ABSENT": "غياب",
       "ATTENDANCE_EXCUSED": "غياب بعذر",
-      "BEHAVIOR_BAD": "سلوك سيء" 
+      "BEHAVIOR_BAD": "سلوك سيء"
     },
     "PointRulesDesc": {
       "RECITATION_PAGE": "حفظ صفحة جديدة",
@@ -1300,7 +1301,12 @@
     "outOfStock": "نفدت الكمية",
     "limitReached": "تم الحد الأقصى",
     "purchaseSuccess": "تم الشراء بنجاح!",
-    "purchaseError": "حدث خطأ أثناء الشراء"
+    "purchaseError": "حدث خطأ أثناء الشراء",
+    "historyTitle": "سجل المشتريات",
+    "noPurchases": "لا يوجد سجل مشتريات حالياً",
+    "statusPending": "قيد التسليم",
+    "statusFulfilled": "تم التسليم",
+    "statusCancelled": "ملغي"
   },
   "AdminGamification": {
     "fulfillmentsTitle": "إدارة تسليم الجوائز",

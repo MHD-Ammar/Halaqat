@@ -788,7 +788,8 @@
     "historyDesc": "View detailed history of all attempts for this Juz",
     "viewDetails": "View Details",
     "noAttemptsYet": "No attempts yet",
-    "unknown": "Unknown"
+    "unknown": "Unknown",
+    "unknownStudent": "Unknown student"
   },
   "Admin": {
     "usersManagement": "Users Management",
@@ -1237,7 +1238,12 @@
     "outOfStock": "Out of Stock",
     "limitReached": "Limit Reached",
     "purchaseSuccess": "Purchased successfully!",
-    "purchaseError": "Failed to purchase item"
+    "purchaseError": "Failed to purchase item",
+    "historyTitle": "Purchase history",
+    "noPurchases": "No purchases yet",
+    "statusPending": "Pending delivery",
+    "statusFulfilled": "Delivered",
+    "statusCancelled": "Cancelled"
   },
   "AdminGamification": {
     "fulfillmentsTitle": "Fulfillment Management",
