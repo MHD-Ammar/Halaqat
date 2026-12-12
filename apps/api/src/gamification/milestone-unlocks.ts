@@ -1,4 +1,4 @@
-import { EntityManager, IsNull, LessThanOrEqual } from "typeorm";
+import { EntityManager, In, IsNull, LessThanOrEqual } from "typeorm";
 
 import { MilestoneReward } from "./entities/milestone-reward.entity";
 import { StudentMilestone } from "./entities/student-milestone.entity";
@@ -32,15 +32,25 @@ export async function unlockEligibleMilestones(
   const missing = eligible.filter((m) => !existingIds.has(m.id));
   if (missing.length === 0) return [];
 
-  return manager.save(
-    StudentMilestone,
-    missing.map((m) =>
-      manager.create(StudentMilestone, {
+  // ON CONFLICT DO NOTHING: a concurrent award may unlock the same milestone;
+  // the unique (student_id, milestone_id) index keeps one row.
+  const missingIds = missing.map((m) => m.id);
+  await manager
+    .createQueryBuilder()
+    .insert()
+    .into(StudentMilestone)
+    .values(
+      missingIds.map((milestoneId) => ({
         studentId,
-        milestoneId: m.id,
+        milestoneId,
         isClaimed: false,
         unlockedAt: new Date(),
-      }),
-    ),
-  );
+      })),
+    )
+    .orIgnore()
+    .execute();
+
+  return manager.find(StudentMilestone, {
+    where: { studentId, milestoneId: In(missingIds) },
+  });
 }

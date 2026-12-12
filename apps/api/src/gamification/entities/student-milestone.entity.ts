@@ -6,12 +6,14 @@ import {
   UpdateDateColumn,
   ManyToOne,
   JoinColumn,
+  Index,
 } from "typeorm";
 
 import { MilestoneReward } from "./milestone-reward.entity";
 import { Student } from "../../students/entities/student.entity";
 
 @Entity("student_milestones")
+@Index(["studentId", "milestoneId"], { unique: true })
 export class StudentMilestone {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
@@ -24,6 +26,7 @@ export class StudentMilestone {
   student!: Student;
 
   @Column({ type: "uuid" })
+  @Index()
   milestoneId!: string;
 
   @ManyToOne(() => MilestoneReward, { onDelete: "CASCADE" })

@@ -1149,73 +1149,99 @@ export class StudentPortalService {
    * Claim a milestone reward (The Loot Box Claiming Logic).
    */
   async claimMilestone(studentId: string, milestoneId: string) {
-    const studentMilestone = await this.studentMilestoneRepo.findOne({
-      where: { id: milestoneId, studentId },
-      relations: ["milestone"],
-    });
+    return this.dataSource.transaction(async (manager) => {
+      // Flip is_claimed atomically so two concurrent claims can't both pay out.
+      const claim = await manager
+        .createQueryBuilder()
+        .update(StudentMilestone)
+        .set({ isClaimed: true })
+        .where("id = :milestoneId AND student_id = :studentId AND is_claimed = false", {
+          milestoneId,
+          studentId,
+        })
+        .execute();
 
-    if (!studentMilestone) {
-      throw new NotFoundException("Milestone not found or not unlocked yet");
-    }
+      const studentMilestone = await manager.findOne(StudentMilestone, {
+        where: { id: milestoneId, studentId },
+        relations: ["milestone"],
+      });
+      if (!studentMilestone) {
+        throw new NotFoundException("Milestone not found or not unlocked yet");
+      }
+      if (claim.affected === 0) {
+        throw new BadRequestException("Milestone already claimed");
+      }
 
-    if (studentMilestone.isClaimed) {
-      throw new BadRequestException("Milestone already claimed");
-    }
+      const milestone = studentMilestone.milestone;
+      if (!milestone) {
+        throw new InternalServerErrorException(
+          `Milestone definition not found for student milestone ${milestoneId}. This usually happens if the milestone_rewards table was wiped but student records remain.`,
+        );
+      }
 
-    studentMilestone.isClaimed = true;
+      const student = await manager.findOne(Student, {
+        where: { id: studentId },
+        lock: { mode: "pessimistic_write" },
+      });
+      if (!student) throw new NotFoundException("Student not found");
 
-    let rewardGiven = false;
-    let newTotalXp: number | undefined;
+      let rewardGiven = false;
+      let newTotalXp: number | undefined;
+      let unlockedMilestones: StudentMilestone[] = [];
 
-    if (!studentMilestone.milestone) {
-      throw new InternalServerErrorException(
-        `Milestone definition not found for student milestone ${milestoneId}. This usually happens if the milestone_rewards table was wiped but student records remain.`,
-      );
-    }
-
-    if (studentMilestone.milestone.rewardType === RewardType.BONUS_XP) {
-      const bonusXp = parseInt(studentMilestone.milestone.rewardValue, 10);
-      if (!isNaN(bonusXp)) {
-        const student = await this.studentRepo.findOne({ where: { id: studentId } });
-        if (student) {
+      switch (milestone.rewardType) {
+        case RewardType.BONUS_XP: {
+          const bonusXp = parseInt(milestone.rewardValue, 10);
+          if (isNaN(bonusXp)) break;
+          const oldLevel = student.currentLevel;
           student.totalXp += bonusXp;
           student.currentLevel = this.calculateLevel(student.totalXp);
-          await this.studentRepo.save(student);
+          if (student.currentLevel > oldLevel) {
+            unlockedMilestones = await unlockEligibleMilestones(
+              manager,
+              studentId,
+              student.mosqueId,
+              student.currentLevel,
+            );
+            student.activeTitle = getTitleKeyForLevel(student.currentLevel);
+          }
           newTotalXp = student.totalXp;
           rewardGiven = true;
+          break;
         }
+        case RewardType.TITLE:
+          student.activeTitle = milestone.rewardValue;
+          rewardGiven = true;
+          break;
+        case RewardType.AVATAR_FRAME:
+          student.activeAvatarFrame = milestone.rewardValue;
+          rewardGiven = true;
+          break;
+        default:
+          this.logger.warn(`Unknown reward type: ${milestone.rewardType} for milestone ${milestoneId}`);
       }
-    } else if (studentMilestone.milestone.rewardType === RewardType.TITLE) {
-      const student = await this.studentRepo.findOne({ where: { id: studentId } });
-      if (student) {
-        student.activeTitle = studentMilestone.milestone.rewardValue;
-        await this.studentRepo.save(student);
-        rewardGiven = true;
-      }
-    } else if (studentMilestone.milestone.rewardType === RewardType.AVATAR_FRAME) {
-      const student = await this.studentRepo.findOne({ where: { id: studentId } });
-      if (student) {
-        student.activeAvatarFrame = studentMilestone.milestone.rewardValue;
-        await this.studentRepo.save(student);
-        rewardGiven = true;
-      }
-    } else {
-      // Unknown reward type — log a warning but don't crash
-      this.logger.warn(`Unknown reward type: ${studentMilestone.milestone.rewardType} for milestone ${milestoneId}`);
-      rewardGiven = false;
-    }
 
-    await this.studentMilestoneRepo.save(studentMilestone);
+      if (rewardGiven) {
+        await manager.save(student);
+      }
+      const newAchievements =
+        newTotalXp !== undefined
+          ? await this.achievementService.evaluateAchievements(studentId, manager)
+          : [];
 
-    return {
-      success: true,
-      rewardDetails: {
-        type: studentMilestone.milestone.rewardType,
-        value: studentMilestone.milestone.rewardValue,
-        applied: rewardGiven,
-      },
-      newTotalXp,
-    };
+      return {
+        success: true,
+        rewardDetails: {
+          type: milestone.rewardType,
+          value: milestone.rewardValue,
+          applied: rewardGiven,
+        },
+        newTotalXp,
+        newLevel: student.currentLevel,
+        unlockedMilestones,
+        newAchievements,
+      };
+    });
   }
 
   /**
