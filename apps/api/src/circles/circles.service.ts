@@ -16,6 +16,8 @@ import { Repository } from "typeorm";
 import { CreateCircleDto } from "./dto/create-circle.dto";
 import { UpdateCircleDto } from "./dto/update-circle.dto";
 import { Circle } from "./entities/circle.entity";
+import { assertInMosque, findInMosqueOrFail } from "../common/utils/tenant-scope";
+import { writableFields } from "../common/utils/writable-fields";
 import { Student } from "../students/entities/student.entity";
 import { User } from "../users/entities/user.entity";
 
@@ -33,10 +35,7 @@ export class CirclesService {
   /**
    * Create a new circle and assign it to a teacher
    */
-  async create(
-    createCircleDto: CreateCircleDto,
-    mosqueId?: string | null,
-  ): Promise<Circle> {
+  async create(createCircleDto: CreateCircleDto, mosqueId: string): Promise<Circle> {
     const { teacherId, ...circleData } = createCircleDto;
 
     // teacherId is required (controller sets it for teachers, admin must provide it)
@@ -44,9 +43,9 @@ export class CirclesService {
       throw new BadRequestException("Teacher ID is required");
     }
 
-    // Verify teacher exists and has TEACHER role
+    // Verify teacher exists in this mosque and has TEACHER role
     const teacher = await this.usersRepository.findOne({
-      where: { id: teacherId },
+      where: { id: teacherId, mosqueId },
     });
 
     if (!teacher) {
@@ -62,13 +61,7 @@ export class CirclesService {
     const circle = new Circle();
     Object.assign(circle, circleData);
     circle.teacherId = teacherId;
-    circle.mosqueId = (mosqueId || teacher.mosqueId) as string;
-
-    if (!circle.mosqueId) {
-      throw new BadRequestException(
-        "Mosque ID is required for circle creation",
-      );
-    }
+    circle.mosqueId = mosqueId;
 
     return this.circlesRepository.save(circle);
   }
@@ -76,34 +69,29 @@ export class CirclesService {
   /**
    * Get all circles with teacher information (tenancy-aware)
    */
-  async findAll(mosqueId?: string | null): Promise<Circle[]> {
-    const query = this.circlesRepository
+  async findAll(mosqueId: string): Promise<Circle[]> {
+    return this.circlesRepository
       .createQueryBuilder("circle")
       .leftJoinAndSelect("circle.teacher", "teacher")
       .loadRelationCountAndMap("circle.studentCount", "circle.students")
-      .orderBy("circle.createdAt", "DESC");
-
-    if (mosqueId) {
-      query.where("circle.mosqueId = :mosqueId", { mosqueId });
-    }
-
-    return query.getMany();
+      .where("circle.mosqueId = :mosqueId", { mosqueId })
+      .orderBy("circle.createdAt", "DESC")
+      .getMany();
   }
 
   /**
    * Get a single circle by ID with teacher and students
    */
-  async findOne(id: string): Promise<Circle> {
-    const circle = await this.circlesRepository.findOne({
-      where: { id },
-      relations: ["teacher", "students"],
+  async findOne(id: string, mosqueId: string): Promise<Circle> {
+    return findInMosqueOrFail(this.circlesRepository, id, mosqueId, "Circle", {
+      teacher: true,
+      students: true,
     });
+  }
 
-    if (!circle) {
-      throw new NotFoundException(`Circle with ID ${id} not found`);
-    }
-
-    return circle;
+  /** Throws 404 unless the circle belongs to the given mosque. */
+  async assertInMosque(id: string, mosqueId: string): Promise<void> {
+    await assertInMosque(this.circlesRepository, id, mosqueId, "Circle");
   }
 
   /**
@@ -120,13 +108,13 @@ export class CirclesService {
   /**
    * Update a circle
    */
-  async update(id: string, updateCircleDto: UpdateCircleDto): Promise<Circle> {
-    const circle = await this.findOne(id);
+  async update(id: string, mosqueId: string, updateCircleDto: UpdateCircleDto): Promise<Circle> {
+    const circle = await this.findOne(id, mosqueId);
 
-    // If teacherId is being updated, verify the new teacher
+    // If teacherId is being updated, verify the new teacher is in this mosque
     if (updateCircleDto.teacherId) {
       const teacher = await this.usersRepository.findOne({
-        where: { id: updateCircleDto.teacherId },
+        where: { id: updateCircleDto.teacherId, mosqueId },
       });
 
       if (!teacher) {
@@ -142,7 +130,7 @@ export class CirclesService {
       }
     }
 
-    Object.assign(circle, updateCircleDto);
+    Object.assign(circle, writableFields(updateCircleDto));
     return this.circlesRepository.save(circle);
   }
 
@@ -150,17 +138,12 @@ export class CirclesService {
    * Soft delete a circle
    * Prevents deletion if circle has dependent students
    */
-  async remove(id: string): Promise<void> {
-    // 1. Unassign all students belonging to this circle first
-    await this.studentsRepository.update({ circleId: id }, { circleId: null });
+  async remove(id: string, mosqueId: string): Promise<void> {
+    // Check the mosque first, so nothing is touched for another mosque's circle.
+    const circle = await findInMosqueOrFail(this.circlesRepository, id, mosqueId, "Circle");
 
-    // 2. Fetch the circle without any relations for soft removal
-    const circle = await this.circlesRepository.findOne({ where: { id } });
-
-    if (!circle) {
-      throw new NotFoundException(`Circle with ID ${id} not found`);
-    }
-
+    // Unassign all students belonging to this circle, then soft-remove it.
+    await this.studentsRepository.update({ circleId: id, mosqueId }, { circleId: null });
     await this.circlesRepository.softRemove(circle);
   }
 

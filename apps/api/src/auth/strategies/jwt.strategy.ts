@@ -36,7 +36,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   async validate(payload: JwtPayload) {
     // Student authentication — fetch from students table
     if (payload.role === UserRole.STUDENT) {
-      const student = await this.studentsService.findOne(payload.sub);
+      const student = await this.studentsService.findByIdForAuth(payload.sub);
 
       if (!student) {
         throw new UnauthorizedException("Student not found");

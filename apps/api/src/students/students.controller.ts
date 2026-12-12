@@ -34,6 +34,7 @@ import { CreateStudentDto } from "./dto/create-student.dto";
 import { StudentQueryDto } from "./dto/student-query.dto";
 import { UpdateStudentDto } from "./dto/update-student.dto";
 import { StudentsService } from "./students.service";
+import { CurrentMosqueId } from "../auth/decorators/current-mosque-id.decorator";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
@@ -67,17 +68,14 @@ export class StudentsController {
   })
   create(
     @Body() createStudentDto: CreateStudentDto,
-    @CurrentUser() user: { id: string; role: UserRole; mosqueId?: string },
+    @CurrentUser() user: { id: string; role: UserRole },
+    @CurrentMosqueId() mosqueId: string,
   ) {
-    // Admins can create for any circle, teachers only for their own
+    // Admins can create for any circle in their mosque, teachers only for their own
     if (user.role === UserRole.ADMIN) {
-      return this.studentsService.create(createStudentDto, user.mosqueId);
+      return this.studentsService.create(createStudentDto, mosqueId);
     }
-    return this.studentsService.createForTeacher(
-      createStudentDto,
-      user.id,
-      user.mosqueId,
-    );
+    return this.studentsService.createForTeacher(createStudentDto, user.id, mosqueId);
   }
 
   /**
@@ -109,21 +107,22 @@ export class StudentsController {
   })
   bulkCreate(
     @Body() bulkCreateDto: BulkCreateStudentsDto,
-    @CurrentUser() user: { id: string; role: UserRole; mosqueId?: string },
+    @CurrentUser() user: { id: string; role: UserRole },
+    @CurrentMosqueId() mosqueId: string,
   ) {
-    // Admins can create for any circle, teachers only for their own
+    // Admins can create for any circle in their mosque, teachers only for their own
     if (user.role === UserRole.ADMIN) {
       return this.studentsService.bulkCreate(
         bulkCreateDto.circleId,
         bulkCreateDto.names,
-        user.mosqueId,
+        mosqueId,
       );
     }
     return this.studentsService.bulkCreateForTeacher(
       bulkCreateDto.circleId,
       bulkCreateDto.names,
       user.id,
-      user.mosqueId,
+      mosqueId,
     );
   }
 
@@ -141,11 +140,12 @@ export class StudentsController {
   @ApiResponse({ status: 403, description: "Forbidden - requires ADMIN role" })
   findAll(
     @Query() query: StudentQueryDto,
-    @CurrentUser() user: { id: string; role: UserRole; mosqueId?: string },
+    @CurrentUser() user: { id: string; role: UserRole },
+    @CurrentMosqueId() mosqueId: string,
   ) {
     // If teacher, pass teacherId to filter results
     const teacherId = user.role === UserRole.TEACHER ? user.id : undefined;
-    return this.studentsService.findAll(query, user.mosqueId, teacherId);
+    return this.studentsService.findAll(query, mosqueId, teacherId);
   }
 
   /**
@@ -160,8 +160,8 @@ export class StudentsController {
   })
   @ApiQuery({ name: "term", required: false, description: "Search term" })
   @ApiResponse({ status: 200, description: "Search results" })
-  search(@Query("term") term: string) {
-    return this.studentsService.searchByName(term || "");
+  search(@CurrentMosqueId() mosqueId: string, @Query("term") term?: string) {
+    return this.studentsService.searchByName(mosqueId, term || "");
   }
 
   /**
@@ -181,8 +181,8 @@ export class StudentsController {
   })
   @ApiResponse({ status: 200, description: "List of unassigned students" })
   @ApiResponse({ status: 403, description: "Forbidden - requires ADMIN role" })
-  findUnassigned(@Query("search") search?: string) {
-    return this.studentsService.findUnassigned(search);
+  findUnassigned(@CurrentMosqueId() mosqueId: string, @Query("search") search?: string) {
+    return this.studentsService.findUnassigned(mosqueId, search);
   }
 
   /**
@@ -197,8 +197,11 @@ export class StudentsController {
   })
   @ApiParam({ name: "circleId", description: "Circle UUID" })
   @ApiResponse({ status: 200, description: "List of students in the circle" })
-  findByCircle(@Param("circleId", ParseUUIDPipe) circleId: string) {
-    return this.studentsService.findByCircle(circleId);
+  findByCircle(
+    @Param("circleId", ParseUUIDPipe) circleId: string,
+    @CurrentMosqueId() mosqueId: string,
+  ) {
+    return this.studentsService.findByCircle(circleId, mosqueId);
   }
 
   /**
@@ -219,6 +222,7 @@ export class StudentsController {
   getProfile(
     @Param("id", ParseUUIDPipe) id: string,
     @CurrentUser() user: { id: string; role: UserRole },
+    @CurrentMosqueId() mosqueId: string,
   ) {
     // A STUDENT may only read their own profile; their JWT `id` is the
     // student id. Anyone else (admin/teacher/examiner) keeps full access.
@@ -228,7 +232,7 @@ export class StudentsController {
       );
     }
     const teacherId = user.role === UserRole.TEACHER ? user.id : undefined;
-    return this.studentsService.getStudentProfile(id, teacherId);
+    return this.studentsService.getStudentProfile(id, mosqueId, teacherId);
   }
 
   /**
@@ -247,9 +251,10 @@ export class StudentsController {
   findOne(
     @Param("id", ParseUUIDPipe) id: string,
     @CurrentUser() user: { id: string; role: UserRole },
+    @CurrentMosqueId() mosqueId: string,
   ) {
     const teacherId = user.role === UserRole.TEACHER ? user.id : undefined;
-    return this.studentsService.findOne(id, teacherId);
+    return this.studentsService.findOne(id, mosqueId, teacherId);
   }
 
   /**
@@ -269,9 +274,10 @@ export class StudentsController {
     @Param("id", ParseUUIDPipe) id: string,
     @Body() updateStudentDto: UpdateStudentDto,
     @CurrentUser() user: { id: string; role: UserRole },
+    @CurrentMosqueId() mosqueId: string,
   ) {
     const teacherId = user.role === UserRole.TEACHER ? user.id : undefined;
-    return this.studentsService.update(id, updateStudentDto, teacherId);
+    return this.studentsService.update(id, mosqueId, updateStudentDto, teacherId);
   }
 
   /**
@@ -289,10 +295,10 @@ export class StudentsController {
   @ApiResponse({ status: 404, description: "Student not found" })
   remove(
     @Param("id", ParseUUIDPipe) id: string,
-    @CurrentUser() user: { id: string; role: UserRole },
+    @CurrentMosqueId() mosqueId: string,
   ) {
-    const teacherId = user.role === UserRole.TEACHER ? user.id : undefined;
-    return this.studentsService.remove(id, teacherId);
+    // Admin-only route, so no teacher ownership check applies
+    return this.studentsService.remove(id, mosqueId);
   }
 
   /**
@@ -322,7 +328,13 @@ export class StudentsController {
     status: 403,
     description: "Forbidden - requires ADMIN or TEACHER role",
   })
-  generateCredentials(@Param("id", ParseUUIDPipe) id: string) {
-    return this.studentsService.generateCredentials(id);
+  generateCredentials(
+    @Param("id", ParseUUIDPipe) id: string,
+    @CurrentUser() user: { id: string; role: UserRole },
+    @CurrentMosqueId() mosqueId: string,
+  ) {
+    // Teachers may only reset credentials for students in their own circles
+    const teacherId = user.role === UserRole.TEACHER ? user.id : undefined;
+    return this.studentsService.generateCredentials(id, mosqueId, teacherId);
   }
 }

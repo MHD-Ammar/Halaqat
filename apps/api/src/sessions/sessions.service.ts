@@ -6,7 +6,7 @@
  */
 
 import { AttendanceStatus, SessionStatus } from "@halaqat/types";
-import { Injectable, NotFoundException, ForbiddenException } from "@nestjs/common";
+import { Injectable, ForbiddenException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
 
@@ -14,6 +14,7 @@ import { BulkAttendanceDto } from "./dto/bulk-attendance.dto";
 import { Attendance } from "./entities/attendance.entity";
 import { Session } from "./entities/session.entity";
 import { CirclesService } from "../circles/circles.service";
+import { findInMosqueOrFail } from "../common/utils/tenant-scope";
 import { PointsService } from "../points/points.service";
 import { StudentsService } from "../students/students.service";
 
@@ -43,17 +44,15 @@ export class SessionsService {
    * Find today's session for a circle (Read Only)
    * Returns null if no session exists.
    */
-  async findTodaySession(circleId: string, teacherId?: string): Promise<Session | null> {
-    if (teacherId) {
-      const isOwner = await this.circlesService.validateCircleOwnership(circleId, teacherId);
-      if (!isOwner) throw new ForbiddenException("You do not have access to this circle");
-    }
+  async findTodaySession(circleId: string, mosqueId: string, teacherId?: string): Promise<Session | null> {
+    await this.assertCircleAccess(circleId, mosqueId, teacherId);
 
     const today = this.getTodayDate();
 
     const session = await this.sessionRepository.findOne({
       where: {
         circleId,
+        mosqueId,
         date: today,
       },
       relations: [
@@ -78,21 +77,8 @@ export class SessionsService {
    * - Creates session if not exists
    * - Populates attendance for all students
    */
-  async createTodaySession(circleId: string, teacherId?: string): Promise<Session> {
-    if (teacherId) {
-      const isOwner = await this.circlesService.validateCircleOwnership(circleId, teacherId);
-      if (!isOwner) throw new ForbiddenException("You do not have access to this circle");
-    }
-
-    // Validate circle exists first
-    const circle = await this.circlesService
-      .findOne(circleId)
-      .catch(() => null);
-    if (!circle) {
-      throw new NotFoundException(
-        `Circle with ID "${circleId}" not found. Please verify the circle exists.`,
-      );
-    }
+  async createTodaySession(circleId: string, mosqueId: string, teacherId?: string): Promise<Session> {
+    await this.assertCircleAccess(circleId, mosqueId, teacherId);
 
     const today = this.getTodayDate();
 
@@ -100,6 +86,7 @@ export class SessionsService {
     let session = await this.sessionRepository.findOne({
       where: {
         circleId,
+        mosqueId,
         date: today,
       },
       relations: ["attendances", "attendances.student", "circle"],
@@ -108,10 +95,10 @@ export class SessionsService {
     // If session doesn't exist, create it
     if (!session) {
       const newSession = new Session();
-      newSession.circleId = circle.id;
+      newSession.circleId = circleId;
       newSession.date = today;
       newSession.status = SessionStatus.OPEN;
-      newSession.mosqueId = circle.mosqueId;
+      newSession.mosqueId = mosqueId;
 
       session = await this.sessionRepository.save(newSession);
       // Initialize attendances collection
@@ -127,7 +114,7 @@ export class SessionsService {
    */
   private async syncSessionAttendance(session: Session): Promise<Session> {
     // Fetch all active students in this circle
-    const students = await this.studentsService.findByCircle(session.circleId);
+    const students = await this.studentsService.findByCircle(session.circleId, session.mosqueId);
 
     // Filter students who don't have attendance records yet for this session
     const existingStudentIds = new Set(
@@ -172,7 +159,7 @@ export class SessionsService {
       }
 
       // Reload session with all relations to include new records
-      return this.findOne(session.id);
+      return this.findOne(session.id, session.mosqueId);
     }
 
     return session;
@@ -181,21 +168,13 @@ export class SessionsService {
   /**
    * Get a session by ID with attendance records
    */
-  async findOne(id: string, teacherId?: string): Promise<Session> {
-    const session = await this.sessionRepository.findOne({
-      where: { id },
-      relations: [
-        "attendances",
-        "attendances.student",
-        "circle",
-        "recitations",
-        "pointTransactions",
-      ],
+  async findOne(id: string, mosqueId: string, teacherId?: string): Promise<Session> {
+    const session = await findInMosqueOrFail(this.sessionRepository, id, mosqueId, "Session", {
+      attendances: { student: true },
+      circle: true,
+      recitations: true,
+      pointTransactions: true,
     });
-
-    if (!session) {
-      throw new NotFoundException(`Session with ID ${id} not found`);
-    }
 
     if (teacherId && session.circle?.teacherId !== teacherId) {
       throw new ForbiddenException("You do not have permission to view or manage this session");
@@ -209,11 +188,12 @@ export class SessionsService {
    */
   async updateBulkAttendance(
     sessionId: string,
+    mosqueId: string,
     bulkDto: BulkAttendanceDto,
     teacherId?: string,
   ): Promise<Session> {
     // Verify session exists and get current state
-    const session = await this.findOne(sessionId, teacherId);
+    const session = await this.findOne(sessionId, mosqueId, teacherId);
 
     // Map current attendances for easy lookup
     const attendanceMap = new Map(session.attendances.map((a) => [a.studentId, a]));
@@ -270,7 +250,7 @@ export class SessionsService {
     }
 
     // Return updated session
-    return this.findOne(sessionId, teacherId);
+    return this.findOne(sessionId, mosqueId, teacherId);
   }
 
   /**
@@ -278,19 +258,17 @@ export class SessionsService {
    */
   async getSessionHistory(
     circleId: string,
+    mosqueId: string,
     page: number = 1,
     limit: number = 30,
     teacherId?: string,
   ): Promise<{ data: Session[]; meta: { total: number; page: number; lastPage: number; limit: number } }> {
-    if (teacherId) {
-      const isOwner = await this.circlesService.validateCircleOwnership(circleId, teacherId);
-      if (!isOwner) throw new ForbiddenException("You do not have access to this circle");
-    }
+    await this.assertCircleAccess(circleId, mosqueId, teacherId);
 
     const skip = (page - 1) * limit;
 
     const [data, total] = await this.sessionRepository.findAndCount({
-      where: { circleId },
+      where: { circleId, mosqueId },
       relations: ["attendances", "attendances.student"],
       order: { date: "DESC" },
       skip,
@@ -311,10 +289,25 @@ export class SessionsService {
   /**
    * Close a session (mark as CLOSED)
    */
-  async closeSession(id: string, teacherId?: string): Promise<Session> {
-    const session = await this.findOne(id, teacherId);
+  async closeSession(id: string, mosqueId: string, teacherId?: string): Promise<Session> {
+    const session = await this.findOne(id, mosqueId, teacherId);
     session.status = SessionStatus.CLOSED;
     return this.sessionRepository.save(session);
+  }
+
+  /**
+   * The circle must be in the caller's mosque; a teacher must also own it.
+   */
+  private async assertCircleAccess(
+    circleId: string,
+    mosqueId: string,
+    teacherId?: string,
+  ): Promise<void> {
+    await this.circlesService.assertInMosque(circleId, mosqueId);
+    if (teacherId) {
+      const isOwner = await this.circlesService.validateCircleOwnership(circleId, teacherId);
+      if (!isOwner) throw new ForbiddenException("You do not have access to this circle");
+    }
   }
 
   /**

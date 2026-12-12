@@ -29,6 +29,7 @@ import {
 
 import { BulkAttendanceDto } from "./dto/bulk-attendance.dto";
 import { SessionsService } from "./sessions.service";
+import { CurrentMosqueId } from "../auth/decorators/current-mosque-id.decorator";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
@@ -61,9 +62,10 @@ export class SessionsController {
   findToday(
     @Query("circleId", ParseUUIDPipe) circleId: string,
     @CurrentUser() user: { id: string; role: UserRole },
+    @CurrentMosqueId() mosqueId: string,
   ) {
     const teacherId = user.role === UserRole.TEACHER ? user.id : undefined;
-    return this.sessionsService.findTodaySession(circleId, teacherId);
+    return this.sessionsService.findTodaySession(circleId, mosqueId, teacherId);
   }
 
   /**
@@ -82,9 +84,10 @@ export class SessionsController {
   createToday(
     @Query("circleId", ParseUUIDPipe) circleId: string,
     @CurrentUser() user: { id: string; role: UserRole },
+    @CurrentMosqueId() mosqueId: string,
   ) {
     const teacherId = user.role === UserRole.TEACHER ? user.id : undefined;
-    return this.sessionsService.createTodaySession(circleId, teacherId);
+    return this.sessionsService.createTodaySession(circleId, mosqueId, teacherId);
   }
 
   /**
@@ -111,13 +114,15 @@ export class SessionsController {
   @ApiResponse({ status: 200, description: "List of past sessions" })
   getHistory(
     @Query("circleId", ParseUUIDPipe) circleId: string,
+    @CurrentUser() user: { id: string; role: UserRole },
+    @CurrentMosqueId() mosqueId: string,
     @Query("page") page?: string,
     @Query("limit") limit?: string,
-    @CurrentUser() user?: { id: string; role: UserRole },
   ) {
-    const teacherId = user?.role === UserRole.TEACHER ? user.id : undefined;
+    const teacherId = user.role === UserRole.TEACHER ? user.id : undefined;
     return this.sessionsService.getSessionHistory(
       circleId,
+      mosqueId,
       page ? parseInt(page, 10) : 1,
       limit ? parseInt(limit, 10) : 30,
       teacherId,
@@ -140,9 +145,10 @@ export class SessionsController {
   findOne(
     @Param("id", ParseUUIDPipe) id: string,
     @CurrentUser() user: { id: string; role: UserRole },
+    @CurrentMosqueId() mosqueId: string,
   ) {
     const teacherId = user.role === UserRole.TEACHER ? user.id : undefined;
-    return this.sessionsService.findOne(id, teacherId);
+    return this.sessionsService.findOne(id, mosqueId, teacherId);
   }
 
   /**
@@ -162,9 +168,10 @@ export class SessionsController {
     @Param("id", ParseUUIDPipe) id: string,
     @Body() bulkDto: BulkAttendanceDto,
     @CurrentUser() user: { id: string; role: UserRole },
+    @CurrentMosqueId() mosqueId: string,
   ) {
     const teacherId = user.role === UserRole.TEACHER ? user.id : undefined;
-    return this.sessionsService.updateBulkAttendance(id, bulkDto, teacherId);
+    return this.sessionsService.updateBulkAttendance(id, mosqueId, bulkDto, teacherId);
   }
 
   /**
@@ -183,8 +190,9 @@ export class SessionsController {
   closeSession(
     @Param("id", ParseUUIDPipe) id: string,
     @CurrentUser() user: { id: string; role: UserRole },
+    @CurrentMosqueId() mosqueId: string,
   ) {
     const teacherId = user.role === UserRole.TEACHER ? user.id : undefined;
-    return this.sessionsService.closeSession(id, teacherId);
+    return this.sessionsService.closeSession(id, mosqueId, teacherId);
   }
 }

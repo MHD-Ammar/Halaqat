@@ -19,6 +19,7 @@ import {
   UseInterceptors,
   ClassSerializerInterceptor,
   ParseUUIDPipe,
+  BadRequestException,
 } from "@nestjs/common";
 import {
   ApiTags,
@@ -33,7 +34,7 @@ import { CreateUserDto } from "./dto/create-user.dto";
 import { UpdateRoleDto } from "./dto/update-role.dto";
 import { UpdateUserDto } from "./dto/update-user.dto";
 import { UsersService } from "./users.service";
-import { CurrentUser } from "../auth/decorators/current-user.decorator";
+import { CurrentMosqueId } from "../auth/decorators/current-mosque-id.decorator";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { RolesGuard } from "../auth/guards/roles.guard";
@@ -67,15 +68,15 @@ export class UsersController {
   @ApiResponse({ status: 200, description: "List of users" })
   @ApiResponse({ status: 403, description: "Forbidden - requires ADMIN role" })
   findAll(
+    @CurrentMosqueId() mosqueId: string,
     @Query("role") role?: UserRole,
     @Query("page") page?: string,
     @Query("limit") limit?: string,
-    @CurrentUser() user?: { mosqueId?: string },
   ) {
     const pageNum = page ? parseInt(page, 10) : 1;
     const limitNum = limit ? parseInt(limit, 10) : 20;
 
-    return this.usersService.findAll(pageNum, limitNum, role, user?.mosqueId);
+    return this.usersService.findAll(pageNum, limitNum, role, mosqueId);
   }
 
   /**
@@ -94,12 +95,10 @@ export class UsersController {
   @ApiResponse({ status: 403, description: "Forbidden - requires ADMIN role" })
   async create(
     @Body() createUserDto: CreateUserDto,
-    @CurrentUser() admin: { mosqueId?: string },
+    @CurrentMosqueId() mosqueId: string,
   ) {
-    // Force mosqueId to admin's mosqueId if not provided or if admin is not super-admin
-    if (admin.mosqueId) {
-      createUserDto.mosqueId = admin.mosqueId;
-    }
+    // New users always join the admin's own mosque.
+    createUserDto.mosqueId = mosqueId;
 
     const user = await this.usersService.create(createUserDto);
     return {
@@ -127,8 +126,9 @@ export class UsersController {
   async update(
     @Param("id", ParseUUIDPipe) id: string,
     @Body() updateUserDto: UpdateUserDto,
+    @CurrentMosqueId() mosqueId: string,
   ) {
-    const user = await this.usersService.update(id, updateUserDto);
+    const user = await this.usersService.update(id, mosqueId, updateUserDto);
     return {
       message: "User updated successfully",
       data: {
@@ -158,8 +158,9 @@ export class UsersController {
   async updateRole(
     @Param("id", ParseUUIDPipe) id: string,
     @Body() dto: UpdateRoleDto,
+    @CurrentMosqueId() mosqueId: string,
   ) {
-    const user = await this.usersService.updateRole(id, dto.role);
+    const user = await this.usersService.updateRole(id, mosqueId, dto.role);
     return {
       message: "Role updated successfully",
       data: {
@@ -188,12 +189,13 @@ export class UsersController {
   async resetPassword(
     @Param("id", ParseUUIDPipe) id: string,
     @Body() body: { password: string },
+    @CurrentMosqueId() mosqueId: string,
   ) {
     if (!body.password || body.password.length < 6) {
-      throw new Error("Password must be at least 6 characters");
+      throw new BadRequestException("Password must be at least 6 characters");
     }
 
-    await this.usersService.adminResetPassword(id, body.password);
+    await this.usersService.adminResetPassword(id, mosqueId, body.password);
     return {
       message: "Password reset successfully",
     };
@@ -214,8 +216,11 @@ export class UsersController {
   @ApiResponse({ status: 200, description: "User deleted successfully" })
   @ApiResponse({ status: 404, description: "User not found" })
   @ApiResponse({ status: 403, description: "Forbidden - requires ADMIN role" })
-  async remove(@Param("id", ParseUUIDPipe) id: string) {
-    await this.usersService.delete(id);
+  async remove(
+    @Param("id", ParseUUIDPipe) id: string,
+    @CurrentMosqueId() mosqueId: string,
+  ) {
+    await this.usersService.delete(id, mosqueId);
     return {
       message: "User deleted successfully",
     };

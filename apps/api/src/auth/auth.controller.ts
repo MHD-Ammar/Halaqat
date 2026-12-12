@@ -138,7 +138,8 @@ export class AuthController {
   async getProfile(@CurrentUser() currentUser: any) {
     // Student profile — return gamification data directly
     if (currentUser.role === UserRole.STUDENT) {
-      const student = await this.studentsService.findOne(currentUser.id);
+      const student = await this.studentsService.findByIdForAuth(currentUser.id);
+      if (!student) throw new UnauthorizedException("Student not found");
       return {
         message: "Profile retrieved successfully",
         user: {

@@ -1,6 +1,5 @@
 import {
   Injectable,
-  NotFoundException,
   ForbiddenException,
   BadRequestException,
 } from "@nestjs/common";
@@ -13,6 +12,7 @@ import { StudentQueryDto } from "./dto/student-query.dto";
 import { UpdateStudentDto } from "./dto/update-student.dto";
 import { Student } from "./entities/student.entity";
 import { CirclesService } from "../circles/circles.service";
+import { findInMosqueOrFail } from "../common/utils/tenant-scope";
 
 const SALT_ROUNDS = 10;
 
@@ -147,10 +147,10 @@ export class StudentsService {
    */
   async create(
     createStudentDto: CreateStudentDto,
-    mosqueId?: string | null,
+    mosqueId: string,
   ): Promise<Student & { rawPassword: string }> {
-    // Verify circle exists
-    await this.circlesService.findOne(createStudentDto.circleId);
+    // Verify the circle exists in this mosque
+    await this.circlesService.assertInMosque(createStudentDto.circleId, mosqueId);
 
     // Generate credentials
     const { username, rawPassword } = await this.generateStudentCredentials(
@@ -160,9 +160,7 @@ export class StudentsService {
 
     const student = new Student();
     Object.assign(student, createStudentDto);
-    if (mosqueId) {
-      student.mosqueId = mosqueId;
-    }
+    student.mosqueId = mosqueId;
     student.username = username;
     student.passwordHash = passwordHash;
 
@@ -178,7 +176,7 @@ export class StudentsService {
   async createForTeacher(
     createStudentDto: CreateStudentDto,
     teacherId: string,
-    mosqueId?: string | null,
+    mosqueId: string,
   ): Promise<Student & { rawPassword: string }> {
     // Verify teacher owns the circle
     const isOwner = await this.circlesService.validateCircleOwnership(
@@ -202,11 +200,10 @@ export class StudentsService {
   async bulkCreate(
     circleId: string,
     names: string[],
-    mosqueId?: string | null,
+    mosqueId: string,
   ): Promise<{ created: (Student & { rawPassword: string })[]; count: number }> {
-    // Verify circle exists and get mosqueId
-    const circle = await this.circlesService.findOne(circleId);
-    const effectiveMosqueId = mosqueId || circle.mosqueId;
+    // Verify the circle exists in this mosque
+    await this.circlesService.assertInMosque(circleId, mosqueId);
 
     const studentsToSave: Student[] = [];
     const passwordsToReturn: string[] = [];
@@ -223,7 +220,7 @@ export class StudentsService {
       const student = new Student();
       student.name = trimmedName;
       student.circleId = circleId;
-      student.mosqueId = effectiveMosqueId;
+      student.mosqueId = mosqueId;
       student.username = username;
       student.passwordHash = passwordHash;
 
@@ -251,7 +248,7 @@ export class StudentsService {
     circleId: string,
     names: string[],
     teacherId: string,
-    mosqueId?: string | null,
+    mosqueId: string,
   ): Promise<{ created: (Student & { rawPassword: string })[]; count: number }> {
     // Verify teacher owns the circle
     const isOwner = await this.circlesService.validateCircleOwnership(
@@ -273,7 +270,7 @@ export class StudentsService {
    */
   async findAll(
     query: StudentQueryDto,
-    mosqueId?: string | null,
+    mosqueId: string,
     teacherId?: string,
   ): Promise<PaginatedResult<Student>> {
     const { page = 1, limit = 20, search, circleId } = query;
@@ -283,12 +280,7 @@ export class StudentsService {
       // Use QueryBuilder for flexibility with joins and filtering
       const qb = this.studentsRepository.createQueryBuilder("student")
         .leftJoinAndSelect("student.circle", "circle")
-        .where("1=1"); // Base condition
-
-      // Tenancy filter
-      if (mosqueId) {
-        qb.andWhere("student.mosque_id = :mosqueId", { mosqueId });
-      }
+        .where("student.mosque_id = :mosqueId", { mosqueId });
 
       // Search filter
       if (search) {
@@ -331,9 +323,9 @@ export class StudentsService {
   /**
    * Get students by circle ID (sorted alphabetically)
    */
-  async findByCircle(circleId: string): Promise<Student[]> {
+  async findByCircle(circleId: string, mosqueId: string): Promise<Student[]> {
     return this.studentsRepository.find({
-      where: { circleId },
+      where: { circleId, mosqueId },
       order: { name: "ASC" },
     });
   }
@@ -342,10 +334,11 @@ export class StudentsService {
    * Get students without a circle assignment (unassigned)
    * Optionally filter by search term
    */
-  async findUnassigned(search?: string): Promise<Student[]> {
+  async findUnassigned(mosqueId: string, search?: string): Promise<Student[]> {
     const queryBuilder = this.studentsRepository
       .createQueryBuilder("student")
       .where("student.circleId IS NULL")
+      .andWhere("student.mosqueId = :mosqueId", { mosqueId })
       .orderBy("student.name", "ASC")
       .take(50);
 
@@ -359,17 +352,25 @@ export class StudentsService {
   }
 
   /**
-   * Get a single student by ID
+   * Load a student by id with no mosque check. Only for resolving the
+   * student behind a verified JWT; every request path uses findOne.
    */
-  async findOne(id: string, teacherId?: string): Promise<Student> {
-    const student = await this.studentsRepository.findOne({
-      where: { id },
-      relations: ["circle"],
-    });
+  async findByIdForAuth(id: string): Promise<Student | null> {
+    return this.studentsRepository.findOne({ where: { id } });
+  }
 
-    if (!student) {
-      throw new NotFoundException(`Student with ID ${id} not found`);
-    }
+  /**
+   * Get a single student by ID within a mosque.
+   * With teacherId, the student must also be in one of that teacher's circles.
+   */
+  async findOne(id: string, mosqueId: string, teacherId?: string): Promise<Student> {
+    const student = await findInMosqueOrFail(
+      this.studentsRepository,
+      id,
+      mosqueId,
+      "Student",
+      { circle: true },
+    );
 
     // If teacherId provided, verify ownership
     if (teacherId && student.circle?.teacherId !== teacherId) {
@@ -382,9 +383,9 @@ export class StudentsService {
   /**
    * Search students by name (case-insensitive)
    */
-  async searchByName(term: string): Promise<Student[]> {
+  async searchByName(mosqueId: string, term: string): Promise<Student[]> {
     return this.studentsRepository.find({
-      where: { name: ILike(`%${term}%`) },
+      where: { name: ILike(`%${term}%`), mosqueId },
       relations: ["circle"],
       order: { name: "ASC" },
       take: 20,
@@ -396,44 +397,38 @@ export class StudentsService {
    */
   async update(
     id: string,
+    mosqueId: string,
     updateStudentDto: UpdateStudentDto,
     teacherId?: string,
   ): Promise<Student> {
-    const student = await this.findOne(id, teacherId);
+    const student = await this.findOne(id, mosqueId, teacherId);
 
-    // If circleId is being updated, verify the new circle exists and belongs to the teacher
+    // If circleId is being updated, verify the new circle is in this mosque and belongs to the teacher
     if (updateStudentDto.circleId) {
-      const circle = await this.circlesService.findOne(updateStudentDto.circleId);
+      const circle = await this.circlesService.findOne(updateStudentDto.circleId, mosqueId);
       if (teacherId && circle.teacherId !== teacherId) {
         throw new ForbiddenException("Cannot move student to a circle you do not own");
       }
     }
 
     Object.assign(student, updateStudentDto);
+    // Drop the stale relation so save() uses the new circleId
+    if (updateStudentDto.circleId) delete (student as Partial<Student>).circle;
     return this.studentsRepository.save(student);
   }
 
   /**
    * Soft delete a student
    */
-  async remove(id: string, teacherId?: string): Promise<void> {
-    const student = await this.findOne(id, teacherId);
+  async remove(id: string, mosqueId: string, teacherId?: string): Promise<void> {
+    const student = await this.findOne(id, mosqueId, teacherId);
     await this.studentsRepository.softRemove(student);
-  }
-
-  /**
-   * Get student count for a circle
-   */
-  async countByCircle(circleId: string): Promise<number> {
-    return this.studentsRepository.count({
-      where: { circleId },
-    });
   }
 
   /**
    * Get comprehensive student profile with aggregated stats
    */
-  async getStudentProfile(id: string, teacherId?: string): Promise<{
+  async getStudentProfile(id: string, mosqueId: string, teacherId?: string): Promise<{
     student: Student;
     stats: {
       attendanceRate: number;
@@ -444,7 +439,7 @@ export class StudentsService {
     pointsHistory: any[];
     attendanceHistory: any[];
   }> {
-    const student = await this.findOne(id, teacherId);
+    const student = await this.findOne(id, mosqueId, teacherId);
 
     // Parallel queries for all aggregated data
     const [attendanceData, recitations, pointsHistory] = await Promise.all([
@@ -538,8 +533,12 @@ export class StudentsService {
    * Hashes password directly on the Student entity.
    * Returns the raw credentials to the teacher (one-time visibility).
    */
-  async generateCredentials(studentId: string): Promise<GeneratedCredentials> {
-    const student = await this.findOne(studentId);
+  async generateCredentials(
+    studentId: string,
+    mosqueId: string,
+    teacherId?: string,
+  ): Promise<GeneratedCredentials> {
+    const student = await this.findOne(studentId, mosqueId, teacherId);
 
     // Generate new credentials
     const { username, rawPassword } =

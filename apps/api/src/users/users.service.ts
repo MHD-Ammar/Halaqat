@@ -130,16 +130,25 @@ export class UsersService {
   }
 
   /**
+   * Finds a user of the given mosque, or throws 404. Admin actions on other
+   * accounts go through this so they can never reach another mosque's users.
+   */
+  private async findInMosqueOrFail(userId: string, mosqueId: string): Promise<User> {
+    const user = await this.userRepository.findOne({ where: { id: userId, mosqueId } });
+    if (!user) {
+      throw new NotFoundException("User not found");
+    }
+    return user;
+  }
+
+  /**
    * Update user role (Admin only)
    * @param userId - User ID
    * @param role - New role
    * @returns Updated user
    */
-  async updateRole(userId: string, role: UserRole): Promise<User> {
-    const user = await this.findById(userId);
-    if (!user) {
-      throw new NotFoundException("User not found");
-    }
+  async updateRole(userId: string, mosqueId: string, role: UserRole): Promise<User> {
+    const user = await this.findInMosqueOrFail(userId, mosqueId);
 
     user.role = role;
     return this.userRepository.save(user);
@@ -199,11 +208,8 @@ export class UsersService {
    * Reset user password (Admin only)
    * Does not require current password
    */
-  async adminResetPassword(userId: string, newPassword: string): Promise<void> {
-    const user = await this.findById(userId);
-    if (!user) {
-      throw new NotFoundException("User not found");
-    }
+  async adminResetPassword(userId: string, mosqueId: string, newPassword: string): Promise<void> {
+    const user = await this.findInMosqueOrFail(userId, mosqueId);
 
     user.password = await bcrypt.hash(newPassword, SALT_ROUNDS);
     await this.userRepository.save(user);
@@ -215,11 +221,8 @@ export class UsersService {
    * @throws NotFoundException if user not found
    * @throws ConflictException if email already taken by another user
    */
-  async update(userId: string, dto: UpdateUserDto): Promise<User> {
-    const user = await this.findById(userId);
-    if (!user) {
-      throw new NotFoundException("User not found");
-    }
+  async update(userId: string, mosqueId: string, dto: UpdateUserDto): Promise<User> {
+    const user = await this.findInMosqueOrFail(userId, mosqueId);
 
     // Check email uniqueness if updating email
     if (dto.email && dto.email !== user.email) {
@@ -244,11 +247,8 @@ export class UsersService {
    * Delete user (Admin only)
    * @throws NotFoundException if user not found
    */
-  async delete(userId: string): Promise<void> {
-    const user = await this.findById(userId);
-    if (!user) {
-      throw new NotFoundException("User not found");
-    }
+  async delete(userId: string, mosqueId: string): Promise<void> {
+    const user = await this.findInMosqueOrFail(userId, mosqueId);
 
     await this.userRepository.remove(user);
   }

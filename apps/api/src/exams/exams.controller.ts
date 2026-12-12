@@ -27,6 +27,7 @@ import {
 import { CreateExamDto } from "./dto/create-exam.dto";
 import { SubmitExamDto } from "./dto/submit-exam.dto";
 import { ExamsService } from "./exams.service";
+import { CurrentMosqueId } from "../auth/decorators/current-mosque-id.decorator";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
@@ -50,10 +51,11 @@ export class ExamsController {
     description: "Forbidden - Examiner role required",
   })
   create(
-    @CurrentUser() user: { id: string; mosqueId?: string },
+    @CurrentUser() user: { id: string },
+    @CurrentMosqueId() mosqueId: string,
     @Body() createExamDto: CreateExamDto,
   ) {
-    return this.examsService.createExam(user.id, createExamDto, user.mosqueId);
+    return this.examsService.createExam(user.id, createExamDto, mosqueId);
   }
 
   /**
@@ -63,10 +65,11 @@ export class ExamsController {
   @Roles(UserRole.EXAMINER, UserRole.ADMIN, UserRole.TEACHER)
   @ApiOperation({ summary: "Get all exams with optional filters" })
   findAll(
+    @CurrentMosqueId() mosqueId: string,
     @Query("studentId") studentId?: string,
     @Query("juzNumber") juzNumber?: number,
   ) {
-    return this.examsService.findAll(studentId, juzNumber);
+    return this.examsService.findAll(mosqueId, studentId, juzNumber);
   }
 
   /**
@@ -77,9 +80,9 @@ export class ExamsController {
   @ApiOperation({ summary: "Search students by name or ID" })
   search(
     @Query("q") query: string,
-    @CurrentUser() user: { mosqueId?: string },
+    @CurrentMosqueId() mosqueId: string,
   ) {
-    return this.examsService.searchStudents(query, user.mosqueId);
+    return this.examsService.searchStudents(query, mosqueId);
   }
 
   /**
@@ -88,8 +91,8 @@ export class ExamsController {
   @Get("recent")
   @Roles(UserRole.EXAMINER, UserRole.ADMIN)
   @ApiOperation({ summary: "Get recent exams" })
-  getRecent(@CurrentUser() user: { mosqueId?: string }) {
-    return this.examsService.getRecentExams(user.mosqueId);
+  getRecent(@CurrentMosqueId() mosqueId: string) {
+    return this.examsService.getRecentExams(mosqueId);
   }
 
   /**
@@ -98,8 +101,11 @@ export class ExamsController {
   @Get("student/:studentId/card")
   @Roles(UserRole.EXAMINER, UserRole.ADMIN, UserRole.TEACHER)
   @ApiOperation({ summary: "Get student exam card history" })
-  getStudentCard(@Param("studentId", ParseUUIDPipe) studentId: string) {
-    return this.examsService.getStudentExamCard(studentId);
+  getStudentCard(
+    @Param("studentId", ParseUUIDPipe) studentId: string,
+    @CurrentMosqueId() mosqueId: string,
+  ) {
+    return this.examsService.getStudentExamCard(studentId, mosqueId);
   }
 
   /**
@@ -113,8 +119,9 @@ export class ExamsController {
   submit(
     @Param("id", ParseUUIDPipe) id: string,
     @Body() submitExamDto: SubmitExamDto,
+    @CurrentMosqueId() mosqueId: string,
   ) {
-    return this.examsService.submitExam(id, submitExamDto);
+    return this.examsService.submitExam(id, mosqueId, submitExamDto);
   }
 
   /**
@@ -125,8 +132,11 @@ export class ExamsController {
   @ApiOperation({ summary: "Get exam by ID" })
   @ApiResponse({ status: 200, description: "Exam found" })
   @ApiResponse({ status: 404, description: "Exam not found" })
-  findOne(@Param("id", ParseUUIDPipe) id: string) {
-    return this.examsService.findOne(id);
+  findOne(
+    @Param("id", ParseUUIDPipe) id: string,
+    @CurrentMosqueId() mosqueId: string,
+  ) {
+    return this.examsService.findOne(id, mosqueId);
   }
 
   /**
@@ -136,7 +146,10 @@ export class ExamsController {
   @Roles(UserRole.EXAMINER, UserRole.ADMIN, UserRole.TEACHER)
   @ApiOperation({ summary: "Get all exams for a student" })
   @ApiResponse({ status: 200, description: "List of student exams" })
-  findByStudent(@Param("studentId", ParseUUIDPipe) studentId: string) {
-    return this.examsService.findByStudent(studentId);
+  findByStudent(
+    @Param("studentId", ParseUUIDPipe) studentId: string,
+    @CurrentMosqueId() mosqueId: string,
+  ) {
+    return this.examsService.findByStudent(studentId, mosqueId);
   }
 }
