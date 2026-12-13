@@ -257,6 +257,11 @@ check "admin B cannot read A's student info" "$(code $API/daily-challenge/studen
 check "admin B cannot submit for A's student" "$(code -X POST $API/daily-challenge/submit -H "$(H $AB)" -H "$J" -d "{\"studentId\":\"$STA\",\"localDate\":\"2031-01-01\",\"submissionData\":{}}")" 404
 check "no submission made by that attempt" "$($PSQL "select count(*) from daily_submission where student_id='$STA' and submission_date='2031-01-01'")" 0
 check "teacher A submits for own student" "$(code -X POST $API/daily-challenge/submit -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$STA\",\"localDate\":\"2031-01-02\",\"submissionData\":{}}")" 201
+check "teacher2 cannot submit for teacher A's student" "$(code -X POST $API/daily-challenge/submit -H "$(H $T2)" -H "$J" -d "{\"studentId\":\"$STA\",\"localDate\":\"2031-01-02\",\"submissionData\":{}}")" 403
+check "teacher2 circle list hides teacher A's circle" "$(curl -s $API/daily-challenge/circles -H "$(H $T2)" | jq "[.[]|select(.id==\"$CA\")]|length")" 0
+check "admin A circle list shows teacher A's circle" "$(curl -s $API/daily-challenge/circles -H "$(H $AA)" | jq "[.[]|select(.id==\"$CA\")]|length")" 1
+check "teacher2 cannot list teacher A's circle students" "$(code $API/daily-challenge/students/$CA -H "$(H $T2)")" 403
+check "examiner cannot use the daily challenge" "$(code $API/daily-challenge/active-campaign -H "$(H $EXA)")" 403
 check "that submission is in mosque A" "$($PSQL "select mosque_id from daily_submission where student_id='$STA' and submission_date='2031-01-02'")" "$MA"
 check "admin B leaderboard ignores ?mosqueId and hides A" "$(curl -s "$API/daily-challenge/leaderboard?mosqueId=$MA" -H "$(H $AB)" | jq "[.students[]|select(.studentId==\"$STA\")]|length")" 0
 check "admin A leaderboard shows own student" "$(curl -s $API/daily-challenge/leaderboard -H "$(H $AA)" | jq "[.students[]|select(.studentId==\"$STA\")]|length")" 1
@@ -267,6 +272,13 @@ check "seeded active campaign is mosque A's" "$([ -n "$CAMPA" ] && echo ok)" ok
 NCA=$(curl -s -X POST $API/admin/campaigns -H "$(H $AA)" -H "$J" -d "{\"title\":\"A extra\",\"startDate\":\"2030-01-01\",\"endDate\":\"2030-02-01\",\"formConfig\":{},\"mosqueId\":\"$MB\"}" | jq -r .id)
 check "admin A's new campaign lands in mosque A (body mosqueId ignored)" "$($PSQL "select mosque_id from campaign where id='$NCA'")" "$MA"
 CAMPB=$(curl -s -X POST $API/admin/campaigns -H "$(H $AB)" -H "$J" -d '{"title":"B camp","startDate":"2030-01-01","endDate":"2030-12-31","isActive":true,"formConfig":{"submitted_xp":7}}' | jq -r .id)
+# Two campaigns switched on at the same time: both requests succeed, one stays active
+C1=$(curl -s -X POST $API/admin/campaigns -H "$(H $AB)" -H "$J" -d '{"title":"B race 1","startDate":"2030-01-01","endDate":"2030-12-31","formConfig":{}}' | jq -r .id)
+C2=$(curl -s -X POST $API/admin/campaigns -H "$(H $AB)" -H "$J" -d '{"title":"B race 2","startDate":"2030-01-01","endDate":"2030-12-31","formConfig":{}}' | jq -r .id)
+for c in $C1 $C2; do curl -s -o /dev/null -w '%{http_code}\n' -X PUT $API/admin/campaigns/$c -H "$(H $AB)" -H "$J" -d '{"isActive":true}' & done > $TMP/camp_codes; wait
+check "both activations answered 200" "$(grep -c 200 $TMP/camp_codes)" 2
+check "mosque B has one active campaign" "$($PSQL "select count(*) from campaign where mosque_id='$MB' and is_active")" 1
+curl -s -o /dev/null -X PUT $API/admin/campaigns/$CAMPB -H "$(H $AB)" -H "$J" -d '{"isActive":true}'
 check "admin B's campaign is in mosque B" "$($PSQL "select mosque_id from campaign where id='$CAMPB'")" "$MB"
 check "B activating its campaign leaves A's active one alone" "$($PSQL "select is_active from campaign where id='$CAMPA'")" t
 check "admin B campaign list hides A's campaigns" "$(curl -s $API/admin/campaigns -H "$(H $AB)" | jq "[.[]|select(.mosqueId==\"$MA\")]|length")" 0
@@ -282,7 +294,7 @@ check "admin B submits for own student into B's campaign" "$(curl -s -X POST $AP
 check "admin B cannot export A's campaign" "$(code "$API/daily-challenge/export/excel?campaign=$CAMPA&startDate=2020-01-01&endDate=2040-01-01" -H "$(H $AB)")" 404
 check "student B portal shows B's campaign" "$(curl -s $API/student-portal/quests/today -H "$(H $SB)" | jq -r .campaignId)" "$CAMPB"
 check "student A portal shows A's campaign" "$(curl -s $API/student-portal/quests/today -H "$(H $SA)" | jq -r .campaignId)" "$CAMPA"
-check "student B cannot submit into A's campaign" "$(code -X POST $API/student-portal/quests/submit -H "$(H $SB)" -H "$J" -d "{\"campaignId\":\"$CAMPA\",\"submissionData\":{}}")" 400
+check "student B cannot submit into A's campaign" "$(code -X POST $API/student-portal/quests/submit -H "$(H $SB)" -H "$J" -d "{\"campaignId\":\"$CAMPA\",\"submissionData\":{}}")" 404
 check "no B submission in A's campaign" "$($PSQL "select count(*) from daily_submission where campaign_id='$CAMPA' and mosque_id='$MB'")" 0
 
 # --- Store, mosque settings, analytics ---
@@ -319,6 +331,10 @@ check "admin C sees its point rules" "$(curl -s $API/points/rules -H "$(H $AC)" 
 check "demo mosque defaults applied once" "$($PSQL "select defaults_applied_at is not null from mosque where id='$MA'")" t
 check "demo mosque kept its own campaign only" "$($PSQL "select count(*) from campaign where mosque_id='$MA' and title='التحدي اليومي'")" 0
 check "platform quests are not duplicated" "$($PSQL "select count(*) - count(distinct title) from quest where mosque_id is null")" 0
+# A platform quest made by hand under another id is kept, not copied again
+$PSQL "update quest set id=uuid_generate_v4() where id='95555555-5555-4555-a555-555555555555'" >/dev/null
+(cd "$(dirname "$0")/../../apps/api" && node dist/create-mosque.js "Mosque D" >/dev/null)
+check "hand-made platform quest not duplicated" "$($PSQL "select count(*) from quest where mosque_id is null and title='مراجعة المحفوظ'")" 1
 
 echo "RESULT: $pass passed, $fail failed"
 

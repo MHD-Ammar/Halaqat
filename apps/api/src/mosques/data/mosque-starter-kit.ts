@@ -29,13 +29,19 @@ export const STARTER_STORE_ITEMS = [
 /** Questions of the year-round daily challenge: the Ramadan form without its Ramadan-only parts. */
 const RAMADAN_ONLY_QUESTIONS = new Set(["taraweeh"]);
 
-/** A year-round daily challenge, active from today for one year. */
-export function starterCampaign(today: Date = new Date()) {
-  const end = new Date(today);
-  end.setFullYear(end.getFullYear() + 1);
+/**
+ * A year-round daily challenge that runs for one year. It starts the day
+ * before today's UTC date, so it is already open on the mosque's local "today"
+ * whatever its time zone (submissions use the user's local date).
+ */
+export function starterCampaign(now: Date = new Date()) {
+  const start = new Date(now);
+  start.setUTCDate(start.getUTCDate() - 1);
+  const end = new Date(start);
+  end.setUTCFullYear(end.getUTCFullYear() + 1);
   return {
     title: "التحدي اليومي",
-    startDate: today.toISOString().slice(0, 10),
+    startDate: start.toISOString().slice(0, 10),
     endDate: end.toISOString().slice(0, 10),
     isActive: true,
     formConfig: {

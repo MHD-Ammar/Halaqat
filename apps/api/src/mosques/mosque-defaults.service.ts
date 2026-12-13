@@ -19,18 +19,24 @@ export class MosqueDefaultsService implements OnApplicationBootstrap {
   async onApplicationBootstrap(): Promise<void> {
     try {
       await this.dataSource.transaction((manager) => ensurePlatformDefaults(manager));
-      const pending = await this.dataSource.manager.find(Mosque, {
-        where: { defaultsAppliedAt: IsNull() },
-        select: ["id", "name"],
-      });
-      for (const mosque of pending) {
+    } catch (error) {
+      this.logger.error("Failed to add the platform defaults", error);
+    }
+
+    const pending = await this.dataSource.manager.find(Mosque, {
+      where: { defaultsAppliedAt: IsNull() },
+      select: ["id", "name"],
+    });
+    // One transaction per mosque, so one failing mosque does not hold back the others.
+    for (const mosque of pending) {
+      try {
         const applied = await this.dataSource.transaction((manager) =>
           applyMosqueDefaults(manager, mosque.id),
         );
         if (applied) this.logger.log(`Applied starter defaults to mosque ${mosque.name}`);
+      } catch (error) {
+        this.logger.error(`Failed to apply starter defaults to mosque ${mosque.id}`, error);
       }
-    } catch (error) {
-      this.logger.error("Failed to apply starter defaults", error);
     }
   }
 }

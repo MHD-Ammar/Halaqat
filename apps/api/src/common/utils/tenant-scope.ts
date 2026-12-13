@@ -1,5 +1,5 @@
 import { NotFoundException } from "@nestjs/common";
-import { FindOptionsRelations, FindOptionsWhere, ObjectLiteral, Repository } from "typeorm";
+import { EntityManager, FindOptionsRelations, FindOptionsWhere, ObjectLiteral, Repository } from "typeorm";
 
 /**
  * Loads one row by id, but only if it belongs to the given mosque; otherwise 404.
@@ -36,4 +36,13 @@ export async function assertInMosque<T extends ObjectLiteral & { id: string; mos
   if (!exists) {
     throw new NotFoundException(`${label} with ID ${id} not found`);
   }
+}
+
+/**
+ * Locks the mosque row until the transaction ends. Use it to serialise
+ * "only one of X per mosque" changes (such as one active campaign), so two
+ * requests at the same time cannot both pass the check.
+ */
+export async function lockMosque(manager: EntityManager, mosqueId: string): Promise<void> {
+  await manager.query("SELECT 1 FROM mosque WHERE id = $1 FOR UPDATE", [mosqueId]);
 }

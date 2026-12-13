@@ -8,7 +8,7 @@ import { randomInt } from "crypto";
 
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Repository } from "typeorm";
+import { QueryFailedError, Repository } from "typeorm";
 
 import { Mosque } from "./entities/mosque.entity";
 import { applyMosqueDefaults, ensurePlatformDefaults } from "./mosque-defaults";
@@ -89,20 +89,26 @@ export class MosquesService {
    * (point rules, store, daily challenge), in one transaction.
    */
   async create(name: string): Promise<Mosque> {
-    const code = await this.generateUniqueCode();
-    return this.mosqueRepository.manager.transaction(async (manager) => {
-      const mosque = await manager.save(manager.create(Mosque, { name, code }));
-      await ensurePlatformDefaults(manager);
-      await applyMosqueDefaults(manager, mosque.id);
-      return manager.findOneByOrFail(Mosque, { id: mosque.id });
-    });
-  }
-
-  private async generateUniqueCode(): Promise<string> {
-    for (let attempt = 0; attempt < 10; attempt++) {
-      const code = Array.from({ length: 6 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join("");
-      if (!(await this.mosqueRepository.exists({ where: { code } }))) return code;
+    // A random code can clash with an existing one (unique index): try a new one.
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.mosqueRepository.manager.transaction(async (manager) => {
+          const mosque = await manager.save(manager.create(Mosque, { name, code: randomMosqueCode() }));
+          await ensurePlatformDefaults(manager);
+          await applyMosqueDefaults(manager, mosque.id);
+          return manager.findOneByOrFail(Mosque, { id: mosque.id });
+        });
+      } catch (error) {
+        if (attempt >= 10 || !isUniqueViolation(error)) throw error;
+      }
     }
-    throw new Error("Could not generate a unique mosque code");
   }
+}
+
+function randomMosqueCode(): string {
+  return Array.from({ length: 6 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join("");
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  return error instanceof QueryFailedError && (error.driverError as { code?: string })?.code === "23505";
 }

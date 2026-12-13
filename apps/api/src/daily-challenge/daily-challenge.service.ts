@@ -1,11 +1,12 @@
- import {
+import { UserRole ,
   getCampaignConfig,
   getCampaignForm,
   FormQuestion,
 } from "@halaqat/types";
-import {
+ import {
   BadRequestException,
   Injectable,
+  NotFoundException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import * as ExcelJS from "exceljs";
@@ -16,8 +17,9 @@ import { Campaign } from "./entities/campaign.entity";
 import { DailySubmission } from "./entities/daily-submission.entity";
 import { Circle } from "../circles/entities/circle.entity";
 import { calculateLevelFromXp } from "../common/constants/leveling-curve";
-import { assertInMosque, findInMosqueOrFail } from "../common/utils/tenant-scope";
+import { findInMosqueOrFail, lockMosque } from "../common/utils/tenant-scope";
 import { writableFields } from "../common/utils/writable-fields";
+import { assertCallerOwnsCircle, SessionCaller } from "../sessions/session-access";
 import { Student } from "../students/entities/student.entity";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -66,8 +68,13 @@ export class DailyChallengeService {
   /**
    * Submit daily challenge
    */
-  async submit(dto: SubmitDailyChallengeDto, mosqueId: string) {
-    const student = await findInMosqueOrFail(this.studentRepo, dto.studentId, mosqueId, "Student");
+  async submit(dto: SubmitDailyChallengeDto, mosqueId: string, caller: SessionCaller) {
+    const student = await this.studentRepo.findOne({
+      where: { id: dto.studentId, mosqueId },
+      relations: ["circle"],
+    });
+    if (!student) throw new NotFoundException(`Student with ID ${dto.studentId} not found`);
+    assertCallerOwnsCircle(caller, student.circle);
     const rawCampaignParam = dto.campaignKey || "ramadan";
     const campaign = await this.resolveCampaign(dto.campaignId ?? rawCampaignParam, mosqueId);
     const resolvedCampaignId = campaign.id;
@@ -242,9 +249,9 @@ export class DailyChallengeService {
   /**
    * Get the mosque's circles
    */
-  async getCircles(mosqueId: string) {
+  async getCircles(mosqueId: string, caller: SessionCaller) {
     return this.circleRepo.find({
-      where: { mosqueId },
+      where: caller.role === UserRole.TEACHER ? { mosqueId, teacherId: caller.id } : { mosqueId },
       select: ["id", "name"],
       order: { name: "ASC" },
     });
@@ -253,8 +260,8 @@ export class DailyChallengeService {
   /**
    * Get students of one of the mosque's circles
    */
-  async getStudents(circleId: string, mosqueId: string) {
-    await assertInMosque(this.circleRepo, circleId, mosqueId, "Circle");
+  async getStudents(circleId: string, mosqueId: string, caller: SessionCaller) {
+    assertCallerOwnsCircle(caller, await findInMosqueOrFail(this.circleRepo, circleId, mosqueId, "Circle"));
     return this.studentRepo.find({
       where: { circleId, mosqueId },
       select: ["id", "name"],
@@ -750,6 +757,7 @@ export class DailyChallengeService {
    */
   async createCampaign(dto: Partial<Campaign>, mosqueId: string) {
     return this.submissionRepo.manager.transaction(async (manager) => {
+      await lockMosque(manager, mosqueId);
       if (dto.isActive) {
         await manager.update(Campaign, { mosqueId, isActive: true }, { isActive: false });
       }
@@ -772,6 +780,7 @@ export class DailyChallengeService {
    */
   async updateCampaign(id: string, mosqueId: string, dto: Partial<Campaign>) {
     return this.submissionRepo.manager.transaction(async (manager) => {
+      await lockMosque(manager, mosqueId);
       const campaign = await findInMosqueOrFail(manager.getRepository(Campaign), id, mosqueId, "Campaign");
       if (dto.isActive && !campaign.isActive) {
         await manager.update(Campaign, { mosqueId, isActive: true }, { isActive: false });

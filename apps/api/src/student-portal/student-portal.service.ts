@@ -24,6 +24,7 @@ import { SubmitStudentQuestDto } from "./dto/submit-student-quest.dto";
 import { calculateLevelFromXp, XP_LEVEL_CURVE } from "../common/constants/leveling-curve";
 import { getNextMultiplierTier, getStreakMultiplier } from "../common/constants/streak-multiplier";
 import { titleAfterLevelUp } from "../common/constants/student-titles";
+import { findInMosqueOrFail } from "../common/utils/tenant-scope";
 import { Campaign } from "../daily-challenge/entities/campaign.entity";
 import { DailySubmission } from "../daily-challenge/entities/daily-submission.entity";
 import { AchievementService } from "../gamification/achievement.service";
@@ -877,11 +878,11 @@ export class StudentPortalService {
 
     // Use provided campaignId or fall back to active campaign
     const campaign = dto.campaignId
-      ? await this.campaignRepo.findOne({ where: { id: dto.campaignId, mosqueId: student.mosqueId } })
+      ? await findInMosqueOrFail(this.campaignRepo, dto.campaignId, student.mosqueId, "Campaign")
       : await this.campaignRepo.findOne({ where: { mosqueId: student.mosqueId, isActive: true } });
 
     if (!campaign) {
-      throw new BadRequestException(dto.campaignId ? "Campaign not found" : "No active campaign found");
+      throw new BadRequestException("No active campaign found");
     }
 
     const campaignId = campaign.id;

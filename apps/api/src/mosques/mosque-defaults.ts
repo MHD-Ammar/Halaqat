@@ -32,16 +32,45 @@ import { Quest } from "../quests/entities/quest.entity";
 async function insertMissing<T extends ObjectLiteral>(
   manager: EntityManager,
   entity: EntityTarget<T>,
-  rows: Partial<T>[],
+  rows: readonly Partial<T>[],
 ): Promise<void> {
   if (rows.length === 0) return;
   await manager.createQueryBuilder().insert().into(entity).values(rows as T[]).orIgnore().execute();
 }
 
+/**
+ * Adds the platform rows (mosque_id NULL) that are missing. A row counts as
+ * present when its id or its natural key (a quest's title, a milestone's
+ * level) is already there, even soft-deleted, so a platform row made by hand
+ * is never duplicated and one that was removed does not come back.
+ */
+async function insertMissingPlatformRows<T extends ObjectLiteral>(
+  manager: EntityManager,
+  entity: EntityTarget<T>,
+  rows: readonly Partial<T>[],
+  key: keyof T & string,
+): Promise<void> {
+  const existing = await manager
+    .getRepository(entity)
+    .createQueryBuilder("row")
+    .withDeleted()
+    .select(["row.id", `row.${key}`])
+    .where("row.mosqueId IS NULL")
+    .getMany();
+  const ids = new Set(existing.map((row) => row.id));
+  const keys = new Set<unknown>(existing.map((row) => row[key]));
+  await insertMissing(
+    manager,
+    entity,
+    rows.filter((row) => !ids.has(row.id) && !keys.has(row[key])),
+  );
+}
+
 export async function ensurePlatformDefaults(manager: EntityManager): Promise<void> {
-  await insertMissing(manager, Quest, PLATFORM_QUESTS.map((q) => ({ ...q, isActive: true })));
-  await insertMissing(manager, MilestoneReward, [...PLATFORM_MILESTONES]);
-  await insertMissing(manager, Achievement, [...PLATFORM_ACHIEVEMENTS]);
+  await insertMissingPlatformRows(manager, Quest, PLATFORM_QUESTS.map((q) => ({ ...q, isActive: true })), "title");
+  await insertMissingPlatformRows(manager, MilestoneReward, PLATFORM_MILESTONES, "targetLevel");
+  await insertMissingPlatformRows(manager, Achievement, PLATFORM_ACHIEVEMENTS, "title");
+  // League tiers are unique by rank, so the insert skips the ones that exist.
   await insertMissing(manager, LeagueTier, [...LEAGUE_TIERS]);
 }
 

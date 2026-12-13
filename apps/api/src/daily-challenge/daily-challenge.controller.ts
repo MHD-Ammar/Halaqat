@@ -18,9 +18,11 @@ import { Response } from "express";
 import { DailyChallengeService } from "./daily-challenge.service";
 import { SubmitDailyChallengeDto } from "./dto/submit-daily-challenge.dto";
 import { CurrentMosqueId } from "../auth/decorators/current-mosque-id.decorator";
+import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { RolesGuard } from "../auth/guards/roles.guard";
+import { SessionCaller } from "../sessions/session-access";
 
 @ApiTags("Daily Challenge")
 @Controller("daily-challenge")
@@ -37,8 +39,8 @@ export class DailyChallengeController {
 
   @Get("circles")
   @ApiOperation({ summary: "List the caller's mosque circles (Staff)" })
-  async getCircles(@CurrentMosqueId() mosqueId: string) {
-    return this.challengeService.getCircles(mosqueId);
+  async getCircles(@CurrentMosqueId() mosqueId: string, @CurrentUser() caller: SessionCaller) {
+    return this.challengeService.getCircles(mosqueId, caller);
   }
 
   @Get("students/:circleId")
@@ -46,8 +48,9 @@ export class DailyChallengeController {
   async getStudents(
     @Param("circleId", ParseUUIDPipe) circleId: string,
     @CurrentMosqueId() mosqueId: string,
+    @CurrentUser() caller: SessionCaller,
   ) {
-    return this.challengeService.getStudents(circleId, mosqueId);
+    return this.challengeService.getStudents(circleId, mosqueId, caller);
   }
 
   @Get("student-info/:studentId")
@@ -62,8 +65,12 @@ export class DailyChallengeController {
 
   @Post("submit")
   @ApiOperation({ summary: "Submit the daily challenge for a student of the caller's mosque (Staff)" })
-  async submit(@Body() dto: SubmitDailyChallengeDto, @CurrentMosqueId() mosqueId: string) {
-    return this.challengeService.submit(dto, mosqueId);
+  async submit(
+    @Body() dto: SubmitDailyChallengeDto,
+    @CurrentMosqueId() mosqueId: string,
+    @CurrentUser() caller: SessionCaller,
+  ) {
+    return this.challengeService.submit(dto, mosqueId, caller);
   }
 
   @Get("submissions/weekly")

@@ -151,6 +151,15 @@ export function middleware(request: NextRequest) {
           );
         }
       }
+
+      // The daily challenge form is for teachers, admins and supervisors
+      if (pathnameWithoutLocale.startsWith("/ramadan")) {
+        if (!["TEACHER", "ADMIN", "SUPERVISOR"].includes(userRole ?? "")) {
+          return NextResponse.redirect(
+            new URL(`/${currentLocale}/overview`, request.url),
+          );
+        }
+      }
     }
   }
 

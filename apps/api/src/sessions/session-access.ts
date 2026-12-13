@@ -11,6 +11,16 @@ export interface SessionCaller {
   role: UserRole;
 }
 
+/** A teacher may only work with their own circles; admins and supervisors pass (403 otherwise). */
+export function assertCallerOwnsCircle(
+  caller: SessionCaller,
+  circle: { teacherId: string | null } | null | undefined,
+): void {
+  if (caller.role === UserRole.TEACHER && circle?.teacherId !== caller.id) {
+    throw new ForbiddenException("You do not have access to this circle");
+  }
+}
+
 /**
  * Checks that the caller may record progress or award points for this student
  * in this session, and returns the student.
@@ -34,9 +44,7 @@ export async function loadStudentForSession<K extends keyof Student>(
   });
   if (!session) throw new NotFoundException(`Session with ID ${sessionId} not found`);
 
-  if (caller.role === UserRole.TEACHER && session.circle?.teacherId !== caller.id) {
-    throw new ForbiddenException("You do not have access to this circle");
-  }
+  assertCallerOwnsCircle(caller, session.circle);
 
   const student = await manager.findOne(Student, {
     where: { id: studentId, mosqueId },

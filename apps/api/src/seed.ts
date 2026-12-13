@@ -418,11 +418,16 @@ async function seed() {
     console.log("📅 Seeding campaigns and daily submissions...");
 
     const campaignId = "c1111111-1111-4111-a111-111111111111";
+    // Only one active campaign per mosque: the demo campaign takes that place.
+    await dataSource.query(
+      `UPDATE "campaign" SET is_active = false WHERE mosque_id = $1 AND id <> $2 AND is_active`,
+      [MOSQUE_ID, campaignId],
+    );
     await dataSource.query(
       `
       INSERT INTO "campaign" (id, title, start_date, end_date, is_active, form_config, mosque_id, created_at, updated_at)
       VALUES ($1, $2, $3, $4, true, '[]', $5, NOW(), NOW())
-      ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title
+      ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title, mosque_id = EXCLUDED.mosque_id, is_active = true
     `,
       [campaignId, "Ramadan 2024", "2024-03-11", "2024-04-10", MOSQUE_ID],
     );
