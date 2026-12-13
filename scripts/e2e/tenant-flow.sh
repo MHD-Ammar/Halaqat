@@ -244,6 +244,23 @@ curl -s -o /dev/null -X POST $API/daily-challenge/campaigns/reset-streaks -H "$(
 curl -s -o /dev/null -X POST $API/daily-challenge/campaigns/reset-streaks -H "$(H $AB)" -H "$J" -d "{\"circleId\":\"$CA\"}"
 check "admin B streak reset leaves A's students alone" "$($PSQL "select current_streak from student where id='$STA'")" 5
 
+# --- Daily challenge form routes need a staff login and stay in the caller's mosque ---
+for r in active-campaign circles students/$CA student-info/$STA leaderboard; do
+  check "daily-challenge/$r needs a login" "$(code $API/daily-challenge/$r)" 401
+done
+check "daily-challenge submit needs a login" "$(code -X POST $API/daily-challenge/submit -H "$J" -d "{\"studentId\":\"$STA\",\"submissionData\":{}}")" 401
+check "student cannot use the staff challenge form" "$(code $API/daily-challenge/circles -H "$(H $SA)")" 403
+check "admin B circles list hides A's circles" "$(curl -s "$API/daily-challenge/circles?mosqueId=$MA" -H "$(H $AB)" | jq "[.[]|select(.id==\"$CA\")]|length")" 0
+check "admin A circles list shows own circle" "$(curl -s $API/daily-challenge/circles -H "$(H $AA)" | jq "[.[]|select(.id==\"$CA\")]|length")" 1
+check "admin B cannot list A's circle students" "$(code $API/daily-challenge/students/$CA -H "$(H $AB)")" 404
+check "admin B cannot read A's student info" "$(code $API/daily-challenge/student-info/$STA -H "$(H $AB)")" 404
+check "admin B cannot submit for A's student" "$(code -X POST $API/daily-challenge/submit -H "$(H $AB)" -H "$J" -d "{\"studentId\":\"$STA\",\"localDate\":\"2031-01-01\",\"submissionData\":{}}")" 404
+check "no submission made by that attempt" "$($PSQL "select count(*) from daily_submission where student_id='$STA' and submission_date='2031-01-01'")" 0
+check "teacher A submits for own student" "$(code -X POST $API/daily-challenge/submit -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$STA\",\"localDate\":\"2031-01-02\",\"submissionData\":{}}")" 201
+check "that submission is in mosque A" "$($PSQL "select mosque_id from daily_submission where student_id='$STA' and submission_date='2031-01-02'")" "$MA"
+check "admin B leaderboard ignores ?mosqueId and hides A" "$(curl -s "$API/daily-challenge/leaderboard?mosqueId=$MA" -H "$(H $AB)" | jq "[.students[]|select(.studentId==\"$STA\")]|length")" 0
+check "admin A leaderboard shows own student" "$(curl -s $API/daily-challenge/leaderboard -H "$(H $AA)" | jq "[.students[]|select(.studentId==\"$STA\")]|length")" 1
+
 # --- Store, mosque settings, analytics ---
 ITA=$($PSQL "select id from store_item where mosque_id='$MA' limit 1")
 $PSQL "update student set total_xp=100000, current_level=50 where id='$STB'" >/dev/null

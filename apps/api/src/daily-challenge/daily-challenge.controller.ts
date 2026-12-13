@@ -9,7 +9,6 @@ import {
   Query,
   Res,
   UseGuards,
-  NotFoundException,
   BadRequestException,
   ParseUUIDPipe,
 } from "@nestjs/common";
@@ -25,59 +24,49 @@ import { RolesGuard } from "../auth/guards/roles.guard";
 
 @ApiTags("Daily Challenge")
 @Controller("daily-challenge")
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(UserRole.TEACHER, UserRole.ADMIN, UserRole.SUPERVISOR)
 export class DailyChallengeController {
   constructor(private readonly challengeService: DailyChallengeService) {}
 
   @Get("active-campaign")
-  @ApiOperation({
-    summary: "Get active campaign (Public)",
-    description:
-      "Returns the currently active campaign's form config for public/student forms (e.g. /ramadan). No auth required.",
-  })
+  @ApiOperation({ summary: "Get the caller's mosque active campaign form (Staff)" })
   async getActiveCampaign() {
     return this.challengeService.getActiveCampaign();
   }
 
   @Get("circles")
-  @ApiOperation({
-    summary: "List circles for a mosque (Public)",
-    description: "Accepts ?mosqueId=... or defaults to the first mosque",
-  })
-  async getCircles(@Query("mosqueId") mosqueId?: string) {
-    const targetMosqueId =
-      mosqueId || (await this.challengeService.findFirstMosqueId());
-
-    if (!targetMosqueId) {
-      throw new NotFoundException("No mosque found");
-    }
-
-    return this.challengeService.getCircles(targetMosqueId);
+  @ApiOperation({ summary: "List the caller's mosque circles (Staff)" })
+  async getCircles(@CurrentMosqueId() mosqueId: string) {
+    return this.challengeService.getCircles(mosqueId);
   }
 
   @Get("students/:circleId")
-  @ApiOperation({ summary: "List students in a circle (Public)" })
-  async getStudents(@Param("circleId") circleId: string) {
-    return this.challengeService.getStudents(circleId);
+  @ApiOperation({ summary: "List students in one of the caller's mosque circles (Staff)" })
+  async getStudents(
+    @Param("circleId", ParseUUIDPipe) circleId: string,
+    @CurrentMosqueId() mosqueId: string,
+  ) {
+    return this.challengeService.getStudents(circleId, mosqueId);
   }
 
   @Get("student-info/:studentId")
-  @ApiOperation({ summary: "Get student info & streak (Public)" })
+  @ApiOperation({ summary: "Get student info & streak (Staff)" })
   async getStudentInfo(
-    @Param("studentId") studentId: string,
+    @Param("studentId", ParseUUIDPipe) studentId: string,
+    @CurrentMosqueId() mosqueId: string,
     @Query("campaign") campaign: string = "ramadan",
   ) {
-    return this.challengeService.getStudentInfo(studentId, campaign);
+    return this.challengeService.getStudentInfo(studentId, mosqueId, campaign);
   }
 
   @Post("submit")
-  @ApiOperation({ summary: "Submit daily challenge (Public)" })
-  async submit(@Body() dto: SubmitDailyChallengeDto) {
-    return this.challengeService.submit(dto);
+  @ApiOperation({ summary: "Submit the daily challenge for a student of the caller's mosque (Staff)" })
+  async submit(@Body() dto: SubmitDailyChallengeDto, @CurrentMosqueId() mosqueId: string) {
+    return this.challengeService.submit(dto, mosqueId);
   }
 
   @Get("submissions/weekly")
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.TEACHER, UserRole.ADMIN, UserRole.SUPERVISOR)
   @ApiOperation({
     summary: "Get weekly submissions for a circle (Teacher)",
     description: "Returns all students in circle with their submissions for the specified date range",
@@ -89,14 +78,12 @@ export class DailyChallengeController {
     @Query("campaign") campaign: string = "ramadan",
   ) {
     if (!circleId || !startDate) {
-      throw new NotFoundException("circleId and startDate are required");
+      throw new BadRequestException("circleId and startDate are required");
     }
     return this.challengeService.getWeeklySubmissions(circleId, mosqueId, startDate, campaign);
   }
 
   @Get("submission/:id")
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.TEACHER, UserRole.ADMIN, UserRole.SUPERVISOR)
   @ApiOperation({ summary: "Get single submission details (Teacher)" })
   async getSubmission(
     @Param("id", ParseUUIDPipe) id: string,
@@ -106,28 +93,17 @@ export class DailyChallengeController {
   }
 
   @Get("leaderboard")
-  @ApiOperation({
-    summary: "Get Leaderboard (Public)",
-    description: "Accepts ?mosqueId=... and ?campaign=... defaults to the first mosque and 'ramadan'",
-  })
+  @ApiOperation({ summary: "Get the caller's mosque leaderboard (Staff)" })
   async getLeaderboard(
-    @Query("mosqueId") mosqueId?: string,
+    @CurrentMosqueId() mosqueId: string,
     @Query("campaign") campaign: string = "ramadan",
   ) {
-    const targetMosqueId =
-      mosqueId || (await this.challengeService.findFirstMosqueId());
-
-    if (!targetMosqueId) {
-      throw new NotFoundException("No mosque found");
-    }
-
-    return this.challengeService.getLeaderboard(targetMosqueId, campaign);
+    return this.challengeService.getLeaderboard(mosqueId, campaign);
   }
 
   // ─── Admin Endpoints ─────────────────────────────────────────────────────
 
   @Get("export/excel")
-  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @ApiOperation({
     summary: "Export submissions to Excel (Admin)",
@@ -165,7 +141,6 @@ export class DailyChallengeController {
   }
 
   @Get("submissions/admin-list")
-  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @ApiOperation({
     summary: "Get paginated submissions for Admin Dashboard",
@@ -194,7 +169,6 @@ export class DailyChallengeController {
   }
 
   @Patch("submissions/:id")
-  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @ApiOperation({
     summary: "Override Submission (Admin)",
@@ -209,7 +183,6 @@ export class DailyChallengeController {
   }
 
   @Post("campaigns/reset-streaks")
-  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @ApiOperation({
     summary: "Reset Streaks (Admin)",

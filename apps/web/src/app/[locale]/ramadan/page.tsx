@@ -2,7 +2,6 @@
 
 import type { FormQuestion } from "@halaqat/types";
 import { CheckCircle2, ChevronRight, Trophy } from "lucide-react";
-import { useSearchParams } from "next/navigation";
 import { useState, Suspense } from "react";
 import Confetti from "react-confetti";
 
@@ -29,8 +28,6 @@ import { Link } from "@/i18n/routing";
 
 
 function RamadanContent() {
-  const searchParams = useSearchParams();
-  const mosqueId = searchParams.get("mosqueId") || undefined;
 
   // Queries - fetch active campaign config from API (no local RAMADAN_FORM)
   const { data: activeCampaign, isLoading: isLoadingCampaign } = useActiveCampaign();
@@ -65,7 +62,7 @@ function RamadanContent() {
 
   // Queries
   const { data: circles, isLoading: loadingCircles } =
-    useDailyChallengeCircles(mosqueId);
+    useDailyChallengeCircles();
   const { data: students, isLoading: loadingStudents } =
     useDailyChallengeStudents(circleId);
   const { data: studentInfo } =
@@ -230,7 +227,7 @@ function RamadanContent() {
             </div>
 
             <div className="grid gap-3 pt-4">
-              <Link href={`/ramadan/leaderboard?mosqueId=${mosqueId || ""}`}>
+              <Link href="/ramadan/leaderboard">
                 <Button className="w-full h-12 text-lg" variant="default">
                   <Trophy className="mr-2 w-5 h-5" />
                   شاهد الترتيب
@@ -272,7 +269,7 @@ function RamadanContent() {
           </div>
 
           <div className="grid gap-3 pt-4">
-            <Link href={`/ramadan/leaderboard?mosqueId=${mosqueId || ""}`}>
+            <Link href="/ramadan/leaderboard">
               <Button className="w-full h-12 text-lg" variant="default">
                 <Trophy className="mr-2 w-5 h-5" />
                 شاهد الترتيب

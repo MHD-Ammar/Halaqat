@@ -17,8 +17,7 @@ import { Campaign } from "./entities/campaign.entity";
 import { DailySubmission } from "./entities/daily-submission.entity";
 import { Circle } from "../circles/entities/circle.entity";
 import { calculateLevelFromXp } from "../common/constants/leveling-curve";
-import { findInMosqueOrFail } from "../common/utils/tenant-scope";
-import { Mosque } from "../mosques/entities/mosque.entity";
+import { assertInMosque, findInMosqueOrFail } from "../common/utils/tenant-scope";
 import { Student } from "../students/entities/student.entity";
 
 @Injectable()
@@ -30,8 +29,6 @@ export class DailyChallengeService {
     private studentRepo: Repository<Student>,
     @InjectRepository(Circle)
     private circleRepo: Repository<Circle>,
-    @InjectRepository(Mosque)
-    private mosqueRepo: Repository<Mosque>,
   ) {}
 
   /**
@@ -68,7 +65,7 @@ export class DailyChallengeService {
   /**
    * Submit daily challenge
    */
-  async submit(dto: SubmitDailyChallengeDto) {
+  async submit(dto: SubmitDailyChallengeDto, mosqueId: string) {
     const rawCampaignParam = dto.campaignKey || "ramadan";
     let resolvedCampaignId: string;
     if (dto.campaignId) {
@@ -96,14 +93,7 @@ export class DailyChallengeService {
         throw new BadRequestException("Invalid campaign config");
     }
 
-    const student = await this.studentRepo.findOne({
-      where: { id: dto.studentId },
-      relations: ["mosque"],
-    });
-
-    if (!student) {
-      throw new NotFoundException("Student not found");
-    }
+    const student = await findInMosqueOrFail(this.studentRepo, dto.studentId, mosqueId, "Student");
 
     // Use client's local date if provided (to handle timezones), otherwise fallback to server UTC date
     const today = dto.localDate || new Date().toISOString().split("T")[0];
@@ -243,7 +233,7 @@ export class DailyChallengeService {
   }
 
   /**
-   * Get active campaign (Public)
+   * Get the active campaign
    * Returns form config for the currently active campaign. Used by /ramadan and student portals.
    */
   async getActiveCampaign() {
@@ -265,7 +255,7 @@ export class DailyChallengeService {
   }
 
   /**
-   * Get circles for a mosque (Public)
+   * Get the mosque's circles
    */
   async getCircles(mosqueId: string) {
     return this.circleRepo.find({
@@ -276,27 +266,24 @@ export class DailyChallengeService {
   }
 
   /**
-   * Get students for a circle (Public)
+   * Get students of one of the mosque's circles
    */
-  async getStudents(circleId: string) {
+  async getStudents(circleId: string, mosqueId: string) {
+    await assertInMosque(this.circleRepo, circleId, mosqueId, "Circle");
     return this.studentRepo.find({
-      where: { circleId },
+      where: { circleId, mosqueId },
       select: ["id", "name"],
       order: { name: "ASC" },
     });
   }
 
   /**
-   * Get student basic info + current streak (Public)
+   * Get basic info + current streak of a student of the mosque
    */
-  async getStudentInfo(studentId: string, campaignParam: string = "ramadan") {
+  async getStudentInfo(studentId: string, mosqueId: string, campaignParam: string = "ramadan") {
+    const found = await findInMosqueOrFail(this.studentRepo, studentId, mosqueId, "Student");
+    const student = { id: found.id, name: found.name };
     const campaignId = await this.resolveCampaignId(campaignParam);
-    const student = await this.studentRepo.findOne({
-      where: { id: studentId },
-      select: ["id", "name"],
-    });
-
-    if (!student) throw new NotFoundException("Student not found");
 
     const lastSubmission = await this.submissionRepo.findOne({
       where: { studentId, campaignId },
@@ -330,18 +317,7 @@ export class DailyChallengeService {
   }
 
   /**
-   * Find the first mosque ID (fallback for dev/testing)
-   */
-  async findFirstMosqueId() {
-    const mosque = await this.mosqueRepo.findOne({
-      where: {},
-      select: ["id"],
-    });
-    return mosque?.id;
-  }
-
-  /**
-   * Get Leaderboard (Public)
+   * Get the mosque leaderboard
    */
   async getLeaderboard(mosqueId: string, campaignParam: string = "ramadan") {
     const campaignId = await this.resolveCampaignId(campaignParam);

@@ -7,12 +7,11 @@ import { DailyChallengeService } from "./daily-challenge.service";
 import { Campaign } from "./entities/campaign.entity";
 import { DailySubmission } from "./entities/daily-submission.entity";
 import { Circle } from "../circles/entities/circle.entity";
-import { Mosque } from "../mosques/entities/mosque.entity";
 import { Student } from "../students/entities/student.entity";
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Campaign, DailySubmission, Student, Circle, Mosque]),
+    TypeOrmModule.forFeature([Campaign, DailySubmission, Student, Circle]),
   ],
   controllers: [DailyChallengeController, CampaignsController],
   providers: [DailyChallengeService],

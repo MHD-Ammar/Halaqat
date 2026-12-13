@@ -1,7 +1,6 @@
 "use client";
 
 import { ChevronRight, Crown, Medal, Trophy, Users } from "lucide-react";
-import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -12,14 +11,9 @@ import { cn } from "@/lib/utils";
 
 
 function LeaderboardContent() {
-  const searchParams = useSearchParams();
-  const mosqueId = searchParams.get("mosqueId") || undefined;
   const CAMPAIGN_KEY = "ramadan";
 
-  const { data: leaderboard, isLoading } = useDailyChallengeLeaderboard(
-    mosqueId,
-    CAMPAIGN_KEY,
-  );
+  const { data: leaderboard, isLoading } = useDailyChallengeLeaderboard(CAMPAIGN_KEY);
 
   const students = leaderboard?.students || [];
   const circleAverages = leaderboard?.circleAverages || [];
@@ -60,7 +54,7 @@ function LeaderboardContent() {
     <div className="space-y-8 pb-10">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <Link href={`/ramadan?mosqueId=${mosqueId || ""}`}>
+        <Link href="/ramadan">
           <Button variant="ghost" className="text-white hover:bg-white/10">
             <ChevronRight className="rotate-180 ml-2 w-5 h-5" />
             رجوع للتحدي

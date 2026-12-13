@@ -27,6 +27,7 @@ const protectedRoutes = [
   "/student-portal",
   "/exams",
   "/admin",
+  "/ramadan",
 ];
 
 // Auth routes (login/register)
@@ -84,13 +85,12 @@ export function middleware(request: NextRequest) {
     (route) => pathnameWithoutLocale === route,
   );
 
-  // Check if this is a public key route (e.g., /ramadan)
+  // Check if this is a public route
   const isPublicKey = (path: string) => {
     return (
       path === "/login" ||
       path === "/register" ||
-      path === "/forgot-password" ||
-      path.startsWith("/ramadan")
+      path === "/forgot-password"
     );
   };
 
