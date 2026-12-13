@@ -4,11 +4,16 @@
  * Handles mosque lookup and validation for multi-tenancy.
  */
 
+import { randomInt } from "crypto";
+
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
 
 import { Mosque } from "./entities/mosque.entity";
+import { applyMosqueDefaults, ensurePlatformDefaults } from "./mosque-defaults";
+
+const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O, 1/I
 
 @Injectable()
 export class MosquesService {
@@ -77,5 +82,27 @@ export class MosquesService {
     }
     
     return this.mosqueRepository.save(mosque);
+  }
+
+  /**
+   * Create a mosque with a fresh invite code and its starter defaults
+   * (point rules, store, daily challenge), in one transaction.
+   */
+  async create(name: string): Promise<Mosque> {
+    const code = await this.generateUniqueCode();
+    return this.mosqueRepository.manager.transaction(async (manager) => {
+      const mosque = await manager.save(manager.create(Mosque, { name, code }));
+      await ensurePlatformDefaults(manager);
+      await applyMosqueDefaults(manager, mosque.id);
+      return manager.findOneByOrFail(Mosque, { id: mosque.id });
+    });
+  }
+
+  private async generateUniqueCode(): Promise<string> {
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const code = Array.from({ length: 6 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join("");
+      if (!(await this.mosqueRepository.exists({ where: { code } }))) return code;
+    }
+    throw new Error("Could not generate a unique mosque code");
   }
 }

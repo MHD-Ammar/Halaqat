@@ -90,42 +90,6 @@ export class PointsService {
   }
 
   /**
-   * Initialize default point rules for a mosque
-   * @param mosqueId - The mosque ID
-   */
-  async initializeDefaultRules(mosqueId: string): Promise<PointRule[]> {
-    const defaultRules = [
-      { key: "RECITATION_PAGE", description: "Points per page of recitation", points: 5 },
-      { key: "RECITATION_EXCELLENT", description: "Points for excellent recitation with no mistakes", points: 5 },
-      { key: "RECITATION_VERY_GOOD", description: "Points for very good recitation with few mistakes", points: 3 },
-      { key: "RECITATION_GOOD", description: "Points for good recitation", points: 1 },
-      { key: "RECITATION_ACCEPTABLE", description: "Points for acceptable recitation", points: 0 },
-      { key: "RECITATION_POOR", description: "Points for poor recitation (encouragement only)", points: 0 },
-      { key: "ATTENDANCE_ON_TIME", description: "حضور في الوقت", points: 5 },
-      { key: "ATTENDANCE_LATE", description: "حضور متأخر", points: 2 },
-      { key: "ATTENDANCE_ABSENT", description: "غياب", points: 0 },
-      { key: "ATTENDANCE_EXCUSED", description: "غياب بعذر", points: 0 },
-      { key: "BEHAVIOR_BAD", description: "شغب / سوء سلوك", points: -5 },
-      { key: "EXAM_EXCELLENT", description: "Points for excellent exam performance (Full Mark)", points: 20 },
-      { key: "EXAM_GOOD", description: "Points for good exam performance", points: 15 },
-    ];
-
-    const rules = defaultRules.map((rule) =>
-      this.pointRuleRepository.create({
-        ...rule,
-        mosqueId,
-        isActive: true,
-        isSystem: true,
-        isVisibleToTeacher: rule.key === "BEHAVIOR_BAD", // BEHAVIOR_BAD visible to teacher
-        isCustomEntry: false,
-        maxCustomValue: null,
-      }),
-    );
-
-    return this.pointRuleRepository.save(rules);
-  }
-
-  /**
    * Create a custom reward rule
    * @param mosqueId - The mosque ID
    * @param dto - The rule data

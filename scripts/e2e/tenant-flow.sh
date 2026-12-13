@@ -302,6 +302,24 @@ check "admin with no mosque cannot edit a mosque" "$(code -X PATCH $API/mosques/
 check "first mosque name unchanged" "$($PSQL "select count(*) from mosque where name='hacked'")" 0
 check "admin with no mosque cannot read analytics" "$(code $API/analytics/overview -H "$(H $AN)")" 403
 
+# --- New mosques start with ready defaults ---
+MC=$(cd "$(dirname "$0")/../../apps/api" && node dist/create-mosque.js "Mosque C" | tail -n1 | jq -r .id)
+check "mosque C created with an invite code" "$($PSQL "select length(code) from mosque where id='$MC'")" 6
+check "mosque C defaults marked as applied" "$($PSQL "select defaults_applied_at is not null from mosque where id='$MC'")" t
+check "mosque C has every point rule" "$($PSQL "select count(*) from point_rule where mosque_id='$MC'")" "$($PSQL "select count(*) from point_rule where mosque_id='$MA'")"
+check "mosque C has a starter store" "$($PSQL "select count(*) from store_item where mosque_id='$MC' and is_active")" 4
+check "mosque C has one active daily challenge" "$($PSQL "select count(*) from campaign where mosque_id='$MC' and is_active")" 1
+$PSQL "insert into \"user\"(email,password,full_name,phone_number,role,mosque_id)
+  select 'adminc@halaqat.test', password, 'Admin C', '0999000005', 'ADMIN', '$MC' from \"user\" where email='admin@halaqat.test'" >/dev/null
+AC=$(login adminc@halaqat.test)
+check "admin C sees the platform quests" "$(curl -s $API/gamification/admin/quests -H "$(H $AC)" | jq '[.[]|select(.mosqueId==null)]|length')" "$($PSQL "select count(*) from quest where mosque_id is null")"
+check "admin C sees the starter store" "$(curl -s $API/gamification/admin/store-items -H "$(H $AC)" | jq length)" 4
+check "admin C sees the active challenge" "$(curl -s $API/daily-challenge/active-campaign -H "$(H $AC)" | jq -r .campaignId)" "$($PSQL "select id from campaign where mosque_id='$MC' and is_active")"
+check "admin C sees its point rules" "$(curl -s $API/points/rules -H "$(H $AC)" | jq length)" "$($PSQL "select count(*) from point_rule where mosque_id='$MC'")"
+check "demo mosque defaults applied once" "$($PSQL "select defaults_applied_at is not null from mosque where id='$MA'")" t
+check "demo mosque kept its own campaign only" "$($PSQL "select count(*) from campaign where mosque_id='$MA' and title='التحدي اليومي'")" 0
+check "platform quests are not duplicated" "$($PSQL "select count(*) - count(distinct title) from quest where mosque_id is null")" 0
+
 echo "RESULT: $pass passed, $fail failed"
 
 exit $(( fail > 0 ))

@@ -19,6 +19,8 @@
     "migration:run:prod": "typeorm migration:run -d dist/database.datasource.js",
     "seed": "ts-node --project tsconfig.json -r tsconfig-paths/register src/seed.ts",
     "seed:prod": "node dist/seed.js",
+    "mosque:create": "ts-node --project tsconfig.json -r tsconfig-paths/register src/create-mosque.ts",
+    "mosque:create:prod": "node dist/create-mosque.js",
     "db:reset": "ts-node --project tsconfig.json -r tsconfig-paths/register src/db-reset.ts"
   },
   "dependencies": {

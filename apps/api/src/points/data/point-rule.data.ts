@@ -153,3 +153,13 @@ export const POINT_RULE_DATA: PointRuleSeedData[] = [
     isVisibleToTeacher: false 
   },
 ];
+
+/** The default point rules as rows for one mosque. */
+export function defaultPointRuleRows(mosqueId: string) {
+  return POINT_RULE_DATA.map((rule) => ({
+    ...rule,
+    mosqueId,
+    isSystem: rule.isSystem ?? false,
+    isVisibleToTeacher: rule.isVisibleToTeacher ?? true,
+  }));
+}
