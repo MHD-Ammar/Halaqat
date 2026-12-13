@@ -99,7 +99,7 @@ export class MosquesService {
           return manager.findOneByOrFail(Mosque, { id: mosque.id });
         });
       } catch (error) {
-        if (attempt >= 10 || !isUniqueViolation(error)) throw error;
+        if (attempt >= 10 || !isMosqueCodeClash(error)) throw error;
       }
     }
   }
@@ -109,6 +109,8 @@ function randomMosqueCode(): string {
   return Array.from({ length: 6 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join("");
 }
 
-function isUniqueViolation(error: unknown): boolean {
-  return error instanceof QueryFailedError && (error.driverError as { code?: string })?.code === "23505";
+function isMosqueCodeClash(error: unknown): boolean {
+  if (!(error instanceof QueryFailedError)) return false;
+  const driverError = error.driverError as { code?: string; table?: string; detail?: string };
+  return driverError.code === "23505" && driverError.table === "mosque" && /\(code\)/.test(driverError.detail ?? "");
 }

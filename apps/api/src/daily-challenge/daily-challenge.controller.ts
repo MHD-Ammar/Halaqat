@@ -58,9 +58,10 @@ export class DailyChallengeController {
   async getStudentInfo(
     @Param("studentId", ParseUUIDPipe) studentId: string,
     @CurrentMosqueId() mosqueId: string,
+    @CurrentUser() caller: SessionCaller,
     @Query("campaign") campaign: string = "ramadan",
   ) {
-    return this.challengeService.getStudentInfo(studentId, mosqueId, campaign);
+    return this.challengeService.getStudentInfo(studentId, mosqueId, caller, campaign);
   }
 
   @Post("submit")
@@ -79,15 +80,16 @@ export class DailyChallengeController {
     description: "Returns all students in circle with their submissions for the specified date range",
   })
   async getWeeklySubmissions(
-    @Query("circleId") circleId: string,
+    @Query("circleId", ParseUUIDPipe) circleId: string,
     @Query("startDate") startDate: string,
     @CurrentMosqueId() mosqueId: string,
+    @CurrentUser() caller: SessionCaller,
     @Query("campaign") campaign: string = "ramadan",
   ) {
-    if (!circleId || !startDate) {
-      throw new BadRequestException("circleId and startDate are required");
+    if (!startDate) {
+      throw new BadRequestException("startDate is required");
     }
-    return this.challengeService.getWeeklySubmissions(circleId, mosqueId, startDate, campaign);
+    return this.challengeService.getWeeklySubmissions(circleId, mosqueId, caller, startDate, campaign);
   }
 
   @Get("submission/:id")
@@ -95,8 +97,9 @@ export class DailyChallengeController {
   async getSubmission(
     @Param("id", ParseUUIDPipe) id: string,
     @CurrentMosqueId() mosqueId: string,
+    @CurrentUser() caller: SessionCaller,
   ) {
-    return this.challengeService.getSubmissionById(id, mosqueId);
+    return this.challengeService.getSubmissionById(id, mosqueId, caller);
   }
 
   @Get("leaderboard")

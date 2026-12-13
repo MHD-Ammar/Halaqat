@@ -41,8 +41,9 @@ export async function assertInMosque<T extends ObjectLiteral & { id: string; mos
 /**
  * Locks the mosque row until the transaction ends. Use it to serialise
  * "only one of X per mosque" changes (such as one active campaign), so two
- * requests at the same time cannot both pass the check.
+ * requests at the same time cannot both pass the check. NO KEY UPDATE still
+ * lets other writes that point at the mosque (foreign keys) go ahead.
  */
 export async function lockMosque(manager: EntityManager, mosqueId: string): Promise<void> {
-  await manager.query("SELECT 1 FROM mosque WHERE id = $1 FOR UPDATE", [mosqueId]);
+  await manager.query("SELECT 1 FROM mosque WHERE id = $1 FOR NO KEY UPDATE", [mosqueId]);
 }

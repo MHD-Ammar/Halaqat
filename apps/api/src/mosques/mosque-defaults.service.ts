@@ -23,10 +23,16 @@ export class MosqueDefaultsService implements OnApplicationBootstrap {
       this.logger.error("Failed to add the platform defaults", error);
     }
 
-    const pending = await this.dataSource.manager.find(Mosque, {
-      where: { defaultsAppliedAt: IsNull() },
-      select: ["id", "name"],
-    });
+    let pending: Pick<Mosque, "id" | "name">[];
+    try {
+      pending = await this.dataSource.manager.find(Mosque, {
+        where: { defaultsAppliedAt: IsNull() },
+        select: ["id", "name"],
+      });
+    } catch (error) {
+      this.logger.error("Failed to list mosques waiting for starter defaults", error);
+      return;
+    }
     // One transaction per mosque, so one failing mosque does not hold back the others.
     for (const mosque of pending) {
       try {

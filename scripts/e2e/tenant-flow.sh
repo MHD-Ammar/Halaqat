@@ -230,7 +230,7 @@ check "A's mistake still there" "$($PSQL "select deleted_at is null from recitat
 # --- Daily challenge (staff routes) ---
 SUBA=$($PSQL "select id from daily_submission where mosque_id='$MA' limit 1")
 WK=$($PSQL "select to_char(submission_date,'YYYY-MM-DD') from daily_submission where id='$SUBA'")
-check "admin B weekly board for A's circle is empty" "$(curl -s "$API/daily-challenge/submissions/weekly?circleId=$CA&startDate=$WK" -H "$(H $AB)" | jq length)" 0
+check "admin B cannot read A's weekly board" "$(code "$API/daily-challenge/submissions/weekly?circleId=$CA&startDate=$WK" -H "$(H $AB)")" 404
 check "admin A weekly board shows own students" "$(curl -s "$API/daily-challenge/submissions/weekly?circleId=$CA&startDate=$WK" -H "$(H $AA)" | jq 'length>0')" true
 check "admin B cannot read A's submission" "$(code $API/daily-challenge/submission/$SUBA -H "$(H $AB)")" 404
 check "admin B cannot override A's submission" "$(code -X PATCH $API/daily-challenge/submissions/$SUBA -H "$(H $AB)" -H "$J" -d '{"xpEarned":999}')" 404
@@ -261,6 +261,10 @@ check "teacher2 cannot submit for teacher A's student" "$(code -X POST $API/dail
 check "teacher2 circle list hides teacher A's circle" "$(curl -s $API/daily-challenge/circles -H "$(H $T2)" | jq "[.[]|select(.id==\"$CA\")]|length")" 0
 check "admin A circle list shows teacher A's circle" "$(curl -s $API/daily-challenge/circles -H "$(H $AA)" | jq "[.[]|select(.id==\"$CA\")]|length")" 1
 check "teacher2 cannot list teacher A's circle students" "$(code $API/daily-challenge/students/$CA -H "$(H $T2)")" 403
+check "teacher2 cannot read teacher A's weekly board" "$(code "$API/daily-challenge/submissions/weekly?circleId=$CA&startDate=$WK" -H "$(H $T2)")" 403
+check "teacher2 cannot read teacher A's student info" "$(code $API/daily-challenge/student-info/$STA -H "$(H $T2)")" 403
+check "teacher2 cannot read teacher A's submission" "$(code $API/daily-challenge/submission/$SUBA -H "$(H $T2)")" 403
+check "teacher A reads own circle's weekly board" "$(code "$API/daily-challenge/submissions/weekly?circleId=$CA&startDate=$WK" -H "$(H $TA)")" 200
 check "examiner cannot use the daily challenge" "$(code $API/daily-challenge/active-campaign -H "$(H $EXA)")" 403
 check "that submission is in mosque A" "$($PSQL "select mosque_id from daily_submission where student_id='$STA' and submission_date='2031-01-02'")" "$MA"
 check "admin B leaderboard ignores ?mosqueId and hides A" "$(curl -s "$API/daily-challenge/leaderboard?mosqueId=$MA" -H "$(H $AB)" | jq "[.students[]|select(.studentId==\"$STA\")]|length")" 0
@@ -332,8 +336,8 @@ check "demo mosque defaults applied once" "$($PSQL "select defaults_applied_at i
 check "demo mosque kept its own campaign only" "$($PSQL "select count(*) from campaign where mosque_id='$MA' and title='التحدي اليومي'")" 0
 check "platform quests are not duplicated" "$($PSQL "select count(*) - count(distinct title) from quest where mosque_id is null")" 0
 # A platform quest made by hand under another id is kept, not copied again
-$PSQL "update quest set id=uuid_generate_v4() where id='95555555-5555-4555-a555-555555555555'" >/dev/null
-(cd "$(dirname "$0")/../../apps/api" && node dist/create-mosque.js "Mosque D" >/dev/null)
+check "platform quest moved to a hand-made id" "$($PSQL "with moved as (update quest set id=uuid_generate_v4() where id='95555555-5555-4555-a555-555555555555' returning 1) select count(*) from moved")" 1
+check "mosque D created" "$(cd "$(dirname "$0")/../../apps/api" && node dist/create-mosque.js "Mosque D" | tail -n1 | jq -r .name)" "Mosque D"
 check "hand-made platform quest not duplicated" "$($PSQL "select count(*) from quest where mosque_id is null and title='مراجعة المحفوظ'")" 1
 
 echo "RESULT: $pass passed, $fail failed"

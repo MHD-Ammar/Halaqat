@@ -1,12 +1,12 @@
-import { UserRole ,
+import {
   getCampaignConfig,
   getCampaignForm,
   FormQuestion,
+  UserRole,
 } from "@halaqat/types";
- import {
+import {
   BadRequestException,
   Injectable,
-  NotFoundException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import * as ExcelJS from "exceljs";
@@ -69,11 +69,9 @@ export class DailyChallengeService {
    * Submit daily challenge
    */
   async submit(dto: SubmitDailyChallengeDto, mosqueId: string, caller: SessionCaller) {
-    const student = await this.studentRepo.findOne({
-      where: { id: dto.studentId, mosqueId },
-      relations: ["circle"],
+    const student = await findInMosqueOrFail(this.studentRepo, dto.studentId, mosqueId, "Student", {
+      circle: true,
     });
-    if (!student) throw new NotFoundException(`Student with ID ${dto.studentId} not found`);
     assertCallerOwnsCircle(caller, student.circle);
     const rawCampaignParam = dto.campaignKey || "ramadan";
     const campaign = await this.resolveCampaign(dto.campaignId ?? rawCampaignParam, mosqueId);
@@ -272,8 +270,16 @@ export class DailyChallengeService {
   /**
    * Get basic info + current streak of a student of the mosque
    */
-  async getStudentInfo(studentId: string, mosqueId: string, campaignParam: string = "ramadan") {
-    const found = await findInMosqueOrFail(this.studentRepo, studentId, mosqueId, "Student");
+  async getStudentInfo(
+    studentId: string,
+    mosqueId: string,
+    caller: SessionCaller,
+    campaignParam: string = "ramadan",
+  ) {
+    const found = await findInMosqueOrFail(this.studentRepo, studentId, mosqueId, "Student", {
+      circle: true,
+    });
+    assertCallerOwnsCircle(caller, found.circle);
     const student = { id: found.id, name: found.name };
     const campaignId = await this.findCampaignId(campaignParam, mosqueId);
 
@@ -384,9 +390,11 @@ export class DailyChallengeService {
   async getWeeklySubmissions(
     circleId: string,
     mosqueId: string,
+    caller: SessionCaller,
     startDateStr: string,
     campaignParam: string = "ramadan",
   ) {
+    assertCallerOwnsCircle(caller, await findInMosqueOrFail(this.circleRepo, circleId, mosqueId, "Circle"));
     const campaignId = await this.findCampaignId(campaignParam, mosqueId);
     const students = await this.studentRepo.find({
       where: { circleId, mosqueId },
@@ -446,10 +454,11 @@ export class DailyChallengeService {
   /**
    * Get single submission by ID with full data
    */
-  async getSubmissionById(id: string, mosqueId: string) {
+  async getSubmissionById(id: string, mosqueId: string, caller: SessionCaller) {
     const submission = await findInMosqueOrFail(this.submissionRepo, id, mosqueId, "Submission", {
-      student: true,
+      student: { circle: true },
     });
+    assertCallerOwnsCircle(caller, submission.student.circle);
 
     return {
       id: submission.id,
