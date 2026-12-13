@@ -526,11 +526,11 @@ async function seed() {
     const campaignId = "c1111111-1111-4111-a111-111111111111";
     await dataSource.query(
       `
-      INSERT INTO "campaign" (id, title, start_date, end_date, is_active, form_config, created_at, updated_at)
-      VALUES ($1, $2, $3, $4, true, '[]', NOW(), NOW())
+      INSERT INTO "campaign" (id, title, start_date, end_date, is_active, form_config, mosque_id, created_at, updated_at)
+      VALUES ($1, $2, $3, $4, true, '[]', $5, NOW(), NOW())
       ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title
     `,
-      [campaignId, "Ramadan 2024", "2024-03-11", "2024-04-10"],
+      [campaignId, "Ramadan 2024", "2024-03-11", "2024-04-10", MOSQUE_ID],
     );
 
     for (const student of students.slice(0, 5)) {

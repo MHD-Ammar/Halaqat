@@ -31,8 +31,8 @@ export class DailyChallengeController {
 
   @Get("active-campaign")
   @ApiOperation({ summary: "Get the caller's mosque active campaign form (Staff)" })
-  async getActiveCampaign() {
-    return this.challengeService.getActiveCampaign();
+  async getActiveCampaign(@CurrentMosqueId() mosqueId: string) {
+    return this.challengeService.getActiveCampaign(mosqueId);
   }
 
   @Get("circles")

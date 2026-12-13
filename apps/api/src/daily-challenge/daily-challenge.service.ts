@@ -6,7 +6,6 @@
 import {
   BadRequestException,
   Injectable,
-  NotFoundException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import * as ExcelJS from "exceljs";
@@ -18,7 +17,10 @@ import { DailySubmission } from "./entities/daily-submission.entity";
 import { Circle } from "../circles/entities/circle.entity";
 import { calculateLevelFromXp } from "../common/constants/leveling-curve";
 import { assertInMosque, findInMosqueOrFail } from "../common/utils/tenant-scope";
+import { writableFields } from "../common/utils/writable-fields";
 import { Student } from "../students/entities/student.entity";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 @Injectable()
 export class DailyChallengeService {
@@ -32,57 +34,43 @@ export class DailyChallengeService {
   ) {}
 
   /**
-   * Helper to resolve legacy campaign keys (e.g. "ramadan") to actual database UUIDs
+   * Resolves a campaign id or a legacy key (e.g. "ramadan") to one of the
+   * mosque's campaigns: the id itself if it is the mosque's, otherwise the
+   * mosque's active campaign, otherwise its newest one.
    */
-  private async resolveCampaignId(campaignParam: string): Promise<string> {
-    // If it's already a valid UUID, return it
-    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(campaignParam)) {
-      return campaignParam;
+  private async findCampaign(campaignParam: string | undefined, mosqueId: string): Promise<Campaign | null> {
+    const campaigns = this.submissionRepo.manager.getRepository(Campaign);
+    if (campaignParam && UUID_RE.test(campaignParam)) {
+      return findInMosqueOrFail(campaigns, campaignParam, mosqueId, "Campaign");
     }
+    return (
+      (await campaigns.findOne({ where: { mosqueId, isActive: true } })) ??
+      (await campaigns.findOne({ where: { mosqueId }, order: { createdAt: "DESC" } }))
+    );
+  }
 
-    // Find the active campaign as fallback
-    const activeCampaign = await this.submissionRepo.manager.findOne(Campaign, {
-      where: { isActive: true },
-      order: { createdAt: "DESC" },
-    });
-
-    if (activeCampaign) {
-      return activeCampaign.id;
+  /** Like findCampaign, but a mosque with no campaign is a 400. */
+  private async resolveCampaign(campaignParam: string | undefined, mosqueId: string): Promise<Campaign> {
+    const campaign = await this.findCampaign(campaignParam, mosqueId);
+    if (!campaign) {
+      throw new BadRequestException("No campaigns available");
     }
+    return campaign;
+  }
 
-    // Fallback to the first available campaign
-    const firstCampaign = await this.submissionRepo.manager.findOne(Campaign, {
-      order: { createdAt: "DESC" },
-    });
-
-    if (firstCampaign) {
-      return firstCampaign.id;
-    }
-
-    throw new BadRequestException("No campaigns available");
+  /** The campaign's id, or null when the mosque has no campaign (reads then return nothing). */
+  private async findCampaignId(campaignParam: string, mosqueId: string): Promise<string | null> {
+    return (await this.findCampaign(campaignParam, mosqueId))?.id ?? null;
   }
 
   /**
    * Submit daily challenge
    */
   async submit(dto: SubmitDailyChallengeDto, mosqueId: string) {
+    const student = await findInMosqueOrFail(this.studentRepo, dto.studentId, mosqueId, "Student");
     const rawCampaignParam = dto.campaignKey || "ramadan";
-    let resolvedCampaignId: string;
-    if (dto.campaignId) {
-      const c = await this.submissionRepo.manager.findOne(Campaign, { where: { id: dto.campaignId } });
-      if (!c) throw new BadRequestException("Invalid campaign id");
-      resolvedCampaignId = c.id;
-    } else {
-      resolvedCampaignId = await this.resolveCampaignId(rawCampaignParam);
-    }
-
-    const campaign = await this.submissionRepo.manager.findOne(Campaign, {
-      where: { id: resolvedCampaignId }
-    });
-
-    if (!campaign) {
-      throw new BadRequestException("Invalid campaign id");
-    }
+    const campaign = await this.resolveCampaign(dto.campaignId ?? rawCampaignParam, mosqueId);
+    const resolvedCampaignId = campaign.id;
 
     // Retrieve form config - prefer DB config, fallback to legacy hardcoded types
     const config = Object.keys(campaign.formConfig || {}).length > 0 
@@ -92,8 +80,6 @@ export class DailyChallengeService {
     if (!config) {
         throw new BadRequestException("Invalid campaign config");
     }
-
-    const student = await findInMosqueOrFail(this.studentRepo, dto.studentId, mosqueId, "Student");
 
     // Use client's local date if provided (to handle timezones), otherwise fallback to server UTC date
     const today = dto.localDate || new Date().toISOString().split("T")[0];
@@ -236,10 +222,9 @@ export class DailyChallengeService {
    * Get the active campaign
    * Returns form config for the currently active campaign. Used by /ramadan and student portals.
    */
-  async getActiveCampaign() {
+  async getActiveCampaign(mosqueId: string) {
     const campaign = await this.submissionRepo.manager.findOne(Campaign, {
-      where: { isActive: true },
-      order: { createdAt: "DESC" },
+      where: { mosqueId, isActive: true },
       select: ["id", "title", "startDate", "endDate", "formConfig"],
     });
     if (!campaign) {
@@ -283,12 +268,14 @@ export class DailyChallengeService {
   async getStudentInfo(studentId: string, mosqueId: string, campaignParam: string = "ramadan") {
     const found = await findInMosqueOrFail(this.studentRepo, studentId, mosqueId, "Student");
     const student = { id: found.id, name: found.name };
-    const campaignId = await this.resolveCampaignId(campaignParam);
+    const campaignId = await this.findCampaignId(campaignParam, mosqueId);
 
-    const lastSubmission = await this.submissionRepo.findOne({
-      where: { studentId, campaignId },
-      order: { submissionDate: "DESC" },
-    });
+    const lastSubmission = campaignId
+      ? await this.submissionRepo.findOne({
+          where: { studentId, campaignId },
+          order: { submissionDate: "DESC" },
+        })
+      : null;
 
     let currentStreak = 0;
     let hasSubmittedToday = false;
@@ -320,7 +307,8 @@ export class DailyChallengeService {
    * Get the mosque leaderboard
    */
   async getLeaderboard(mosqueId: string, campaignParam: string = "ramadan") {
-    const campaignId = await this.resolveCampaignId(campaignParam);
+    const campaignId = await this.findCampaignId(campaignParam, mosqueId);
+    if (!campaignId) return { students: [], circleAverages: [] };
     const results = await this.submissionRepo
       .createQueryBuilder("submission")
       .select("submission.studentId", "studentId")
@@ -392,7 +380,7 @@ export class DailyChallengeService {
     startDateStr: string,
     campaignParam: string = "ramadan",
   ) {
-    const campaignId = await this.resolveCampaignId(campaignParam);
+    const campaignId = await this.findCampaignId(campaignParam, mosqueId);
     const students = await this.studentRepo.find({
       where: { circleId, mosqueId },
       select: ["id", "name"],
@@ -408,7 +396,7 @@ export class DailyChallengeService {
     endDate.setDate(endDate.getDate() + 6);
     const endDateStr = endDate.toISOString().split("T")[0];
 
-    const submissions = await this.submissionRepo
+    const submissions = !campaignId ? [] : await this.submissionRepo
       .createQueryBuilder("submission")
       .select([
         "submission.id",
@@ -518,12 +506,8 @@ export class DailyChallengeService {
     startDate: string,
     endDate: string,
   ): Promise<ExcelJS.Workbook> {
-    const campaignId = await this.resolveCampaignId(campaignParam);
-    
-    const campaign = await this.submissionRepo.manager.findOne(Campaign, { where: { id: campaignId } });
-    if (!campaign) {
-      throw new BadRequestException("Campaign not found");
-    }
+    const campaign = await this.resolveCampaign(campaignParam, mosqueId);
+    const campaignId = campaign.id;
 
     // Determine form questions from campaign config (array or record format)
     let formQuestions: FormQuestion[] = [];
@@ -605,7 +589,7 @@ export class DailyChallengeService {
     endDate: string,
     campaignParam: string = "ramadan",
   ) {
-    const campaignId = await this.resolveCampaignId(campaignParam);
+    const campaignId = await this.findCampaignId(campaignParam, mosqueId);
     const skip = (page - 1) * limit;
 
     // 1. Paginate students
@@ -627,7 +611,7 @@ export class DailyChallengeService {
 
     // 2. Fetch submissions for these students in range
     const studentIds = students.map((s) => s.id);
-    const submissions = await this.submissionRepo.find({
+    const submissions = !campaignId ? [] : await this.submissionRepo.find({
       where: {
         studentId: In(studentIds),
         mosqueId,
@@ -760,40 +744,40 @@ export class DailyChallengeService {
       message: `Reset currentStreak to 0 for ${affected} student(s)`,
     };
   }
-  async createCampaign(dto: Partial<Campaign>) {
-    const campaign = this.submissionRepo.manager.create(Campaign, dto);
-    
-    // If setting to active, might want to deactivate others (simplified logic here)
-    if (dto.isActive) {
-      await this.submissionRepo.manager.update(Campaign, { isActive: true }, { isActive: false });
-    }
-
-    return this.submissionRepo.manager.save(campaign);
+  /**
+   * Create a campaign for the admin's mosque (Admin).
+   * Making it active deactivates the mosque's other active campaign.
+   */
+  async createCampaign(dto: Partial<Campaign>, mosqueId: string) {
+    return this.submissionRepo.manager.transaction(async (manager) => {
+      if (dto.isActive) {
+        await manager.update(Campaign, { mosqueId, isActive: true }, { isActive: false });
+      }
+      return manager.save(manager.create(Campaign, { ...writableFields(dto, ["submissions"]), mosqueId }));
+    });
   }
 
   /**
-   * Get Campaigns (Admin)
+   * List the mosque's campaigns (Admin)
    */
-  async getCampaigns() {
+  async getCampaigns(mosqueId: string) {
     return this.submissionRepo.manager.find(Campaign, {
+      where: { mosqueId },
       order: { createdAt: "DESC" },
     });
   }
 
   /**
-   * Update Campaign (Admin)
+   * Update one of the mosque's campaigns (Admin)
    */
-  async updateCampaign(id: string, dto: Partial<Campaign>) {
-    const campaign = await this.submissionRepo.manager.findOne(Campaign, { where: { id } });
-    if (!campaign) {
-      throw new NotFoundException("Campaign not found");
-    }
-
-    if (dto.isActive && !campaign.isActive) {
-        await this.submissionRepo.manager.update(Campaign, { isActive: true }, { isActive: false });
-    }
-
-    Object.assign(campaign, dto);
-    return this.submissionRepo.manager.save(campaign);
+  async updateCampaign(id: string, mosqueId: string, dto: Partial<Campaign>) {
+    return this.submissionRepo.manager.transaction(async (manager) => {
+      const campaign = await findInMosqueOrFail(manager.getRepository(Campaign), id, mosqueId, "Campaign");
+      if (dto.isActive && !campaign.isActive) {
+        await manager.update(Campaign, { mosqueId, isActive: true }, { isActive: false });
+      }
+      Object.assign(campaign, writableFields(dto, ["submissions"]));
+      return manager.save(campaign);
+    });
   }
 }

@@ -625,8 +625,7 @@ export class StudentPortalService {
     }
 
     const activeCampaign = await this.campaignRepo.findOne({
-      where: { isActive: true },
-      order: { createdAt: "DESC" },
+      where: { mosqueId: student.mosqueId, isActive: true },
     });
 
     if (!activeCampaign) {
@@ -713,7 +712,7 @@ export class StudentPortalService {
   async getDashboardData(studentId: string) {
     const student = await this.studentRepo.findOne({
       where: { id: studentId },
-      select: ["id", "totalXp", "currentLevel", "currentStreak", "streakShields", "lastShieldUsedAt", "activeTitle", "activeAvatarFrame"],
+      select: ["id", "mosqueId", "totalXp", "currentLevel", "currentStreak", "streakShields", "lastShieldUsedAt", "activeTitle", "activeAvatarFrame"],
     });
 
     if (!student) {
@@ -734,8 +733,7 @@ export class StudentPortalService {
       .andWhere("sub.submission_date IN (:...dates)", { dates: last30Days });
 
     const activeCampaign = await this.campaignRepo.findOne({
-      where: { isActive: true },
-      order: { createdAt: "DESC" },
+      where: { mosqueId: student.mosqueId, isActive: true },
     });
 
     if (activeCampaign) {
@@ -879,11 +877,8 @@ export class StudentPortalService {
 
     // Use provided campaignId or fall back to active campaign
     const campaign = dto.campaignId
-      ? await this.campaignRepo.findOne({ where: { id: dto.campaignId } })
-      : await this.campaignRepo.findOne({
-          where: { isActive: true },
-          order: { createdAt: "DESC" },
-        });
+      ? await this.campaignRepo.findOne({ where: { id: dto.campaignId, mosqueId: student.mosqueId } })
+      : await this.campaignRepo.findOne({ where: { mosqueId: student.mosqueId, isActive: true } });
 
     if (!campaign) {
       throw new BadRequestException(dto.campaignId ? "Campaign not found" : "No active campaign found");
