@@ -79,6 +79,18 @@ check "student B got the platform milestone" "$($PSQL "select count(*) from stud
 curl -s -o /dev/null -X POST $API/student-portal/quests/$GQ/complete -H "authorization: Bearer $SA"
 check "student A got A's milestone" "$($PSQL "select count(*) from student_milestones where student_id='$STA' and milestone_id='$MSA'")" 1
 
+# --- Reward titles never reuse a level title, and a title reward still reports the level ---
+check "title milestone named like a level title refused" "$(code -X POST $API/gamification/admin/milestones -H "authorization: Bearer $AA" -H "$J" -d '{"title":"x box","targetLevel":3,"rewardType":"TITLE","rewardValue":" Legend "}')" 400
+check "milestone edit to a level title refused" "$(code -X PUT $API/gamification/admin/milestones/$MSA -H "authorization: Bearer $AA" -H "$J" -d '{"rewardType":"TITLE","rewardValue":"beginner"}')" 400
+check "milestone unchanged after the refused edit" "$($PSQL "select reward_type||'|'||reward_value from milestone_rewards where id='$MSA'")" "BONUS_XP|50"
+check "store title named like a level title refused" "$(code -X POST $API/gamification/admin/store-items -H "authorization: Bearer $AA" -H "$J" -d '{"name":"T","nameAr":"ت","type":"TITLE","xpCost":10,"rewardValue":"rising_hafiz","icon":"⭐"}')" 400
+check "store title with its own name accepted" "$(code -X POST $API/gamification/admin/store-items -H "authorization: Bearer $AA" -H "$J" -d '{"name":"Knight","nameAr":"فارس","type":"TITLE","xpCost":10,"rewardValue":"فارس الحلقة","icon":"⭐"}')" 201
+MST=$(curl -s -X POST $API/gamification/admin/milestones -H "authorization: Bearer $AA" -H "$J" \
+  -d '{"title":"Title box","targetLevel":1,"rewardType":"TITLE","rewardValue":"فارس الحلقة"}' | jq -r .id)
+SMT=$($PSQL "insert into student_milestones(student_id,milestone_id,is_claimed,unlocked_at) values ('$STA','$MST',false,now()) returning id" | head -n1)
+check "title reward reply carries the XP and level" "$(curl -s -X POST $API/student-portal/milestones/$SMT/claim -H "authorization: Bearer $SA" | jq -r '"\(.newTotalXp)|\(.newLevel)"')" "$($PSQL "select total_xp||'|'||current_level from student where id='$STA'")"
+check "title reward applied" "$($PSQL "select active_title from student where id='$STA'")" "فارس الحلقة"
+
 # --- Achievements ---
 ACA=$(curl -s -X POST $API/gamification/admin/achievements -H "authorization: Bearer $AA" -H "$J" \
   -d '{"title":"A only badge","description":"x","badgeIcon":"🏅","criteriaType":"STREAK_DAYS","criteriaTarget":99}' | jq -r .id)

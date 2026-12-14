@@ -12,6 +12,7 @@ export TMP_DIR=$(mktemp -d)
 PG="psql -h ${DB_HOST:-127.0.0.1} -p ${DB_PORT:-5432} -U ${DB_USER:-postgres}"
 $PG -d postgres -c "drop database if exists $DB_NAME" -c "create database $DB_NAME" >/dev/null || exit 1
 $PG -d "$DB_NAME" -c 'create extension if not exists "uuid-ossp"' >/dev/null
+pnpm --filter @halaqat/types build >"$TMP_DIR/types.log" 2>&1 || { echo "TYPES BUILD FAILED"; tail -5 "$TMP_DIR/types.log"; exit 1; }
 cd "$ROOT/apps/api"
 pnpm migration:run >"$TMP_DIR/mig.log" 2>&1 || { echo "MIGRATIONS FAILED"; tail -5 "$TMP_DIR/mig.log"; exit 1; }
 pnpm seed >"$TMP_DIR/seed.log" 2>&1 || { echo "SEED FAILED"; tail -5 "$TMP_DIR/seed.log"; exit 1; }

@@ -20,6 +20,9 @@ export { QuestFrequency } from "./QuestFrequency";
 export { QuestCategory } from "./QuestCategory";
 export { StoreItemType, isStoreItemType } from "./StoreItemType";
 
+// Level titles
+export { LEVEL_TITLES, isLevelTitle } from "./LevelTitles";
+
 // Challenge Config
 export {
   RAMADAN_FORM,

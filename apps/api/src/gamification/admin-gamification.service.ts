@@ -1,11 +1,11 @@
-import { StoreItemType } from "@halaqat/types";
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { StoreItemType, isLevelTitle } from "@halaqat/types";
+import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { IsNull, Repository } from "typeorm";
 
 import { Achievement } from "./entities/achievement.entity";
 import { EventQuest } from "./entities/event-quest.entity";
-import { MilestoneReward } from "./entities/milestone-reward.entity";
+import { MilestoneReward, RewardType } from "./entities/milestone-reward.entity";
 import { SeasonalEvent } from "./entities/seasonal-event.entity";
 import { StoreItem } from "./entities/store-item.entity";
 import { StorePurchase } from "./entities/store-purchase.entity";
@@ -13,6 +13,16 @@ import { Circle } from "../circles/entities/circle.entity";
 import { writableFields } from "../common/utils/writable-fields";
 import { Quest } from "../quests/entities/quest.entity";
 import { Student } from "../students/entities/student.entity";
+
+/**
+ * A title reward (store item or milestone) must not reuse a level title: the
+ * next level-up would treat it as a level title and replace it.
+ */
+function assertNotLevelTitle(type: string | undefined, rewardValue: string | undefined) {
+  if ((type === StoreItemType.TITLE || type === RewardType.TITLE) && isLevelTitle(rewardValue)) {
+    throw new BadRequestException("This title is already a level title; choose another name");
+  }
+}
 
 @Injectable()
 export class AdminGamificationService {
@@ -84,6 +94,7 @@ export class AdminGamificationService {
 
   async createMilestone(mosqueId: string, data: Partial<MilestoneReward>) {
     const milestone = this.milestoneRepo.create({ ...writableFields(data), mosqueId });
+    assertNotLevelTitle(milestone.rewardType, milestone.rewardValue);
     return this.milestoneRepo.save(milestone);
   }
 
@@ -92,6 +103,7 @@ export class AdminGamificationService {
     const milestone = await this.milestoneRepo.findOne({ where: { id, mosqueId } });
     if (!milestone) throw new NotFoundException(`Milestone with ID ${id} not found`);
     Object.assign(milestone, writableFields(data));
+    assertNotLevelTitle(milestone.rewardType, milestone.rewardValue);
     return this.milestoneRepo.save(milestone);
   }
 
@@ -141,6 +153,7 @@ export class AdminGamificationService {
 
   async createStoreItem(mosqueId: string, data: Partial<StoreItem>) {
     const item = this.storeItemRepo.create({ ...writableFields(data), mosqueId });
+    assertNotLevelTitle(item.type, item.rewardValue);
     return this.storeItemRepo.save(item);
   }
 
@@ -148,6 +161,7 @@ export class AdminGamificationService {
     const item = await this.storeItemRepo.findOne({ where: { id, mosqueId } });
     if (!item) throw new NotFoundException(`Store item with ID ${id} not found`);
     Object.assign(item, writableFields(data));
+    assertNotLevelTitle(item.type, item.rewardValue);
     return this.storeItemRepo.save(item);
   }
 

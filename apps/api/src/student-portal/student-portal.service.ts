@@ -1195,6 +1195,14 @@ export class StudentPortalService {
       const newAchievements = xpResult
         ? await this.achievementService.evaluateAchievements(studentId, manager)
         : [];
+      // A title or frame reward leaves the XP and level as they are; still send
+      // them back so the reply has the same shape for every reward type.
+      const current =
+        xpResult ??
+        (await manager.findOneOrFail(Student, {
+          where: { id: studentId },
+          select: ["id", "totalXp", "currentLevel"],
+        }));
 
       return {
         success: true,
@@ -1203,8 +1211,8 @@ export class StudentPortalService {
           value: milestone.rewardValue,
           applied: true,
         },
-        newTotalXp: xpResult?.totalXp,
-        newLevel: xpResult?.currentLevel,
+        newTotalXp: current.totalXp,
+        newLevel: current.currentLevel,
         unlockedMilestones: xpResult?.unlockedMilestones ?? [],
         newAchievements,
       };

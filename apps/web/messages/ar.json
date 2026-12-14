@@ -170,7 +170,8 @@
         "deleted": "تم حذف المحطة بنجاح",
         "operationFailed": "فشلت العملية",
         "deleteFailed": "فشل الحذف"
-      }
+      },
+      "levelTitleTaken": "هذا الاسم مستخدم كلقب مستوى، اختر اسماً آخر"
     },
     "achievements": {
       "title": "الأوسمة",
@@ -330,7 +331,8 @@
         "deleted": "تم حذف المنتج بنجاح",
         "operationFailed": "فشلت العملية",
         "deleteFailed": "فشل الحذف"
-      }
+      },
+      "levelTitleTaken": "هذا الاسم مستخدم كلقب مستوى، اختر اسماً آخر"
     }
   },
   "Auth": {
