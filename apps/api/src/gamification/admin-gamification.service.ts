@@ -31,8 +31,6 @@ export class AdminGamificationService {
     private readonly eventQuestRepo: Repository<EventQuest>,
     @InjectRepository(StorePurchase)
     private readonly purchaseRepo: Repository<StorePurchase>,
-    @InjectRepository(Student)
-    private readonly studentRepo: Repository<Student>,
     @InjectRepository(Circle)
     private readonly circleRepo: Repository<Circle>,
   ) {}
@@ -259,31 +257,28 @@ export class AdminGamificationService {
     status: "fulfilled" | "cancelled",
     notes?: string,
   ) {
-    const purchase = await this.purchaseRepo.findOne({
-      where: { id },
-      relations: ["item"],
-    });
-    if (!purchase) throw new NotFoundException("Purchase not found");
-    if (purchase.item.mosqueId !== mosqueId)
-      throw new NotFoundException("Purchase not found");
-
-    purchase.fulfillmentStatus = status;
-    purchase.fulfillmentNotes = notes ?? null;
-    if (status === "fulfilled") {
-      purchase.fulfilledAt = new Date();
-    }
-
-    // If cancelled, refund XP
-    if (status === "cancelled") {
-      const student = await this.studentRepo.findOne({
-        where: { id: purchase.studentId },
+    return this.purchaseRepo.manager.transaction(async (manager) => {
+      // Lock the purchase so two cancels at the same time cannot both refund
+      const purchase = await manager.findOne(StorePurchase, {
+        where: { id },
+        lock: { mode: "pessimistic_write" },
       });
-      if (student) {
-        student.totalXp += purchase.xpSpent;
-        await this.studentRepo.save(student);
-      }
-    }
+      if (!purchase) throw new NotFoundException("Purchase not found");
+      const item = await manager.findOne(StoreItem, { where: { id: purchase.itemId }, withDeleted: true });
+      if (item?.mosqueId !== mosqueId) throw new NotFoundException("Purchase not found");
 
-    return this.purchaseRepo.save(purchase);
+      // Refund the XP once, when the purchase first becomes cancelled. Only
+      // total_xp changes, so the student's other fields are never overwritten.
+      if (status === "cancelled" && purchase.fulfillmentStatus !== "cancelled") {
+        await manager.increment(Student, { id: purchase.studentId }, "totalXp", purchase.xpSpent);
+      }
+
+      purchase.fulfillmentStatus = status;
+      purchase.fulfillmentNotes = notes ?? null;
+      if (status === "fulfilled") {
+        purchase.fulfilledAt = new Date();
+      }
+      return manager.save(purchase);
+    });
   }
 }

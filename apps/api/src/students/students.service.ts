@@ -13,6 +13,7 @@ import { UpdateStudentDto } from "./dto/update-student.dto";
 import { Student } from "./entities/student.entity";
 import { CirclesService } from "../circles/circles.service";
 import { findInMosqueOrFail } from "../common/utils/tenant-scope";
+import { writableFields } from "../common/utils/writable-fields";
 
 const SALT_ROUNDS = 10;
 
@@ -411,10 +412,13 @@ export class StudentsService {
       }
     }
 
-    Object.assign(student, updateStudentDto);
-    // Drop the stale relation so save() uses the new circleId
-    if (updateStudentDto.circleId) delete (student as Partial<Student>).circle;
-    return this.studentsRepository.save(student);
+    // Write only the profile fields sent. A full save of the row loaded above
+    // could put back an old XP, points or streak that changed in the meantime.
+    const changes = writableFields(updateStudentDto);
+    if (Object.keys(changes).length > 0) {
+      await this.studentsRepository.update({ id: student.id, mosqueId }, changes);
+    }
+    return this.findOne(student.id, mosqueId);
   }
 
   /**
@@ -545,10 +549,8 @@ export class StudentsService {
       await this.generateStudentCredentials(student.name);
     const passwordHash = await bcrypt.hash(rawPassword, SALT_ROUNDS);
 
-    // Update student with new credentials
-    student.username = username;
-    student.passwordHash = passwordHash;
-    await this.studentsRepository.save(student);
+    // Only the login fields change, so XP or points earned meanwhile are kept
+    await this.studentsRepository.update({ id: student.id, mosqueId }, { username, passwordHash });
 
     return {
       username,

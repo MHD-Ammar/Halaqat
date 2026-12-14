@@ -911,19 +911,29 @@ export class StudentPortalService {
     // Calculate XP from campaign formConfig (FormQuestion[] or legacy CampaignConfig)
     const xpEarned = this.calculateXPFromFormConfig(dto.submissionData, formConfig);
 
-    // Calculate streak - campaignId is guaranteed to be a string at this point
-    const { newStreak, shieldUsed } = await this.calculateStreak(
-      studentId,
-      today,
-      campaignId,
-    );
-
     // === TRANSACTION: Update Student & Create Submission ===
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
 
     try {
+      // Lock the student first: the streak, a shield and the XP all change on this row
+      const freshStudent = await queryRunner.manager.findOne(Student, {
+        where: { id: studentId },
+        lock: { mode: "pessimistic_write" },
+      });
+
+      if (!freshStudent) {
+        throw new NotFoundException("Student not found");
+      }
+
+      const { newStreak, shieldUsed } = await this.calculateStreak(
+        queryRunner.manager,
+        freshStudent,
+        today,
+        campaignId,
+      );
+
       // Create submission record
       const submission = queryRunner.manager.create(DailySubmission, {
         studentId,
@@ -935,16 +945,6 @@ export class StudentPortalService {
         campaignId,
       });
       await queryRunner.manager.save(submission);
-
-      // Fetch fresh student data within transaction
-      const freshStudent = await queryRunner.manager.findOne(Student, {
-        where: { id: studentId },
-        lock: { mode: "pessimistic_write" }, // Prevent concurrent updates
-      });
-
-      if (!freshStudent) {
-        throw new NotFoundException("Student not found");
-      }
 
       const { multiplier: streakMultiplier } = getStreakMultiplier(freshStudent.currentStreak);
       const activeEvent = await this.eventService.getActiveEvent(freshStudent.mosqueId);
@@ -1226,13 +1226,15 @@ export class StudentPortalService {
   }
 
   /**
-   * Calculate the current streak
+   * Calculate the current streak.
    * Checks if there was a submission yesterday. If yes, increment previous streak.
-   * If no submission but student has shields > 0 and streak > 0, auto-consume a shield.
+   * If no submission but student has shields > 0 and streak > 0, uses a shield
+   * on the given (locked) student, which the caller saves in its transaction.
    * If no previous submission and no shields, start at 1.
    */
   private async calculateStreak(
-    studentId: string,
+    manager: EntityManager,
+    student: Student,
     todayStr: string,
     campaignId: string,
   ): Promise<{ newStreak: number; shieldUsed: boolean }> {
@@ -1241,9 +1243,9 @@ export class StudentPortalService {
     yesterdayDate.setUTCDate(yesterdayDate.getUTCDate() - 1);
     const yesterdayStr = yesterdayDate.toISOString().split("T")[0]!;
 
-    const previousSubmission = await this.submissionRepo.findOne({
+    const previousSubmission = await manager.findOne(DailySubmission, {
       where: {
-        studentId,
+        studentId: student.id,
         submissionDate: yesterdayStr,
         campaignId,
       },
@@ -1253,13 +1255,10 @@ export class StudentPortalService {
       return { newStreak: previousSubmission.streak + 1, shieldUsed: false };
     }
 
-    // No submission yesterday — check for shield
-    const student = await this.studentRepo.findOne({ where: { id: studentId } });
-    if (student && student.streakShields > 0 && student.currentStreak > 0) {
-      // Consume a shield to protect the streak
+    // No submission yesterday — use a shield to protect the streak
+    if (student.streakShields > 0 && student.currentStreak > 0) {
       student.streakShields -= 1;
       student.lastShieldUsedAt = new Date();
-      await this.studentRepo.save(student);
       return { newStreak: student.currentStreak + 1, shieldUsed: true };
     }
 

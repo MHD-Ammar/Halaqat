@@ -16,9 +16,9 @@ import { SubmitDailyChallengeDto } from "./dto/submit-daily-challenge.dto";
 import { Campaign } from "./entities/campaign.entity";
 import { DailySubmission } from "./entities/daily-submission.entity";
 import { Circle } from "../circles/entities/circle.entity";
-import { calculateLevelFromXp } from "../common/constants/leveling-curve";
 import { findInMosqueOrFail, lockMosque } from "../common/utils/tenant-scope";
 import { writableFields } from "../common/utils/writable-fields";
+import { awardXp } from "../gamification/award-xp";
 import { assertCallerOwnsCircle, SessionCaller } from "../sessions/session-access";
 import { Student } from "../students/entities/student.entity";
 
@@ -707,21 +707,10 @@ export class DailyChallengeService {
 
       await queryRunner.manager.save(submission);
 
-      // If XP changed, update the student's total XP
+      // If XP changed, move the student's XP by the difference: only the XP,
+      // level, title and milestones change, and the level never goes down.
       if (xpDelta !== 0) {
-        const student = await queryRunner.manager.findOne(Student, {
-          where: { id: submission.studentId },
-          lock: { mode: "pessimistic_write" },
-        });
-
-        if (student) {
-          student.totalXp += xpDelta;
-
-          // Recalculate level with the shared leveling curve
-          student.currentLevel = calculateLevelFromXp(student.totalXp);
-
-          await queryRunner.manager.save(student);
-        }
+        await awardXp(queryRunner.manager, submission.studentId, xpDelta);
       }
 
       await queryRunner.commitTransaction();

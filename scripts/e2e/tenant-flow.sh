@@ -339,6 +339,31 @@ for tok in "$SA" "$SA2"; do curl -s -o /dev/null -w '%{http_code}\n' -X POST $AP
 check "last unit sold once" "$(grep -c 201 $TMP/stock_codes)" 1
 check "stock never negative" "$($PSQL "select stock from store_item where id='$ITA'")" 0
 check "one purchase recorded" "$($PSQL "select count(*) from store_purchase where item_id='$ITA'")" 1
+
+# --- Shields, refunds and admin edits change only the fields they need ---
+PUR=$($PSQL "select id from store_purchase where item_id='$ITA'")
+BUYER=$($PSQL "select student_id from store_purchase where id='$PUR'")
+SPENT=$($PSQL "select xp_spent from store_purchase where id='$PUR'")
+$PSQL "update student set total_xp=1000, current_level=50 where id='$BUYER'" >/dev/null
+for i in 1 2; do curl -s -o /dev/null -w '%{http_code}\n' -X PATCH $API/gamification/admin/fulfillments/$PUR -H "$(H $AA)" -H "$J" -d '{"status":"cancelled"}' & done > $TMP/cancel_codes; wait
+check "two cancels at once both answer" "$(grep -c 200 $TMP/cancel_codes)" 2
+check "cancelled purchase refunds its XP once" "$($PSQL "select total_xp||'|'||current_level from student where id='$BUYER'")" "$((1000+SPENT))|50"
+check "admin B cannot cancel A's purchase" "$(code -X PATCH $API/gamification/admin/fulfillments/$PUR -H "$(H $AB)" -H "$J" -d '{"status":"cancelled"}')" 404
+# A shield used during a daily-challenge submit is spent once and the XP is kept
+$PSQL "update student set total_xp=500, current_level=50, current_streak=5, streak_shields=2 where id='$STA'" >/dev/null
+SUB=$(curl -s -X POST $API/student-portal/quests/submit -H "$(H $SA)" -H "$J" -d '{"localDate":"2032-06-10","submissionData":{}}')
+check "submit after a missed day uses a shield" "$(echo "$SUB" | jq -r '.shieldUsed|tostring')" true
+check "shield spent once, streak kept, XP added" "$($PSQL "select streak_shields||'|'||current_streak||'|'||total_xp from student where id='$STA'")" "1|6|$((500+$(echo "$SUB" | jq -r .earnedXp)))"
+# An admin lowering a submission's XP takes the XP back but never the level
+DSID=$($PSQL "select id from daily_submission where student_id='$STA' and submission_date='2032-06-10'")
+$PSQL "update daily_submission set xp_earned=40 where id='$DSID'; update student set total_xp=1000, current_level=50 where id='$STA'" >/dev/null
+check "admin lowers a submission's XP" "$(code -X PATCH $API/daily-challenge/submissions/$DSID -H "$(H $AA)" -H "$J" -d '{"xpEarned":10}')" 200
+check "XP goes down by the difference, level stays" "$($PSQL "select total_xp||'|'||current_level from student where id='$STA'")" "970|50"
+# Editing a student's profile or login writes only those fields
+$PSQL "update student set total_xp=777, total_points=55 where id='$STA'" >/dev/null
+check "teacher edits own student's profile" "$(curl -s -X PATCH $API/students/$STA -H "$(H $TA)" -H "$J" -d '{"notes":"e2e note"}' | jq -r '.notes+"|"+(.totalXp|tostring)')" "e2e note|777"
+check "new login keeps XP and points" "$(code -X POST $API/students/$STA/generate-credentials -H "$(H $AA)")|$($PSQL "select total_xp||'|'||total_points from student where id='$STA'")" "201|777|55"
+SA=$(slogin $STA "$AA")
 check "admin with no mosque cannot read my-mosque" "$(code $API/mosques/my-mosque -H "$(H $AN)")" 403
 check "admin with no mosque cannot edit a mosque" "$(code -X PATCH $API/mosques/my-mosque -H "$(H $AN)" -H "$J" -d '{"name":"hacked"}')" 403
 check "first mosque name unchanged" "$($PSQL "select count(*) from mosque where name='hacked'")" 0
