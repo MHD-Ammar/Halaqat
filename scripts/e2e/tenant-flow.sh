@@ -86,6 +86,7 @@ check "milestone unchanged after the refused edit" "$($PSQL "select reward_type|
 check "store title named like a level title refused" "$(code -X POST $API/gamification/admin/store-items -H "authorization: Bearer $AA" -H "$J" -d '{"name":"T","nameAr":"ت","type":"TITLE","xpCost":10,"rewardValue":"rising_hafiz","icon":"⭐"}')" 400
 ITL=$($PSQL "insert into store_item(name,name_ar,type,xp_cost,reward_value,icon,mosque_id) values ('Old','قديم','TITLE',10,'legend','⭐','$MA') returning id" | head -n1)
 check "an older clashing item stays editable" "$(code -X PUT $API/gamification/admin/store-items/$ITL -H "authorization: Bearer $AA" -H "$J" -d '{"name":"Old","nameAr":"قديم","type":"TITLE","xpCost":20,"rewardValue":"legend","icon":"⭐"}')" 200
+$PSQL "delete from store_item where id='$ITL'" >/dev/null # keep later store checks off this test row
 check "store title with its own name accepted" "$(code -X POST $API/gamification/admin/store-items -H "authorization: Bearer $AA" -H "$J" -d '{"name":"Knight","nameAr":"فارس","type":"TITLE","xpCost":10,"rewardValue":"فارس الحلقة","icon":"⭐"}')" 201
 MST=$(curl -s -X POST $API/gamification/admin/milestones -H "authorization: Bearer $AA" -H "$J" \
   -d '{"title":"Title box","targetLevel":1,"rewardType":"TITLE","rewardValue":"فارس الحلقة"}' | jq -r .id)
@@ -357,8 +358,10 @@ check "one purchase recorded" "$($PSQL "select count(*) from store_purchase wher
 # --- Shields, refunds and admin edits change only the fields they need ---
 ITC=$(curl -s -X POST $API/gamification/admin/store-items -H "$(H $AA)" -H "$J" -d '{"name":"Pen","nameAr":"قلم","type":"REAL_WORLD","xpCost":200,"rewardValue":"pen","icon":"🖊️"}' | jq -r .id)
 $PSQL "update student set total_xp=1200, current_level=50 where id='$STA'" >/dev/null
-curl -s -o /dev/null -X POST $API/student-portal/store/$ITC/purchase -H "$(H $SA)"
-PUR=$($PSQL "select id from store_purchase where item_id='$ITC'"); BUYER=$STA; SPENT=200
+check "student buys the pen" "$(code -X POST $API/student-portal/store/$ITC/purchase -H "$(H $SA)")" 201
+PUR=$($PSQL "select id from store_purchase where item_id='$ITC'"); BUYER=$STA
+SPENT=$($PSQL "select xp_spent from store_purchase where id='$PUR'")
+check "the purchase spent the item's price" "$SPENT" 200
 for i in 1 2; do curl -s -o /dev/null -w '%{http_code}\n' -X PATCH $API/gamification/admin/fulfillments/$PUR -H "$(H $AA)" -H "$J" -d '{"status":"cancelled"}' & done > $TMP/cancel_codes; wait
 check "two cancels at once: only one goes through" "$(sort $TMP/cancel_codes | tr '\n' ' ')" "200 400 "
 check "cancelled purchase refunds its XP once" "$($PSQL "select total_xp||'|'||current_level from student where id='$BUYER'")" "$((1000+SPENT))|50"

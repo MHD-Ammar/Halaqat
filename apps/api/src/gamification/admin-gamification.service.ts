@@ -300,6 +300,8 @@ export class AdminGamificationService {
         throw new BadRequestException("This purchase was already handled");
       }
       if (status === "cancelled") {
+        // The refund counts as earned XP, so it can raise the level (levels
+        // never go down, so spending never lowered it in the first place).
         await awardXp(manager, purchase.studentId, purchase.xpSpent);
       }
 

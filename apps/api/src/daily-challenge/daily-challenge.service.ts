@@ -712,7 +712,6 @@ export class DailyChallengeService {
       }
 
       await queryRunner.manager.save(locked);
-      Object.assign(submission, { submissionData: locked.submissionData, xpEarned: locked.xpEarned });
 
       // If XP changed, move the student's XP by the difference: only the XP,
       // level, title and milestones change, and the level never goes down.
@@ -721,13 +720,18 @@ export class DailyChallengeService {
       }
 
       await queryRunner.commitTransaction();
-      return submission;
     } catch (error) {
       await queryRunner.rollbackTransaction();
       throw error;
     } finally {
       await queryRunner.release();
     }
+
+    // Read it back after the commit, so the student's XP and level are current
+    return this.submissionRepo.findOneOrFail({
+      where: { id: submission.id },
+      relations: { student: true },
+    });
   }
 
   /**

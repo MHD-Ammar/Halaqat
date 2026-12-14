@@ -1330,7 +1330,12 @@
     "cancel": "Go Back",
     "confirm": "Confirm",
     "platformDefault": "Platform default",
-    "platformDefaultHint": "Shared by every mosque, can't be edited here"
+    "platformDefaultHint": "Shared by every mosque, can't be edited here",
+    "fulfilledToast": "Prize handed over",
+    "cancelledToast": "Purchase cancelled",
+    "errorTitle": "Error",
+    "updateFailed": "Could not update the status",
+    "alreadyHandled": "This purchase was already handed over or cancelled"
   },
   "PageHistorySheet": {
     "title": "Page {pageNumber} Recitation History",

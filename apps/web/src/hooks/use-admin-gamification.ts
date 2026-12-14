@@ -359,7 +359,8 @@ export function useUpdateFulfillment() {
       const { data } = await api.patch(`/gamification/admin/fulfillments/${id}`, { status, notes });
       return data;
     },
-    onSuccess: () => {
+    // Also on failure: the purchase may have been handled elsewhere meanwhile
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: [...adminGamificationKeys.all, "fulfillments"] });
     },
   });

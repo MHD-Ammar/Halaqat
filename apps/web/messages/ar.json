@@ -1330,7 +1330,12 @@
     "cancel": "تراجع",
     "confirm": "تأكيد",
     "platformDefault": "افتراضي للمنصة",
-    "platformDefaultHint": "عنصر مشترك بين كل الجوامع، ما بينعدّل من هون"
+    "platformDefaultHint": "عنصر مشترك بين كل الجوامع، ما بينعدّل من هون",
+    "fulfilledToast": "تم التسليم بنجاح",
+    "cancelledToast": "تم الإلغاء بنجاح",
+    "errorTitle": "خطأ",
+    "updateFailed": "حدث خطأ أثناء تحديث الحالة",
+    "alreadyHandled": "هذا الطلب تم تسليمه أو إلغاؤه مسبقاً"
   },
   "PageHistorySheet": {
     "title": "سجل تسميع صفحة {pageNumber}",

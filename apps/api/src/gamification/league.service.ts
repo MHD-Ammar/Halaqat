@@ -2,6 +2,7 @@ import { Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { DataSource, IsNull, Repository } from "typeorm";
 
+import { awardXp } from "./award-xp";
 import { LeagueTier } from "./entities/league-tier.entity";
 import { StudentLeague } from "./entities/student-league.entity";
 import { Student } from "../students/entities/student.entity";
@@ -361,7 +362,8 @@ export class LeagueService {
       }
 
       for (const [studentId, bonusXp] of bonusByStudent.entries()) {
-        await manager.increment(Student, { id: studentId }, "totalXp", bonusXp);
+        // Through awardXp so the bonus also raises the level and unlocks milestones
+        await awardXp(manager, studentId, bonusXp);
       }
 
       if (nextWeekRows.length > 0) {
