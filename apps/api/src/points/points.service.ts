@@ -210,9 +210,10 @@ export class PointsService {
     sessionId: string,
     reason?: string,
     multiplier: number = 1,
+    manager: EntityManager = this.transactionRepository.manager,
   ): Promise<PointTransaction | null> {
     // Look up the rule for this specific mosque
-    const rule = await this.findRuleByKey(ruleKey, mosqueId);
+    const rule = await manager.findOne(PointRule, { where: { key: ruleKey, mosqueId } });
 
     if (!rule || !rule.isActive || rule.points === 0) {
       return null; // No points to award
@@ -229,7 +230,7 @@ export class PointsService {
     }
 
     // Create transaction
-    const transaction = this.transactionRepository.create({
+    const transaction = manager.create(PointTransaction, {
       studentId,
       mosqueId,
       amount: multiplier * rule.points,
@@ -238,10 +239,11 @@ export class PointsService {
       sessionId,
     });
 
-    await this.transactionRepository.save(transaction);
+    await manager.save(transaction);
 
     // Update student's total points (use multiplied amount so reversals subtract correctly)
-    await this.studentRepository.increment(
+    await manager.increment(
+      Student,
       { id: studentId },
       "totalPoints",
       multiplier * rule.points,
@@ -256,12 +258,14 @@ export class PointsService {
   async calculateAndAwardPointsBulk(
     mosqueId: string,
     sessionId: string,
-    awards: { studentId: string; ruleKey: string; reason?: string; multiplier?: number }[]
+    awards: { studentId: string; ruleKey: string; reason?: string; multiplier?: number }[],
+    manager: EntityManager = this.transactionRepository.manager,
   ): Promise<PointTransaction[]> {
     if (awards.length === 0) return [];
 
     const ruleKeys = [...new Set(awards.map((a) => a.ruleKey))];
-    const rules = await this.pointRuleRepository
+    const rules = await manager
+      .getRepository(PointRule)
       .createQueryBuilder("rule")
       .where("rule.mosqueId = :mosqueId", { mosqueId })
       .andWhere("rule.key IN (:...ruleKeys)", { ruleKeys })
@@ -290,7 +294,7 @@ export class PointsService {
       }
 
       transactionsToSave.push(
-        this.transactionRepository.create({
+        manager.create(PointTransaction, {
           studentId: award.studentId,
           mosqueId,
           amount: points,
@@ -305,14 +309,13 @@ export class PointsService {
     }
 
     if (transactionsToSave.length > 0) {
-      await this.transactionRepository.save(transactionsToSave);
+      await manager.save(transactionsToSave);
 
-      // Bulk increment student points
-      const updatePromises = Array.from(studentPointsMap.entries()).map(
-        ([studentId, points]) =>
-          this.studentRepository.increment({ id: studentId }, "totalPoints", points),
-      );
-      await Promise.all(updatePromises);
+      // Increment each student's points one after another: a transaction's
+      // connection runs one query at a time.
+      for (const [studentId, points] of studentPointsMap) {
+        await manager.increment(Student, { id: studentId }, "totalPoints", points);
+      }
     }
 
     return transactionsToSave;

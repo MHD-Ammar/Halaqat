@@ -301,6 +301,32 @@ check "student A portal shows A's campaign" "$(curl -s $API/student-portal/quest
 check "student B cannot submit into A's campaign" "$(code -X POST $API/student-portal/quests/submit -H "$(H $SB)" -H "$J" -d "{\"campaignId\":\"$CAMPA\",\"submissionData\":{}}")" 404
 check "no B submission in A's campaign" "$($PSQL "select count(*) from daily_submission where campaign_id='$CAMPA' and mosque_id='$MB'")" 0
 
+# --- A recitation, its points and its XP are saved together ---
+AS="{\"studentId\":\"$STA\",\"sessionId\":\"$SID\",\"pages\":[{\"pageNumber\":10,\"quality\":\"EXCELLENT\",\"type\":\"NEW_LESSON\",\"mistakes\":[{\"wordLocation\":\"2:5:1\",\"surahNumber\":2,\"ayahNumber\":5,\"wordPosition\":1,\"mistakeType\":\"TAJWEED\"}]},{\"pageNumber\":11,\"quality\":\"GOOD\",\"type\":\"NEW_LESSON\"}]}"
+XP0=$($PSQL "select total_xp from student where id='$STA'")
+check "assessment saves both pages" "$(curl -s -X POST $API/progress/recitations/assess -H "$(H $TA)" -H "$J" -d "$AS" | jq .pageCount)" 2
+check "assessment saves the page's mistake" "$($PSQL "select r.mistakes_count||'|'||count(m.id) from recitation r left join recitation_mistake m on m.recitation_id=r.id where r.session_id='$SID' and r.page_number=10 group by r.id")" "1|1"
+check "assessment adds the pages' XP" "$($PSQL "select total_xp - $XP0 = (select sum(xp_awarded) from recitation where session_id='$SID' and page_number in (10,11)) from student where id='$STA'")" t
+# Make the XP step fail for student A: nothing of the recitation may stay behind
+$PSQL "$(cat <<'SQL'
+create function e2e_block_xp() returns trigger language plpgsql as $f$
+begin
+  if new.total_xp <> old.total_xp then raise exception 'e2e: XP update blocked'; end if;
+  return new;
+end $f$;
+create trigger e2e_block_xp before update on student for each row
+  when (new.id = 'f1111111-1111-4111-a111-111111111111') execute function e2e_block_xp();
+SQL
+)" >/dev/null
+R0=$($PSQL "select count(*) from recitation where student_id='$STA'")
+P0=$($PSQL "select total_points||'|'||(select count(*) from point_transaction where student_id='$STA') from student where id='$STA'")
+check "recitation refused when its XP fails" "$(code -X POST $API/progress/recitations -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$STA\",\"sessionId\":\"$SID\",\"pageNumber\":12,\"type\":\"NEW_LESSON\",\"quality\":\"EXCELLENT\"}" | grep -vc 201)" 1
+check "bulk recitation refused when its XP fails" "$(code -X POST $API/progress/recitations/bulk -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$STA\",\"sessionId\":\"$SID\",\"details\":[{\"pageNumber\":13,\"type\":\"NEW_LESSON\",\"quality\":\"EXCELLENT\"}]}" | grep -vc 201)" 1
+check "assessment refused when its XP fails" "$(code -X POST $API/progress/recitations/assess -H "$(H $TA)" -H "$J" -d "${AS//\"pageNumber\":1/\"pageNumber\":2}" | grep -vc 201)" 1
+check "no recitation kept after the failures" "$($PSQL "select count(*) from recitation where student_id='$STA'")" "$R0"
+check "no points kept after the failures" "$($PSQL "select total_points||'|'||(select count(*) from point_transaction where student_id='$STA') from student where id='$STA'")" "$P0"
+$PSQL "drop trigger e2e_block_xp on student; drop function e2e_block_xp()" >/dev/null
+
 # --- Store, mosque settings, analytics ---
 ITA=$($PSQL "select id from store_item where mosque_id='$MA' limit 1")
 $PSQL "update student set total_xp=100000, current_level=50 where id='$STB'" >/dev/null
