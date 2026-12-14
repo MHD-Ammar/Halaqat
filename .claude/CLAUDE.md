@@ -36,6 +36,11 @@ Nothing goes to `main` directly. No deploy and no server work until the owner de
   milestones unlock, a chosen title is kept).
 - Every new endpoint gets a two-mosque check in `scripts/e2e/tenant-flow.sh`.
 
+## Deleting
+- Deletes are soft (`softDelete`/`softRemove`) so students keep their history; see
+  `docs/data-deletion.md` for what stays hard and which migrations removed orphan rows.
+- Read a relation to a soft-deletable row with `withDeleted: true` when history must show it.
+
 ## Migrations
 - Change the entity, then `migration:generate`; keep TypeORM's default constraint/index names.
   Give the file and class a descriptive name.

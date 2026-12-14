@@ -12,7 +12,6 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
-  InternalServerErrorException,
   Logger,
   NotFoundException,
   UnprocessableEntityException,
@@ -1125,7 +1124,7 @@ export class StudentPortalService {
       relations: ["milestone"],
       order: { milestone: { targetLevel: "ASC" } },
     });
-    // Filter out orphaned records where the milestone definition is missing
+    // Hide boxes whose reward the admin deleted (soft-deleted rows load as null)
     return milestones.filter((sm) => sm.milestone);
   }
 
@@ -1165,9 +1164,8 @@ export class StudentPortalService {
 
       const milestone = studentMilestone.milestone;
       if (!milestone) {
-        throw new InternalServerErrorException(
-          `Milestone definition not found for student milestone ${milestoneId}. This usually happens if the milestone_rewards table was wiped but student records remain.`,
-        );
+        // The admin deleted this reward; throwing rolls the claim back
+        throw new NotFoundException("This reward is no longer available");
       }
 
       let xpResult: AwardXpResult | undefined;

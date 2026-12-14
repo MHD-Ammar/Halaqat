@@ -174,6 +174,8 @@ export class StoreService {
       where: { studentId },
       relations: ['item'],
       order: { purchasedAt: 'DESC' },
+      // Purchases of an item the admin later deleted stay in the history
+      withDeleted: true,
     });
 
     return purchases.map(p => ({

@@ -4,6 +4,7 @@ import {
   Column,
   CreateDateColumn,
   UpdateDateColumn,
+  DeleteDateColumn,
   ManyToOne,
   JoinColumn,
   Index,
@@ -50,4 +51,9 @@ export class MilestoneReward {
 
   @UpdateDateColumn()
   updatedAt!: Date;
+
+  /** Set when an admin deletes the reward; students keep what they claimed. */
+  @Index()
+  @DeleteDateColumn()
+  deletedAt!: Date | null;
 }

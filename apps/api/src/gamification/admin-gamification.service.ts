@@ -77,7 +77,7 @@ export class AdminGamificationService {
   }
 
   async deleteQuest(id: string, mosqueId: string) {
-    const result = await this.questRepo.delete({ id, mosqueId });
+    const result = await this.questRepo.softDelete({ id, mosqueId });
     if (result.affected === 0) {
       throw new NotFoundException(`Quest with ID ${id} not found`);
     }
@@ -108,7 +108,7 @@ export class AdminGamificationService {
   }
 
   async deleteMilestone(id: string, mosqueId: string) {
-    const result = await this.milestoneRepo.delete({ id, mosqueId });
+    const result = await this.milestoneRepo.softDelete({ id, mosqueId });
     if (result.affected === 0) {
       throw new NotFoundException(`Milestone with ID ${id} not found`);
     }
@@ -137,7 +137,7 @@ export class AdminGamificationService {
   }
 
   async deleteAchievement(id: string, mosqueId: string) {
-    const result = await this.achievementRepo.delete({ id, mosqueId });
+    const result = await this.achievementRepo.softDelete({ id, mosqueId });
     if (result.affected === 0) {
       throw new NotFoundException(`Achievement with ID ${id} not found`);
     }
@@ -166,7 +166,7 @@ export class AdminGamificationService {
   }
 
   async deleteStoreItem(id: string, mosqueId: string) {
-    const result = await this.storeItemRepo.delete({ id, mosqueId });
+    const result = await this.storeItemRepo.softDelete({ id, mosqueId });
     if (result.affected === 0) {
       throw new NotFoundException(`Store item with ID ${id} not found`);
     }
@@ -200,7 +200,7 @@ export class AdminGamificationService {
   }
 
   async deleteEvent(id: string, mosqueId: string) {
-    const result = await this.eventRepo.delete({ id, mosqueId });
+    const result = await this.eventRepo.softDelete({ id, mosqueId });
     if (result.affected === 0) {
       throw new NotFoundException(`Event with ID ${id} not found`);
     }
@@ -251,9 +251,12 @@ export class AdminGamificationService {
       },
       relations: ["item", "student"],
       order: { purchasedAt: "ASC" },
+      // A deleted store item still has purchases to hand over or cancel
+      withDeleted: true,
     });
 
-    return purchases.map((p) => ({
+    // withDeleted also brings back removed students; their prizes are not handed over
+    return purchases.filter((p) => !p.student.deletedAt).map((p) => ({
       id: p.id,
       studentName: p.student.name,
       studentId: p.studentId,

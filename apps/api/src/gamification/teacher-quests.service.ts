@@ -120,7 +120,7 @@ export class TeacherQuestsService {
 
     await this.ensureCircleOwnership(teacherId, quest.circleId);
 
-    const result = await this.questRepo.delete(questId);
+    const result = await this.questRepo.softDelete(questId);
     if (result.affected === 0) {
       throw new NotFoundException(`Quest with ID ${questId} not found`);
     }

@@ -381,6 +381,31 @@ check "admin with no mosque cannot edit a mosque" "$(code -X PATCH $API/mosques/
 check "first mosque name unchanged" "$($PSQL "select count(*) from mosque where name='hacked'")" 0
 check "admin with no mosque cannot read analytics" "$(code $API/analytics/overview -H "$(H $AN)")" 403
 
+# --- Deleting a reward, quest or badge keeps the students' history ---
+ITR=$(curl -s -X POST $API/gamification/admin/store-items -H "$(H $AA)" -H "$J" -d '{"name":"Book","nameAr":"كتاب","type":"REAL_WORLD","xpCost":10,"rewardValue":"book","icon":"📕"}' | jq -r .id)
+$PSQL "update student set total_xp=1000, current_level=50 where id='$STA'" >/dev/null
+check "student A buys the prize" "$(code -X POST $API/student-portal/store/$ITR/purchase -H "$(H $SA)")" 201
+check "admin A deletes the prize" "$(code -X DELETE $API/gamification/admin/store-items/$ITR -H "$(H $AA)")" 200
+check "deleted prize hidden from the store" "$(curl -s $API/student-portal/store -H "$(H $SA)" | jq --arg id "$ITR" '[.. | objects | select(.id?==$id)]|length')" 0
+check "its purchase still waits to be handed over" "$(curl -s $API/gamification/admin/pending-fulfillments -H "$(H $AA)" | jq -r '[.[]|select(.itemName=="كتاب")]|length')" 1
+check "student still sees it in purchase history" "$(curl -s $API/student-portal/store/purchases -H "$(H $SA)" | jq -r '[.[]|select(.itemName=="كتاب")]|length')" 1
+QD=$(curl -s -X POST $API/gamification/admin/quests -H "$(H $AA)" -H "$J" -d '{"title":"Quest to delete","category":"QURAN","frequency":"DAILY","xpReward":5}' | jq -r .id)
+curl -s -o /dev/null -X POST $API/student-portal/quests/$QD/complete -H "$(H $SA)"
+check "admin A deletes a completed quest" "$(code -X DELETE $API/gamification/admin/quests/$QD -H "$(H $AA)")" 200
+check "deleted quest hidden from the student" "$(curl -s $API/student-portal/quests -H "$(H $SA)" | jq --arg id "$QD" '[.. | objects | select(.id?==$id)]|length')" 0
+check "its completion is kept" "$($PSQL "select count(*) from quest_completion where quest_id='$QD'")" 1
+check "deleted quest cannot be edited" "$(code -X PUT $API/gamification/admin/quests/$QD -H "$(H $AA)" -H "$J" -d '{"title":"back"}')" 404
+$PSQL "insert into student_achievement(student_id,achievement_id,unlocked_at) values ('$STA','$ACA',now()) on conflict do nothing" >/dev/null
+check "admin A deletes a badge" "$(code -X DELETE $API/gamification/admin/achievements/$ACA -H "$(H $AA)")" 200
+check "the student's badge record is kept" "$($PSQL "select count(*) from student_achievement where achievement_id='$ACA'")" 1
+$PSQL "update student_milestones set is_claimed=false where student_id='$STA' and milestone_id='$MSA'" >/dev/null
+SMA=$($PSQL "select id from student_milestones where student_id='$STA' and milestone_id='$MSA'")
+check "admin A deletes a milestone" "$(code -X DELETE $API/gamification/admin/milestones/$MSA -H "$(H $AA)")" 200
+check "the student's milestone record is kept" "$($PSQL "select count(*) from student_milestones where milestone_id='$MSA'")" 1
+check "a deleted milestone cannot be claimed" "$(code -X POST $API/student-portal/milestones/$SMA/claim -H "$(H $SA)")" 404
+check "refused claim left it unclaimed" "$($PSQL "select is_claimed from student_milestones where id='$SMA'")" f
+check "admin B cannot delete A's prize" "$(code -X DELETE $API/gamification/admin/store-items/$ITA -H "$(H $AB)")" 404
+
 # --- New mosques start with ready defaults ---
 MC=$(cd "$(dirname "$0")/../../apps/api" && node dist/create-mosque.js "Mosque C" | tail -n1 | jq -r .id)
 check "mosque C created with an invite code" "$($PSQL "select length(code) from mosque where id='$MC'")" 6
