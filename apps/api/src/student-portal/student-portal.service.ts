@@ -20,9 +20,8 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { DataSource, EntityManager, In, Repository, MoreThan } from "typeorm";
 
 import { SubmitStudentQuestDto } from "./dto/submit-student-quest.dto";
-import { calculateLevelFromXp, XP_LEVEL_CURVE } from "../common/constants/leveling-curve";
+import { XP_LEVEL_CURVE } from "../common/constants/leveling-curve";
 import { getNextMultiplierTier, getStreakMultiplier } from "../common/constants/streak-multiplier";
-import { titleAfterLevelUp } from "../common/constants/student-titles";
 import { findInMosqueOrFail } from "../common/utils/tenant-scope";
 import { Campaign } from "../daily-challenge/entities/campaign.entity";
 import { DailySubmission } from "../daily-challenge/entities/daily-submission.entity";
@@ -35,7 +34,6 @@ import { StudentAchievement } from "../gamification/entities/student-achievement
 import { StudentLeague } from "../gamification/entities/student-league.entity";
 import { StudentMilestone } from "../gamification/entities/student-milestone.entity";
 import { LastWeekLeagueResultResponse, LeagueService } from "../gamification/league.service";
-import { unlockEligibleMilestones } from "../gamification/milestone-unlocks";
 import { SeasonalEventService } from "../gamification/seasonal-event.service";
 import { Recitation } from "../progress/entities/recitation.entity";
 import { QuestCompletion } from "../quests/entities/quest-completion.entity";
@@ -104,11 +102,6 @@ export class StudentPortalService {
     }
   }
 
-  /** Level after gaining XP; spending XP in the store never lowers the level. */
-  private levelAfterGain(currentLevel: number, totalXp: number): number {
-    return Math.max(currentLevel, calculateLevelFromXp(totalXp));
-  }
-
   /**
    * Grant XP and handle leveling logic
    */
@@ -141,35 +134,18 @@ export class StudentPortalService {
     const baseXp = baseXpReward + questBonusXp;
     const earnedXp = Math.round(baseXp * streakMultiplier * eventMultiplier);
 
-    const oldLevel = student.currentLevel;
-    student.totalXp += earnedXp;
-    student.currentLevel = this.levelAfterGain(student.currentLevel, student.totalXp);
-    const levelUp = student.currentLevel > oldLevel;
-
-    let unlockedMilestones: StudentMilestone[] = [];
-    if (levelUp) {
-      unlockedMilestones = await unlockEligibleMilestones(
-        manager,
-        studentId,
-        student.mosqueId,
-        student.currentLevel,
-      );
-      student.activeTitle = titleAfterLevelUp(student.activeTitle, student.currentLevel);
-    }
-
-    // Save first: evaluateAchievements reloads the student, and TOTAL_XP
-    // achievements must see the XP this quest just added.
-    await manager.save(student);
+    // awardXp writes the XP first, so TOTAL_XP achievements see this quest's XP
+    const xp = await awardXp(manager, studentId, earnedXp);
     const newAchievements = await this.achievementService.evaluateAchievements(studentId, manager);
-    
+
     return {
       earnedXp,
       baseXp,
       multiplier: streakMultiplier * eventMultiplier,
-      newTotalXp: student.totalXp,
-      levelUp,
-      newLevel: student.currentLevel,
-      unlockedMilestones,
+      newTotalXp: xp.totalXp,
+      levelUp: xp.levelUp,
+      newLevel: xp.currentLevel,
+      unlockedMilestones: xp.unlockedMilestones,
       newAchievements,
     };
   }
@@ -926,6 +902,15 @@ export class StudentPortalService {
         throw new NotFoundException("Student not found");
       }
 
+      // Check again under the lock: a second tap that passed the check above
+      // waited here and must get "already submitted", not a database error.
+      const submittedMeanwhile = await queryRunner.manager.exists(DailySubmission, {
+        where: { studentId, submissionDate: today, campaignId },
+      });
+      if (submittedMeanwhile) {
+        throw new BadRequestException("You have already submitted for today!");
+      }
+
       const { newStreak, shieldUsed } = await this.calculateStreak(
         queryRunner.manager,
         freshStudent,
@@ -952,43 +937,20 @@ export class StudentPortalService {
       const baseXp = xpEarned;
       const adjustedXp = Math.round(baseXp * streakMultiplier * eventMultiplier);
 
-      // Update XP
-      freshStudent.totalXp += adjustedXp;
+      // XP, level, title and milestones go through awardXp
+      const xp = await awardXp(queryRunner.manager, studentId, adjustedXp);
 
-      // Calculate new level based on updated XP
-      const oldLevel = freshStudent.currentLevel;
-      const newLevel = this.levelAfterGain(freshStudent.currentLevel, freshStudent.totalXp);
-      const levelUp = newLevel > oldLevel;
-      freshStudent.currentLevel = newLevel;
-
-      // Unlock milestones if leveled up
-      let unlockedMilestones: StudentMilestone[] = [];
-      if (levelUp) {
-        unlockedMilestones = await unlockEligibleMilestones(
-          queryRunner.manager,
-          studentId,
-          freshStudent.mosqueId,
-          freshStudent.currentLevel,
-        );
-        freshStudent.activeTitle = titleAfterLevelUp(freshStudent.activeTitle, freshStudent.currentLevel);
-      }
-
-      // Update streak
+      // Streak fields only: a full save would put back the XP read above
       freshStudent.currentStreak = newStreak;
-
-      // Update max streak if exceeded
-      if (newStreak > freshStudent.maxStreak) {
-        freshStudent.maxStreak = newStreak;
-      }
-
-      // Check shield reward
+      freshStudent.maxStreak = Math.max(freshStudent.maxStreak, newStreak);
       const shieldEarned = this.checkShieldReward(freshStudent, newStreak);
-
-      // Update last login
-      freshStudent.lastLoginAt = new Date();
-
-      // Save student
-      await queryRunner.manager.save(freshStudent);
+      await queryRunner.manager.update(Student, studentId, {
+        currentStreak: freshStudent.currentStreak,
+        maxStreak: freshStudent.maxStreak,
+        streakShields: freshStudent.streakShields,
+        lastShieldUsedAt: freshStudent.lastShieldUsedAt,
+        lastLoginAt: new Date(),
+      });
 
       await queryRunner.commitTransaction();
       try {
@@ -1000,12 +962,12 @@ export class StudentPortalService {
       return {
         success: true,
         earnedXp: adjustedXp,
-        newTotalXp: freshStudent.totalXp,
-        levelUp,
-        newLevel,
+        newTotalXp: xp.totalXp,
+        levelUp: xp.levelUp,
+        newLevel: xp.currentLevel,
         currentStreak: newStreak,
         maxStreak: freshStudent.maxStreak,
-        unlockedMilestones,
+        unlockedMilestones: xp.unlockedMilestones,
         shieldUsed,
         shieldEarned,
         streakShields: freshStudent.streakShields,

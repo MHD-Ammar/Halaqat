@@ -30,6 +30,9 @@ export async function awardXp(
     where: { id: studentId },
     lock: { mode: "pessimistic_write" },
     select: ["id", "mosqueId", "totalXp", "currentLevel", "activeTitle"],
+    // A removed (soft-deleted) student's XP still follows corrections to
+    // their past submissions and refunds.
+    withDeleted: true,
   });
   if (!student) throw new NotFoundException("Student not found");
 

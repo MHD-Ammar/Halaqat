@@ -41,10 +41,12 @@ export class SeasonalEventService {
    * Get all quests linked to a specific event.
    */
   async getEventQuests(eventId: string): Promise<EventQuest[]> {
-    return this.eventQuestRepo.find({
+    const links = await this.eventQuestRepo.find({
       where: { eventId },
       relations: ['quest'],
     });
+    // A deleted quest loads as null; its link stays for the history only
+    return links.filter((link) => link.quest);
   }
 
   /**

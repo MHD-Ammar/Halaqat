@@ -21,7 +21,7 @@ export { QuestCategory } from "./QuestCategory";
 export { StoreItemType, isStoreItemType } from "./StoreItemType";
 
 // Level titles
-export { LEVEL_TITLES, isLevelTitle } from "./LevelTitles";
+export { LEVEL_TITLES, isLevelTitle, clashesWithLevelTitle } from "./LevelTitles";
 
 // Challenge Config
 export {

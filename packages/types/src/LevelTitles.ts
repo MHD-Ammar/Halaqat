@@ -16,10 +16,16 @@ export const LEVEL_TITLES: Readonly<Record<number, string>> = {
 
 const LEVEL_TITLE_KEYS = new Set(Object.values(LEVEL_TITLES));
 
-/**
- * True when a title is one of the level titles. A reward title (store item or
- * milestone) must not be one, or the next level-up would replace it.
- */
+/** True when a stored title is exactly one of the level title keys. */
 export function isLevelTitle(title: string | null | undefined): boolean {
-  return !!title && LEVEL_TITLE_KEYS.has(title.trim().toLowerCase());
+  return !!title && LEVEL_TITLE_KEYS.has(title);
+}
+
+/**
+ * True when a new reward title (store item or milestone) would read as a
+ * level title, ignoring case and spaces. Such a title would be replaced at
+ * the next level-up, so admins can't save one.
+ */
+export function clashesWithLevelTitle(name: string | null | undefined): boolean {
+  return !!name && LEVEL_TITLE_KEYS.has(name.trim().toLowerCase());
 }

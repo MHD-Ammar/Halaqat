@@ -84,6 +84,8 @@ check "title milestone named like a level title refused" "$(code -X POST $API/ga
 check "milestone edit to a level title refused" "$(code -X PUT $API/gamification/admin/milestones/$MSA -H "authorization: Bearer $AA" -H "$J" -d '{"rewardType":"TITLE","rewardValue":"beginner"}')" 400
 check "milestone unchanged after the refused edit" "$($PSQL "select reward_type||'|'||reward_value from milestone_rewards where id='$MSA'")" "BONUS_XP|50"
 check "store title named like a level title refused" "$(code -X POST $API/gamification/admin/store-items -H "authorization: Bearer $AA" -H "$J" -d '{"name":"T","nameAr":"ت","type":"TITLE","xpCost":10,"rewardValue":"rising_hafiz","icon":"⭐"}')" 400
+ITL=$($PSQL "insert into store_item(name,name_ar,type,xp_cost,reward_value,icon,mosque_id) values ('Old','قديم','TITLE',10,'legend','⭐','$MA') returning id" | head -n1)
+check "an older clashing item stays editable" "$(code -X PUT $API/gamification/admin/store-items/$ITL -H "authorization: Bearer $AA" -H "$J" -d '{"name":"Old","nameAr":"قديم","type":"TITLE","xpCost":20,"rewardValue":"legend","icon":"⭐"}')" 200
 check "store title with its own name accepted" "$(code -X POST $API/gamification/admin/store-items -H "authorization: Bearer $AA" -H "$J" -d '{"name":"Knight","nameAr":"فارس","type":"TITLE","xpCost":10,"rewardValue":"فارس الحلقة","icon":"⭐"}')" 201
 MST=$(curl -s -X POST $API/gamification/admin/milestones -H "authorization: Bearer $AA" -H "$J" \
   -d '{"title":"Title box","targetLevel":1,"rewardType":"TITLE","rewardValue":"فارس الحلقة"}' | jq -r .id)
@@ -353,12 +355,12 @@ check "stock never negative" "$($PSQL "select stock from store_item where id='$I
 check "one purchase recorded" "$($PSQL "select count(*) from store_purchase where item_id='$ITA'")" 1
 
 # --- Shields, refunds and admin edits change only the fields they need ---
-PUR=$($PSQL "select id from store_purchase where item_id='$ITA'")
-BUYER=$($PSQL "select student_id from store_purchase where id='$PUR'")
-SPENT=$($PSQL "select xp_spent from store_purchase where id='$PUR'")
-$PSQL "update student set total_xp=1000, current_level=50 where id='$BUYER'" >/dev/null
+ITC=$(curl -s -X POST $API/gamification/admin/store-items -H "$(H $AA)" -H "$J" -d '{"name":"Pen","nameAr":"قلم","type":"REAL_WORLD","xpCost":200,"rewardValue":"pen","icon":"🖊️"}' | jq -r .id)
+$PSQL "update student set total_xp=1200, current_level=50 where id='$STA'" >/dev/null
+curl -s -o /dev/null -X POST $API/student-portal/store/$ITC/purchase -H "$(H $SA)"
+PUR=$($PSQL "select id from store_purchase where item_id='$ITC'"); BUYER=$STA; SPENT=200
 for i in 1 2; do curl -s -o /dev/null -w '%{http_code}\n' -X PATCH $API/gamification/admin/fulfillments/$PUR -H "$(H $AA)" -H "$J" -d '{"status":"cancelled"}' & done > $TMP/cancel_codes; wait
-check "two cancels at once both answer" "$(grep -c 200 $TMP/cancel_codes)" 2
+check "two cancels at once: only one goes through" "$(sort $TMP/cancel_codes | tr '\n' ' ')" "200 400 "
 check "cancelled purchase refunds its XP once" "$($PSQL "select total_xp||'|'||current_level from student where id='$BUYER'")" "$((1000+SPENT))|50"
 check "admin B cannot cancel A's purchase" "$(code -X PATCH $API/gamification/admin/fulfillments/$PUR -H "$(H $AB)" -H "$J" -d '{"status":"cancelled"}')" 404
 # A shield used during a daily-challenge submit is spent once and the XP is kept
@@ -366,6 +368,8 @@ $PSQL "update student set total_xp=500, current_level=50, current_streak=5, stre
 SUB=$(curl -s -X POST $API/student-portal/quests/submit -H "$(H $SA)" -H "$J" -d '{"localDate":"2032-06-10","submissionData":{}}')
 check "submit after a missed day uses a shield" "$(echo "$SUB" | jq -r '.shieldUsed|tostring')" true
 check "shield spent once, streak kept, XP added" "$($PSQL "select streak_shields||'|'||current_streak||'|'||total_xp from student where id='$STA'")" "1|6|$((500+$(echo "$SUB" | jq -r .earnedXp)))"
+for i in 1 2; do curl -s -o /dev/null -w '%{http_code}\n' -X POST $API/student-portal/quests/submit -H "$(H $SA)" -H "$J" -d '{"localDate":"2032-07-01","submissionData":{}}' & done > $TMP/dsub_codes; wait
+check "double-tap submit: one saved, one told it is done" "$(sort $TMP/dsub_codes | tr '\n' ' ')" "201 400 "
 # An admin lowering a submission's XP takes the XP back but never the level
 DSID=$($PSQL "select id from daily_submission where student_id='$STA' and submission_date='2032-06-10'")
 $PSQL "update daily_submission set xp_earned=40 where id='$DSID'; update student set total_xp=1000, current_level=50 where id='$STA'" >/dev/null
@@ -389,11 +393,18 @@ check "admin A deletes the prize" "$(code -X DELETE $API/gamification/admin/stor
 check "deleted prize hidden from the store" "$(curl -s $API/student-portal/store -H "$(H $SA)" | jq --arg id "$ITR" '[.. | objects | select(.id?==$id)]|length')" 0
 check "its purchase still waits to be handed over" "$(curl -s $API/gamification/admin/pending-fulfillments -H "$(H $AA)" | jq -r '[.[]|select(.itemName=="كتاب")]|length')" 1
 check "student still sees it in purchase history" "$(curl -s $API/student-portal/store/purchases -H "$(H $SA)" | jq -r '[.[]|select(.itemName=="كتاب")]|length')" 1
+PRR=$($PSQL "select id from store_purchase where item_id='$ITR'")
+check "admin hands the prize over" "$(code -X PATCH $API/gamification/admin/fulfillments/$PRR -H "$(H $AA)" -H "$J" -d '{"status":"fulfilled"}')" 200
+XPH=$($PSQL "select total_xp from student where id='$STA'")
+check "a handed-over prize cannot be cancelled" "$(code -X PATCH $API/gamification/admin/fulfillments/$PRR -H "$(H $AA)" -H "$J" -d '{"status":"cancelled"}')" 400
+check "so no XP is refunded for it" "$($PSQL "select total_xp from student where id='$STA'")" "$XPH"
 QD=$(curl -s -X POST $API/gamification/admin/quests -H "$(H $AA)" -H "$J" -d '{"title":"Quest to delete","category":"QURAN","frequency":"DAILY","xpReward":5}' | jq -r .id)
 curl -s -o /dev/null -X POST $API/student-portal/quests/$QD/complete -H "$(H $SA)"
+curl -s -o /dev/null -X POST $API/gamification/admin/events/$EVA/quests -H "$(H $AA)" -H "$J" -d "{\"questId\":\"$QD\"}"
 check "admin A deletes a completed quest" "$(code -X DELETE $API/gamification/admin/quests/$QD -H "$(H $AA)")" 200
 check "deleted quest hidden from the student" "$(curl -s $API/student-portal/quests -H "$(H $SA)" | jq --arg id "$QD" '[.. | objects | select(.id?==$id)]|length')" 0
 check "its completion is kept" "$($PSQL "select count(*) from quest_completion where quest_id='$QD'")" 1
+check "event quest list drops the deleted quest" "$(curl -s $API/gamification/admin/events/$EVA/quests -H "$(H $AA)" | jq --arg id "$QD" '[.[]|select(.questId==$id or .quest==null)]|length')" 0
 check "deleted quest cannot be edited" "$(code -X PUT $API/gamification/admin/quests/$QD -H "$(H $AA)" -H "$J" -d '{"title":"back"}')" 404
 $PSQL "insert into student_achievement(student_id,achievement_id,unlocked_at) values ('$STA','$ACA',now()) on conflict do nothing" >/dev/null
 check "admin A deletes a badge" "$(code -X DELETE $API/gamification/admin/achievements/$ACA -H "$(H $AA)")" 200

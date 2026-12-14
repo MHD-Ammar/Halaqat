@@ -693,19 +693,26 @@ export class DailyChallengeService {
     await queryRunner.startTransaction();
 
     try {
+      // Lock the row and work from its current XP, so two overrides at the
+      // same time can't both apply the same difference.
+      const locked = await queryRunner.manager.findOneOrFail(DailySubmission, {
+        where: { id: submission.id },
+        lock: { mode: "pessimistic_write" },
+      });
       let xpDelta = 0;
 
       // Update basic fields
       if (dto.submissionData) {
-        submission.submissionData = dto.submissionData;
+        locked.submissionData = dto.submissionData;
       }
 
       if (dto.xpEarned !== undefined) {
-        xpDelta = dto.xpEarned - submission.xpEarned;
-        submission.xpEarned = dto.xpEarned;
+        xpDelta = dto.xpEarned - locked.xpEarned;
+        locked.xpEarned = dto.xpEarned;
       }
 
-      await queryRunner.manager.save(submission);
+      await queryRunner.manager.save(locked);
+      Object.assign(submission, { submissionData: locked.submissionData, xpEarned: locked.xpEarned });
 
       // If XP changed, move the student's XP by the difference: only the XP,
       // level, title and milestones change, and the level never goes down.

@@ -1,8 +1,9 @@
-import { StoreItemType, isLevelTitle } from "@halaqat/types";
+import { StoreItemType, clashesWithLevelTitle } from "@halaqat/types";
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { IsNull, Repository } from "typeorm";
 
+import { awardXp } from "./award-xp";
 import { Achievement } from "./entities/achievement.entity";
 import { EventQuest } from "./entities/event-quest.entity";
 import { MilestoneReward, RewardType } from "./entities/milestone-reward.entity";
@@ -12,14 +13,13 @@ import { StorePurchase } from "./entities/store-purchase.entity";
 import { Circle } from "../circles/entities/circle.entity";
 import { writableFields } from "../common/utils/writable-fields";
 import { Quest } from "../quests/entities/quest.entity";
-import { Student } from "../students/entities/student.entity";
 
 /**
  * A title reward (store item or milestone) must not reuse a level title: the
  * next level-up would treat it as a level title and replace it.
  */
 function assertNotLevelTitle(type: string | undefined, rewardValue: string | undefined) {
-  if ((type === StoreItemType.TITLE || type === RewardType.TITLE) && isLevelTitle(rewardValue)) {
+  if ((type === StoreItemType.TITLE || type === RewardType.TITLE) && clashesWithLevelTitle(rewardValue)) {
     throw new BadRequestException("This title is already a level title; choose another name");
   }
 }
@@ -102,8 +102,12 @@ export class AdminGamificationService {
     // Admins can only edit their own mosque's milestones, not platform defaults.
     const milestone = await this.milestoneRepo.findOne({ where: { id, mosqueId } });
     if (!milestone) throw new NotFoundException(`Milestone with ID ${id} not found`);
+    const before = `${milestone.rewardType}|${milestone.rewardValue}`;
     Object.assign(milestone, writableFields(data));
-    assertNotLevelTitle(milestone.rewardType, milestone.rewardValue);
+    // Only a changed reward is checked, so an older reward stays editable
+    if (`${milestone.rewardType}|${milestone.rewardValue}` !== before) {
+      assertNotLevelTitle(milestone.rewardType, milestone.rewardValue);
+    }
     return this.milestoneRepo.save(milestone);
   }
 
@@ -160,8 +164,12 @@ export class AdminGamificationService {
   async updateStoreItem(id: string, mosqueId: string, data: Partial<StoreItem>) {
     const item = await this.storeItemRepo.findOne({ where: { id, mosqueId } });
     if (!item) throw new NotFoundException(`Store item with ID ${id} not found`);
+    const before = `${item.type}|${item.rewardValue}`;
     Object.assign(item, writableFields(data));
-    assertNotLevelTitle(item.type, item.rewardValue);
+    // Only a changed reward is checked, so an older item stays editable
+    if (`${item.type}|${item.rewardValue}` !== before) {
+      assertNotLevelTitle(item.type, item.rewardValue);
+    }
     return this.storeItemRepo.save(item);
   }
 
@@ -236,10 +244,12 @@ export class AdminGamificationService {
 
   async getEventQuests(eventId: string, mosqueId: string) {
     await this.assertOwnEvent(eventId, mosqueId);
-    return this.eventQuestRepo.find({
+    const links = await this.eventQuestRepo.find({
       where: { eventId },
       relations: ["quest"],
     });
+    // A deleted quest loads as null; its link stays for the history only
+    return links.filter((link) => link.quest);
   }
 
   // --- Store Fulfillments ---
@@ -284,10 +294,13 @@ export class AdminGamificationService {
       const item = await manager.findOne(StoreItem, { where: { id: purchase.itemId }, withDeleted: true });
       if (item?.mosqueId !== mosqueId) throw new NotFoundException("Purchase not found");
 
-      // Refund the XP once, when the purchase first becomes cancelled. Only
-      // total_xp changes, so the student's other fields are never overwritten.
-      if (status === "cancelled" && purchase.fulfillmentStatus !== "cancelled") {
-        await manager.increment(Student, { id: purchase.studentId }, "totalXp", purchase.xpSpent);
+      // A purchase is handled once: handed over or cancelled. So the XP is
+      // refunded once, and never for a prize that was already handed over.
+      if (purchase.fulfillmentStatus !== "pending") {
+        throw new BadRequestException("This purchase was already handled");
+      }
+      if (status === "cancelled") {
+        await awardXp(manager, purchase.studentId, purchase.xpSpent);
       }
 
       purchase.fulfillmentStatus = status;

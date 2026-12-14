@@ -1,6 +1,6 @@
 "use client";
 
-import { isLevelTitle } from "@halaqat/types";
+import { clashesWithLevelTitle } from "@halaqat/types";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -100,7 +100,7 @@ export function MilestonesTab() {
 
   const onSubmit = async (values: MilestoneFormValues) => {
     // A level-up would replace a title that reuses a level title's name
-    if (values.rewardType === "TITLE" && isLevelTitle(values.rewardValue)) {
+    if (values.rewardType === "TITLE" && clashesWithLevelTitle(values.rewardValue)) {
       form.setError("rewardValue", { message: t("levelTitleTaken") });
       return;
     }
