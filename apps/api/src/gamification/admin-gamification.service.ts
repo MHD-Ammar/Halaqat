@@ -303,6 +303,10 @@ export class AdminGamificationService {
         // The refund counts as earned XP, so it can raise the level (levels
         // never go down, so spending never lowered it in the first place).
         await awardXp(manager, purchase.studentId, purchase.xpSpent);
+        // The unit goes back on the shelf for another student
+        if (item.stock !== null) {
+          await manager.increment(StoreItem, { id: item.id }, "stock", 1);
+        }
       }
 
       purchase.fulfillmentStatus = status;

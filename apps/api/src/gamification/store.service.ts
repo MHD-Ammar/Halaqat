@@ -6,7 +6,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource } from 'typeorm';
+import { Repository, DataSource, IsNull, Not } from 'typeorm';
 
 import { awardXp } from './award-xp';
 import { StoreItem } from './entities/store-item.entity';
@@ -51,7 +51,10 @@ export class StoreService {
     });
 
     return items.map(item => {
-      const studentPurchaseCount = purchases.filter(p => p.itemId === item.id).length;
+      // A cancelled purchase was refunded, so it no longer counts toward the limit
+      const studentPurchaseCount = purchases.filter(
+        p => p.itemId === item.id && p.fulfillmentStatus !== 'cancelled',
+      ).length;
       const canAfford = student.totalXp >= item.xpCost;
       const meetsLevel = student.currentLevel >= item.minLevel;
       const withinLimit = item.maxPerStudent === null || studentPurchaseCount < item.maxPerStudent;
@@ -95,8 +98,12 @@ export class StoreService {
       if (student.currentLevel < item.minLevel) throw new BadRequestException('Level too low');
 
       if (item.maxPerStudent !== null) {
+        // Cancelled purchases were refunded, so they don't count
         const count = await queryRunner.manager.count(StorePurchase, {
-          where: { studentId, itemId },
+          where: [
+            { studentId, itemId, fulfillmentStatus: IsNull() },
+            { studentId, itemId, fulfillmentStatus: Not('cancelled') },
+          ],
         });
         if (count >= item.maxPerStudent) throw new BadRequestException('Purchase limit reached');
       }

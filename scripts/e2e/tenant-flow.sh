@@ -180,6 +180,18 @@ check "admin B cannot read A's session" "$(code $API/sessions/$SID -H "$(H $AB)"
 check "admin B cannot mark A's attendance" "$(code -X PATCH $API/sessions/$SID/attendance -H "$(H $AB)" -H "$J" -d "{\"updates\":[{\"studentId\":\"$STA\",\"status\":\"ABSENT\"}]}")" 404
 check "admin B cannot close A's session" "$(code -X PATCH $API/sessions/$SID/close -H "$(H $AB)")" 404
 check "teacher A marks own attendance" "$(code -X PATCH $API/sessions/$SID/attendance -H "$(H $TA)" -H "$J" -d "{\"updates\":[{\"studentId\":\"$STA\",\"status\":\"LATE\"}]}")" 200
+# Attendance and its points are saved together, once, even when two screens save at once
+P1=$($PSQL "select total_points from student where id='$STA'")
+for i in 1 2; do curl -s -o /dev/null -w '%{http_code}\n' -X PATCH $API/sessions/$SID/attendance -H "$(H $TA)" -H "$J" -d "{\"updates\":[{\"studentId\":\"$STA\",\"status\":\"ABSENT\"}]}" & done > $TMP/att_codes; wait
+check "two attendance saves at once both answer" "$(sort $TMP/att_codes | tr '\n' ' ')" "200 200 "
+check "late points taken back once" "$($PSQL "select total_points from student where id='$STA'")" "$((P1-2))"
+check "one correction recorded" "$($PSQL "select count(*) from point_transaction where student_id='$STA' and session_id='$SID' and amount<0 and reason like '%to ABSENT'")" 1
+SNEW=e7777777-7777-4777-a777-777777777777
+$PSQL "insert into student(id,name,circle_id,mosque_id) values ('$SNEW','New A','$CA','$MA')" >/dev/null
+for i in 1 2; do curl -s -o /dev/null -w '%{http_code}\n' "$API/sessions/today?circleId=$CA" -H "$(H $TA)" & done > $TMP/sync_codes; wait
+check "two screens open the session at once" "$(sort $TMP/sync_codes | tr '\n' ' ')" "200 200 "
+check "new student gets one attendance row and one on-time award" "$($PSQL "select (select count(*) from attendance where student_id='$SNEW')||'|'||(select count(*) from point_transaction where student_id='$SNEW')||'|'||total_points from student where id='$SNEW'")" "1|1|5"
+$PSQL "delete from point_transaction where student_id='$SNEW'; delete from attendance where student_id='$SNEW'; delete from student where id='$SNEW'" >/dev/null
 
 # --- Exams ---
 check "admin B cannot examine A's student" "$(code -X POST $API/exams -H "$(H $AB)" -H "$J" -d "{\"studentId\":\"$STA\",\"juzNumber\":30}")" 404
@@ -366,6 +378,15 @@ for i in 1 2; do curl -s -o /dev/null -w '%{http_code}\n' -X PATCH $API/gamifica
 check "two cancels at once: only one goes through" "$(sort $TMP/cancel_codes | tr '\n' ' ')" "200 400 "
 check "cancelled purchase refunds its XP once" "$($PSQL "select total_xp||'|'||current_level from student where id='$BUYER'")" "$((1000+SPENT))|50"
 check "admin B cannot cancel A's purchase" "$(code -X PATCH $API/gamification/admin/fulfillments/$PUR -H "$(H $AB)" -H "$J" -d '{"status":"cancelled"}')" 404
+# Cancelling puts the unit back in stock and frees the student's purchase limit
+ITS=$(curl -s -X POST $API/gamification/admin/store-items -H "$(H $AA)" -H "$J" -d '{"name":"Mug","nameAr":"كاسة","type":"REAL_WORLD","xpCost":10,"rewardValue":"mug","icon":"☕","stock":1,"maxPerStudent":1}' | jq -r .id)
+check "student buys the last mug" "$(code -X POST $API/student-portal/store/$ITS/purchase -H "$(H $SA)")" 201
+check "mug sold out" "$($PSQL "select stock from store_item where id='$ITS'")" 0
+PMUG=$($PSQL "select id from store_purchase where item_id='$ITS'")
+check "admin cancels the mug" "$(code -X PATCH $API/gamification/admin/fulfillments/$PMUG -H "$(H $AA)" -H "$J" -d '{"status":"cancelled"}')" 200
+check "cancelled mug back in stock" "$($PSQL "select stock from store_item where id='$ITS'")" 1
+check "store shows the mug can be bought again" "$(curl -s $API/student-portal/store -H "$(H $SA)" | jq -r ".[]|select(.id==\"$ITS\")|.canPurchase")" true
+check "student can buy the mug again" "$(code -X POST $API/student-portal/store/$ITS/purchase -H "$(H $SA)")" 201
 # A shield used during a daily-challenge submit is spent once and the XP is kept
 $PSQL "update student set total_xp=500, current_level=50, current_streak=5, streak_shields=2 where id='$STA'" >/dev/null
 SUB=$(curl -s -X POST $API/student-portal/quests/submit -H "$(H $SA)" -H "$J" -d '{"localDate":"2032-06-10","submissionData":{}}')
