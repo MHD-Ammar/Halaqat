@@ -1,0 +1,85 @@
+name: Tests
+
+# Runs the API unit tests and the full e2e check (two mosques, roles, races)
+# on every pull request and on pushes to main. Separate from ci.yml so the
+# deploy job is not affected.
+on:
+  pull_request:
+  push:
+    branches: ["main"]
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api-tests:
+    name: 🧪 API tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared types
+        run: pnpm --filter @halaqat/types build
+
+      - name: Type check
+        run: |
+          (cd apps/api && npx tsc --noEmit)
+          (cd apps/web && npx tsc --noEmit)
+
+      - name: Unit tests
+        run: pnpm --filter @halaqat/api test
+
+      - name: Write test .env
+        # Throwaway values for the CI database only; run-all.sh needs a DB_NAME ending in _test.
+        run: |
+          cat > .env <<'ENV'
+          NODE_ENV=test
+          DB_HOST=127.0.0.1
+          DB_PORT=5432
+          DB_USER=postgres
+          DB_PASSWORD=postgres
+          DB_NAME=halaqat_test
+          PORT=3001
+          JWT_SECRET=ci-only-secret-that-is-at-least-32-characters-long
+          JWT_EXPIRATION=1d
+          ENV
+
+      - name: E2E checks (fresh DB, migrations, seed, API, two-mosque flow)
+        run: bash scripts/e2e/run-all.sh
+
+      - name: No missing migration
+        working-directory: apps/api
+        run: |
+          set -a; . ../../.env; set +a
+          out=$(pnpm typeorm migration:generate ./src/migrations/Check 2>&1 || true)
+          echo "$out" | tail -3
+          echo "$out" | grep -q "No changes in database schema were found"

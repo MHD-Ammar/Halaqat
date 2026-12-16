@@ -9,6 +9,7 @@ Mosque (halaqa) management: pnpm + Turbo monorepo.
 ## Before every push (in this order, no exceptions)
 1. Run `/code-review` on the branch and fix every finding it reports.
 2. `npx tsc --noEmit` in `apps/api` and `apps/web`, and eslint on changed files.
+   Then `pnpm --filter @halaqat/api test` (Jest unit tests in `apps/api/test/unit`).
 3. `bash scripts/e2e/run-all.sh` (needs a `DB_NAME` ending in `_test`) must pass with 0 failed.
 4. `pnpm --filter @halaqat/api migration:generate` must say "No changes".
 5. A real browser test of every screen the change touches, in Arabic, as each affected role.
@@ -35,6 +36,9 @@ Nothing goes to `main` directly. No deploy and no server work until the owner de
 - XP changes go through `awardXp` inside a transaction (row lock, level never goes down,
   milestones unlock, a chosen title is kept).
 - Every new endpoint gets a two-mosque check in `scripts/e2e/tenant-flow.sh`.
+- Pure helpers (levels, titles, XP, access checks) get a Jest test in `apps/api/test/unit`.
+- CI (`.github/workflows/tests.yml`) runs type checks, unit tests, the e2e checks and the
+  migration check on every pull request.
 
 ## Deleting
 - Deletes are soft (`softDelete`/`softRemove`) so students keep their history; see
