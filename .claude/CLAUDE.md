@@ -5,6 +5,7 @@ Mosque (halaqa) management: pnpm + Turbo monorepo.
 - `apps/web`: Next.js + next-intl (`apps/web/messages/ar.json`, `en.json`), port 3000
 - `packages/types`: shared enums and types
 - `.env` lives at the repo root
+- Run locally: `pnpm dev:setup` then `pnpm dev`; `pnpm db:reset` starts the database over (see README.md)
 
 ## Before every push (in this order, no exceptions)
 1. Run `/code-review` on the branch and fix every finding it reports.

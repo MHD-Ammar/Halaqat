@@ -17,13 +17,14 @@
     "migration:run": "pnpm typeorm migration:run",
     "migration:revert": "pnpm typeorm migration:revert",
     "migration:run:prod": "typeorm migration:run -d dist/database.datasource.js",
-    "seed": "ts-node --project tsconfig.json -r tsconfig-paths/register src/seed.ts",
+    "seed": "pnpm types:build && ts-node --project tsconfig.json -r tsconfig-paths/register src/seed.ts",
     "seed:prod": "node dist/seed.js",
-    "mosque:create": "ts-node --project tsconfig.json -r tsconfig-paths/register src/create-mosque.ts",
+    "mosque:create": "pnpm types:build && ts-node --project tsconfig.json -r tsconfig-paths/register src/create-mosque.ts",
     "mosque:create:prod": "node dist/create-mosque.js",
-    "db:reset": "ts-node --project tsconfig.json -r tsconfig-paths/register src/db-reset.ts",
+    "db:reset": "pnpm types:build && ts-node --project tsconfig.json -r tsconfig-paths/register src/db-reset.ts",
     "test": "jest",
-    "test:watch": "jest --watch"
+    "test:watch": "jest --watch",
+    "types:build": "pnpm --filter @halaqat/types build"
   },
   "dependencies": {
     "@halaqat/types": "workspace:*",

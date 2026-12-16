@@ -5,6 +5,8 @@
   "description": "Halaqat - Mosque Management System",
   "scripts": {
     "dev": "turbo run dev",
+    "dev:setup": "bash scripts/dev-setup.sh",
+    "db:reset": "pnpm --filter @halaqat/api db:reset",
     "build": "turbo run build",
     "lint": "turbo run lint",
     "clean": "turbo run clean && rimraf node_modules",
