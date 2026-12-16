@@ -1,28 +1,56 @@
 /**
- * Global HTTP Exception Filter
+ * Global Exception Filter
  *
- * Provides consistent error responses across the entire API.
- * Catches all exceptions and formats them into a standard structure.
+ * Every error leaves the API in one shape:
+ *   { statusCode, code, message, messageAr, error, details?, requestId, timestamp, path }
+ *
+ * - `message` stays the English text the services throw (the web already reads it);
+ *   `messageAr` is its Arabic, or a plain Arabic sentence for the error's kind.
+ * - `code` is stable, so the web can branch without matching on wording.
+ * - `requestId` matches the x-request-id header and the log line, so a user can
+ *   quote it when reporting a problem.
+ * - A 500 never returns the internal error text (it can hold SQL or file paths);
+ *   that goes to the log only.
  */
 
 import {
-  ExceptionFilter,
-  Catch,
   ArgumentsHost,
+  Catch,
+  ExceptionFilter,
   HttpException,
   HttpStatus,
   Logger,
 } from "@nestjs/common";
-import { Response, Request } from "express";
-import { QueryFailedError, EntityNotFoundError } from "typeorm";
+import { Request, Response } from "express";
+import { EntityNotFoundError, QueryFailedError } from "typeorm";
+
+import { arabicMessage, ERROR_CODES, ErrorCode, errorCodeForStatus } from "../errors";
+import { requestIdOf } from "../middleware/request-id.middleware";
 
 export interface ErrorResponse {
   statusCode: number;
+  code: ErrorCode;
   message: string;
+  messageAr: string;
   error: string;
+  details?: unknown;
+  requestId?: string;
   timestamp: string;
   path: string;
 }
+
+interface Mapped {
+  statusCode: number;
+  code: ErrorCode;
+  message: string;
+  error: string;
+  details?: unknown;
+}
+
+const KNOWN_CODES = new Set<string>(Object.values(ERROR_CODES));
+const isErrorCode = (v: unknown): v is ErrorCode => typeof v === "string" && KNOWN_CODES.has(v);
+
+const INTERNAL_MESSAGE = "An unexpected error occurred";
 
 @Catch()
 export class GlobalExceptionFilter implements ExceptionFilter {
@@ -32,92 +60,87 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();
+    const requestId = requestIdOf(request);
 
-    let statusCode = HttpStatus.INTERNAL_SERVER_ERROR;
-    let message = "An unexpected error occurred";
-    let error = "Internal Server Error";
-
-    // Handle HTTP exceptions (NestJS built-in)
-    if (exception instanceof HttpException) {
-      statusCode = exception.getStatus();
-      const exceptionResponse = exception.getResponse();
-
-      if (typeof exceptionResponse === "string") {
-        message = exceptionResponse;
-      } else if (typeof exceptionResponse === "object") {
-        const responseObj = exceptionResponse as Record<string, unknown>;
-        message = Array.isArray(responseObj.message)
-          ? responseObj.message.join(", ")
-          : (responseObj.message as string) || message;
-        error = (responseObj.error as string) || error;
-      }
-    }
-    // Handle TypeORM QueryFailedError (database errors)
-    else if (exception instanceof QueryFailedError) {
-      const dbException = exception as QueryFailedError & { driverError?: { code?: string } };
-      const driverError = dbException.driverError;
-
-      if (driverError?.code === "23505") {
-        // Unique constraint violation
-        statusCode = HttpStatus.CONFLICT;
-        message = "A record with this value already exists";
-        error = "Conflict";
-      } else if (driverError?.code === "23503") {
-        // Foreign key violation
-        statusCode = HttpStatus.BAD_REQUEST;
-        message = "Referenced record does not exist";
-        error = "Bad Request";
-      } else if (driverError?.code === "22P02") {
-        // Invalid UUID format
-        statusCode = HttpStatus.BAD_REQUEST;
-        message = "Invalid ID format provided";
-        error = "Bad Request";
-      } else {
-        statusCode = HttpStatus.BAD_REQUEST;
-        message = `Database operation failed: ${exception.message}`;
-        error = "Database Error";
-      }
-
-      this.logger.error(
-        `Database error: ${exception.message}`,
-        exception.stack,
-      );
-    }
-    // Handle TypeORM EntityNotFoundError
-    else if (exception instanceof EntityNotFoundError) {
-      statusCode = HttpStatus.NOT_FOUND;
-      message = "The requested resource was not found";
-      error = "Not Found";
-    }
-    // Handle generic errors
-    else if (exception instanceof Error) {
-      message = exception.message || message;
-      this.logger.error(
-        `Unhandled error: ${exception.message}`,
-        exception.stack,
-      );
-    }
-
-    const errorResponse: ErrorResponse = {
-      statusCode,
-      message,
-      error,
+    const mapped = this.map(exception);
+    const body: ErrorResponse = {
+      ...mapped,
+      messageAr: arabicMessage(mapped.message, mapped.code),
+      requestId,
       timestamp: new Date().toISOString(),
       path: request.url,
     };
 
-    // Log errors (only for 5xx errors in production, but warn for 4xx)
-    if (statusCode >= 500) {
-      this.logger.error(
-        `${request.method} ${request.url} - ${statusCode}`,
-        exception instanceof Error ? exception.stack : String(exception),
-      );
-    } else if (statusCode >= 400) {
-      this.logger.warn(
-        `${request.method} ${request.url} - ${statusCode} - ${message} | Raw: ${exception instanceof Error ? exception.message : String(exception)}`,
-      );
+    const where = `${request.method} ${request.url} - ${mapped.statusCode} [${requestId ?? "-"}]`;
+    if (mapped.statusCode >= 500) {
+      this.logger.error(where, exception instanceof Error ? exception.stack : String(exception));
+    } else {
+      this.logger.warn(`${where} - ${mapped.message}`);
     }
 
-    response.status(statusCode).json(errorResponse);
+    response.status(mapped.statusCode).json(body);
+  }
+
+  private map(exception: unknown): Mapped {
+    if (exception instanceof HttpException) return this.fromHttp(exception);
+
+    if (exception instanceof QueryFailedError) {
+      const code = (exception as QueryFailedError & { driverError?: { code?: string } }).driverError?.code;
+      if (code === "23505") {
+        return { statusCode: HttpStatus.CONFLICT, code: ERROR_CODES.ALREADY_EXISTS, message: "A record with this value already exists", error: "Conflict" };
+      }
+      if (code === "23503") {
+        return { statusCode: HttpStatus.BAD_REQUEST, code: ERROR_CODES.REFERENCE_NOT_FOUND, message: "Referenced record does not exist", error: "Bad Request" };
+      }
+      if (code === "22P02") {
+        return { statusCode: HttpStatus.BAD_REQUEST, code: ERROR_CODES.INVALID_ID, message: "Invalid ID format provided", error: "Bad Request" };
+      }
+      // Anything else from the database is our fault, and its text stays in the log
+      return this.internal();
+    }
+
+    if (exception instanceof EntityNotFoundError) {
+      return { statusCode: HttpStatus.NOT_FOUND, code: ERROR_CODES.NOT_FOUND, message: "The requested resource was not found", error: "Not Found" };
+    }
+
+    return this.internal();
+  }
+
+  private fromHttp(exception: HttpException): Mapped {
+    const statusCode = exception.getStatus();
+    const raw = exception.getResponse();
+    let code = errorCodeForStatus(statusCode);
+    let message = exception.message;
+    let error = HttpStatus[statusCode] ?? "Error";
+    let details: unknown;
+
+    if (typeof raw === "string") {
+      message = raw;
+    } else if (raw && typeof raw === "object") {
+      const obj = raw as Record<string, unknown>;
+      if (typeof obj.error === "string") error = obj.error;
+      if (isErrorCode(obj.code)) code = obj.code;
+      if (obj.details !== undefined) details = obj.details;
+      if (Array.isArray(obj.message)) {
+        // class-validator messages from the ValidationPipe
+        code = ERROR_CODES.VALIDATION_FAILED;
+        details = details ?? obj.message;
+        message = (obj.message as unknown[]).join(", ");
+      } else if (typeof obj.message === "string") {
+        message = obj.message;
+      }
+    }
+
+    if (statusCode >= 500) return this.internal();
+    return { statusCode, code, message, error, ...(details !== undefined ? { details } : {}) };
+  }
+
+  private internal(): Mapped {
+    return {
+      statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
+      code: ERROR_CODES.INTERNAL_ERROR,
+      message: INTERNAL_MESSAGE,
+      error: "Internal Server Error",
+    };
   }
 }

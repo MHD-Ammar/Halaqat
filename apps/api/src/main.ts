@@ -31,6 +31,8 @@ async function bootstrap(): Promise<void> {
       whitelist: true, // Strip non-whitelisted properties
       forbidNonWhitelisted: true, // Throw error on unknown properties
       transform: true, // Auto-transform payloads to DTO instances
+      forbidUnknownValues: true, // Reject bodies that aren't plain objects
+      validationError: { target: false, value: false }, // Never echo input back
     }),
   );
 

@@ -1,0 +1,79 @@
+import { BadRequestException, ForbiddenException, HttpStatus, NotFoundException } from "@nestjs/common";
+import { QueryFailedError } from "typeorm";
+
+import { arabicMessage, ERROR_CODES, errorCodeForStatus } from "@/common/errors";
+import { GlobalExceptionFilter } from "@/common/filters";
+
+function run(exception: unknown) {
+  const json = jest.fn();
+  const status = jest.fn(() => ({ json }));
+  const host = {
+    switchToHttp: () => ({
+      getResponse: () => ({ status }),
+      getRequest: () => ({ method: "GET", url: "/api/x", requestId: "req-12345678" }),
+    }),
+  };
+  const filter = new GlobalExceptionFilter();
+  // keep test output quiet
+  (filter as unknown as { logger: { warn: jest.Mock; error: jest.Mock } }).logger = { warn: jest.fn(), error: jest.fn() };
+  filter.catch(exception, host as never);
+  return { code: (status.mock.calls[0] as unknown[])[0], body: json.mock.calls[0][0] };
+}
+
+describe("arabicMessage", () => {
+  it("translates a known service message", () => {
+    expect(arabicMessage("Student not found", ERROR_CODES.NOT_FOUND)).toBe("الطالب غير موجود");
+  });
+  it("falls back to the message for the code", () => {
+    expect(arabicMessage("Something new", ERROR_CODES.FORBIDDEN)).toBe("ليس لديك صلاحية لهذا الإجراء");
+  });
+  it("maps statuses to codes", () => {
+    expect(errorCodeForStatus(404)).toBe(ERROR_CODES.NOT_FOUND);
+    expect(errorCodeForStatus(418)).toBe(ERROR_CODES.BAD_REQUEST);
+    expect(errorCodeForStatus(503)).toBe(ERROR_CODES.INTERNAL_ERROR);
+  });
+});
+
+describe("GlobalExceptionFilter", () => {
+  it("keeps the English message and adds Arabic, code and request id", () => {
+    const { code, body } = run(new NotFoundException("Student not found"));
+    expect(code).toBe(404);
+    expect(body).toMatchObject({
+      statusCode: 404,
+      code: "NOT_FOUND",
+      message: "Student not found",
+      messageAr: "الطالب غير موجود",
+      requestId: "req-12345678",
+      path: "/api/x",
+    });
+  });
+
+  it("turns validation errors into VALIDATION_FAILED with details", () => {
+    const { body } = run(new BadRequestException(["name should not be empty", "age must be a number"]));
+    expect(body.code).toBe("VALIDATION_FAILED");
+    expect(body.details).toEqual(["name should not be empty", "age must be a number"]);
+    expect(body.messageAr).toBe("بعض البيانات المُدخلة غير صحيحة");
+  });
+
+  it("ignores a code that isn't one of ours", () => {
+    const { body } = run(new ForbiddenException({ message: "nope", code: "MADE_UP" }));
+    expect(body.code).toBe("FORBIDDEN");
+  });
+
+  it("maps database errors without leaking their text", () => {
+    const dup = new QueryFailedError("insert", [], Object.assign(new Error("duplicate key secret_table"), { code: "23505" }));
+    expect(run(dup).body).toMatchObject({ statusCode: HttpStatus.CONFLICT, code: "ALREADY_EXISTS" });
+
+    const other = new QueryFailedError("select", [], Object.assign(new Error("relation secret_table missing"), { code: "42P01" }));
+    const { code, body } = run(other);
+    expect(code).toBe(500);
+    expect(body.message).toBe("An unexpected error occurred");
+    expect(JSON.stringify(body)).not.toContain("secret_table");
+  });
+
+  it("hides the text of an unknown error", () => {
+    const { body } = run(new Error("/srv/app/secret.ts exploded"));
+    expect(body.code).toBe("INTERNAL_ERROR");
+    expect(JSON.stringify(body)).not.toContain("secret");
+  });
+});

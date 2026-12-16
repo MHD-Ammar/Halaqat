@@ -473,6 +473,15 @@ check "second demo mosque admin logs in" "$([ -n "$A2" ] && [ "$A2" != null ] &&
 check "second demo mosque admin sees only its 4 students" "$(curl -s "$API/students?limit=50" -H "$(H $A2)" | jq -r '[.data[].mosqueId]|(unique|length|tostring)+"|"+(length|tostring)')" "1|4"
 check "second demo mosque admin cannot read the first mosque's circle" "$(code $API/circles/$CA -H "$(H $A2)")" 404
 
+# --- Error responses: one shape, Arabic message, request id ---
+E=$(curl -s $API/circles/$CA -H "$(H $A2)")
+check "404 has a code and an Arabic message" "$(echo "$E" | jq -r '.code+"|"+(.messageAr|length>0|tostring)')" "NOT_FOUND|true"
+check "error carries a request id" "$(echo "$E" | jq -r '.requestId|length>=8')" true
+check "safe x-request-id is echoed back" "$(curl -s -o /dev/null -D - $API/circles/$CA -H "$(H $A2)" -H 'x-request-id: test-req-0001' | tr -d '\r' | awk -F': ' 'tolower($1)=="x-request-id"{print $2}')" "test-req-0001"
+check "unsafe x-request-id is replaced" "$(curl -s -o /dev/null -D - $API/circles/$CA -H "$(H $A2)" -H 'x-request-id: bad id;drop' | tr -d '\r' | awk -F': ' 'tolower($1)=="x-request-id"{print ($2=="bad id;drop")?"kept":"replaced"}')" replaced
+V=$(curl -s -X POST $API/auth/login -H "$J" -d '{"email":"x@y.z","password":"password123","isAdmin":true}')
+check "unknown field is a validation error with details" "$(echo "$V" | jq -r '.statusCode|tostring' )|$(echo "$V" | jq -r '.code')|$(echo "$V" | jq -r '.details|length>0')" "400|VALIDATION_FAILED|true"
+
 echo "RESULT: $pass passed, $fail failed"
 
 exit $(( fail > 0 ))

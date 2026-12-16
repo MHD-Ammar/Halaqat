@@ -38,6 +38,17 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
+    // The API sends an Arabic message next to the English one. Show it in the
+    // Arabic UI, so every screen that reads `data.message` gets Arabic for free.
+    const data = error.response?.data;
+    if (
+      typeof document !== "undefined" &&
+      document.documentElement.lang === "ar" &&
+      typeof data?.messageAr === "string"
+    ) {
+      data.message = data.messageAr;
+    }
+
     // Handle 401 Unauthorized - token expired or invalid
     if (error.response?.status === 401) {
       // Remove invalid token
