@@ -302,6 +302,8 @@ check "admin A leaderboard shows own student" "$(curl -s $API/daily-challenge/le
 # --- Campaigns belong to one mosque ---
 CAMPA=$($PSQL "select id from campaign where mosque_id='$MA' and is_active limit 1")
 check "seeded active campaign is mosque A's" "$([ -n "$CAMPA" ] && echo ok)" ok
+check "seeded campaign is running today with a form" "$($PSQL "select start_date <= current_date and end_date >= current_date and jsonb_array_length(form_config->'questions') > 0 from campaign where id='$CAMPA'")" t
+check "demo mosque's daily challenge page has a form" "$(curl -s $API/daily-challenge/active-campaign -H "$(H $AA)" | jq -r '(.campaignId!=null) and ((.config.questions|length)>0)')" true
 NCA=$(curl -s -X POST $API/admin/campaigns -H "$(H $AA)" -H "$J" -d "{\"title\":\"A extra\",\"startDate\":\"2030-01-01\",\"endDate\":\"2030-02-01\",\"formConfig\":{},\"mosqueId\":\"$MB\"}" | jq -r .id)
 check "admin A's new campaign lands in mosque A (body mosqueId ignored)" "$($PSQL "select mosque_id from campaign where id='$NCA'")" "$MA"
 CAMPB=$(curl -s -X POST $API/admin/campaigns -H "$(H $AB)" -H "$J" -d '{"title":"B camp","startDate":"2030-01-01","endDate":"2030-12-31","isActive":true,"formConfig":{"submitted_xp":7}}' | jq -r .id)
@@ -317,7 +319,7 @@ check "B activating its campaign leaves A's active one alone" "$($PSQL "select i
 check "admin B campaign list hides A's campaigns" "$(curl -s $API/admin/campaigns -H "$(H $AB)" | jq "[.[]|select(.mosqueId==\"$MA\")]|length")" 0
 check "admin A campaign list shows own campaigns" "$(curl -s $API/admin/campaigns -H "$(H $AA)" | jq "[.[]|select(.id==\"$CAMPA\")]|length")" 1
 check "admin B cannot update A's campaign" "$(code -X PUT $API/admin/campaigns/$CAMPA -H "$(H $AB)" -H "$J" -d '{"title":"hijack","isActive":false}')" 404
-check "A's campaign unchanged" "$($PSQL "select title||'|'||is_active from campaign where id='$CAMPA'")" "Ramadan 2024|true"
+check "A's campaign unchanged" "$($PSQL "select title||'|'||is_active from campaign where id='$CAMPA'")" "التحدي اليومي|true"
 curl -s -o /dev/null -X PUT $API/admin/campaigns/$NCA -H "$(H $AA)" -H "$J" -d "{\"mosqueId\":\"$MB\",\"title\":\"A extra 2\"}"
 check "update cannot move a campaign to another mosque" "$($PSQL "select title||'|'||mosque_id from campaign where id='$NCA'")" "A extra 2|$MA"
 check "admin B active campaign is B's" "$(curl -s $API/daily-challenge/active-campaign -H "$(H $AB)" | jq -r .campaignId)" "$CAMPB"

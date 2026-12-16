@@ -18,6 +18,7 @@ import * as bcrypt from "bcrypt";
 import { DataSource } from "typeorm";
 
 import { AppModule } from "./app.module";
+import { starterCampaign } from "./mosques/data/mosque-starter-kit";
 import { applyMosqueDefaults, ensurePlatformDefaults } from "./mosques/mosque-defaults";
 import { SECOND_MOSQUE_ID, seedFourWeeksOfHistory, seedSecondMosque } from "./seed-demo-history";
 
@@ -421,6 +422,7 @@ async function seed() {
     console.log("📅 Seeding campaigns and daily submissions...");
 
     const campaignId = "c1111111-1111-4111-a111-111111111111";
+    const demoCampaign = starterCampaign();
     // Only one active campaign per mosque: the demo campaign takes that place.
     await dataSource.query(
       `UPDATE "campaign" SET is_active = false WHERE mosque_id = $1 AND id <> $2 AND is_active`,
@@ -429,10 +431,14 @@ async function seed() {
     await dataSource.query(
       `
       INSERT INTO "campaign" (id, title, start_date, end_date, is_active, form_config, mosque_id, created_at, updated_at)
-      VALUES ($1, $2, $3, $4, true, '[]', $5, NOW(), NOW())
-      ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title, mosque_id = EXCLUDED.mosque_id, is_active = true
+      VALUES ($1, $2, $3, $4, true, $5, $6, NOW(), NOW())
+      ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title, start_date = EXCLUDED.start_date,
+        end_date = EXCLUDED.end_date, form_config = EXCLUDED.form_config,
+        mosque_id = EXCLUDED.mosque_id, is_active = true
     `,
-      [campaignId, "Ramadan 2024", "2024-03-11", "2024-04-10", MOSQUE_ID],
+      // The same running campaign and form a new mosque starts with, so the demo
+      // mosque's daily challenge page has a form to fill in today.
+      [campaignId, demoCampaign.title, demoCampaign.startDate, demoCampaign.endDate, JSON.stringify(demoCampaign.formConfig), MOSQUE_ID],
     );
 
     for (const student of students.slice(0, 5)) {
