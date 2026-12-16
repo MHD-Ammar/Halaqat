@@ -17,7 +17,11 @@ import { Student } from '../students/entities/student.entity';
 export interface StoreItemWithStatus extends StoreItem {
   studentPurchaseCount: number;
   canAfford: boolean;
-  meetsLevel: boolean;
+  meetsLevelReq: boolean;
+  withinLimit: boolean;
+  inStock: boolean;
+  /** False for a shield pack that doesn't fit under the shield limit */
+  hasShieldRoom: boolean;
   canPurchase: boolean;
 }
 
@@ -57,7 +61,7 @@ export class StoreService {
         p => p.itemId === item.id && p.fulfillmentStatus !== 'cancelled',
       ).length;
       const canAfford = student.totalXp >= item.xpCost;
-      const meetsLevel = student.currentLevel >= item.minLevel;
+      const meetsLevelReq = student.currentLevel >= item.minLevel;
       const withinLimit = item.maxPerStudent === null || studentPurchaseCount < item.maxPerStudent;
       const inStock = item.stock === null || item.stock > 0;
       // A shield pack must fit under the most shields a student may hold
@@ -65,12 +69,16 @@ export class StoreService {
         item.type !== StoreItemType.STREAK_SHIELD ||
         hasShieldRoom(student.streakShields ?? 0, shieldsInItem(item.rewardValue));
 
+      // Each reason is sent so the store can say why an item can't be bought
       return {
         ...item,
         studentPurchaseCount,
         canAfford,
-        meetsLevel,
-        canPurchase: canAfford && meetsLevel && withinLimit && inStock && hasRoom,
+        meetsLevelReq,
+        withinLimit,
+        inStock,
+        hasShieldRoom: hasRoom,
+        canPurchase: canAfford && meetsLevelReq && withinLimit && inStock && hasRoom,
       };
     });
   }

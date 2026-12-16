@@ -201,7 +201,7 @@ export class StudentsController {
     @Param("circleId", ParseUUIDPipe) circleId: string,
     @CurrentMosqueId() mosqueId: string,
   ) {
-    return this.studentsService.findByCircle(circleId, mosqueId);
+    return this.studentsService.findByCircleInMosque(circleId, mosqueId);
   }
 
   /**

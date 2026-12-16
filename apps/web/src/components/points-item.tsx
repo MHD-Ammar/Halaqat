@@ -6,7 +6,9 @@
  * Displays a point transaction with color-coded amount.
  */
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+
+import { formatDate } from "@/lib/utils";
 
 interface PointsItemProps {
   amount: number;
@@ -48,10 +50,8 @@ const DESCRIPTION_TO_KEY: Record<string, string> = {
 export function PointsItem({ amount, reason, createdAt }: PointsItemProps) {
   const t = useTranslations("Settings.PointRulesDesc");
   const isPositive = amount > 0;
-  const date = new Date(createdAt).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-  });
+  const locale = useLocale();
+  const date = formatDate(locale, createdAt, { month: "short", day: "numeric" });
 
   // Try to translate the reason if it matches a known system rule
   const translatedReason = DESCRIPTION_TO_KEY[reason]

@@ -322,7 +322,18 @@ export class StudentsService {
   }
 
   /**
-   * Get students by circle ID (sorted alphabetically)
+   * Students of a circle for a staff request: another mosque's circle is a
+   * 404, not an empty list.
+   */
+  async findByCircleInMosque(circleId: string, mosqueId: string): Promise<Student[]> {
+    // A removed circle of this mosque still answers (an empty list, as before)
+    await this.circlesService.assertInMosque(circleId, mosqueId, { withDeleted: true });
+    return this.findByCircle(circleId, mosqueId);
+  }
+
+  /**
+   * Get students by circle ID (sorted alphabetically). For callers that
+   * have already checked access to the circle.
    */
   async findByCircle(circleId: string, mosqueId: string): Promise<Student[]> {
     return this.studentsRepository.find({

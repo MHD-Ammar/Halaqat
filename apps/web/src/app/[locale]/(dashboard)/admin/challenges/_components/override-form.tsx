@@ -1,6 +1,7 @@
 "use client";
 
 import { Loader2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,7 @@ export function OverrideForm({
   onSuccess,
   onCancel,
 }: OverrideFormProps) {
+  const t = useTranslations("AdminChallenges.override");
   const [xpEarned, setXpEarned] = useState(initialXp.toString());
   const [jsonStr, setJsonStr] = useState(JSON.stringify(initialData, null, 2));
   const [error, setError] = useState<string | null>(null);
@@ -38,14 +40,14 @@ export function OverrideForm({
     const xpNum = Number(xpEarned);
 
     if (isNaN(xpNum)) {
-      setError("XP must be a valid number");
+      setError(t("invalidXp"));
       return;
     }
 
     try {
       submissionData = JSON.parse(jsonStr);
     } catch {
-      setError("Invalid JSON format in submission data");
+      setError(t("invalidJson"));
       return;
     }
 
@@ -54,26 +56,19 @@ export function OverrideForm({
         id: submissionId,
         data: { xpEarned: xpNum, submissionData },
       });
-      toast({
-        title: "Success",
-        description: "Submission overridden successfully",
-      });
+      toast({ title: t("success") });
       onSuccess();
     } catch {
-      toast({
-        title: "Error",
-        description: "Failed to override submission",
-        variant: "destructive",
-      });
+      toast({ title: t("failed"), variant: "destructive" });
     }
   };
 
   return (
     <div className="space-y-4 pt-4 border-t mt-4">
-      <h3 className="font-semibold text-lg text-destructive">Danger Zone: Override</h3>
+      <h3 className="font-semibold text-lg text-destructive">{t("title")}</h3>
       
       <div className="space-y-2">
-        <Label>XP Earned</Label>
+        <Label>{t("xpEarned")}</Label>
         <Input 
           type="number" 
           value={xpEarned} 
@@ -82,7 +77,7 @@ export function OverrideForm({
       </div>
 
       <div className="space-y-2">
-        <Label>Raw JSON Data</Label>
+        <Label>{t("rawData")}</Label>
         <Textarea 
           className="font-mono text-xs min-h-[150px]"
           value={jsonStr}
@@ -93,7 +88,7 @@ export function OverrideForm({
 
       <div className="flex items-center justify-end gap-2 pt-2">
         <Button variant="ghost" onClick={onCancel} disabled={overrideMutation.isPending}>
-          Cancel
+          {t("cancel")}
         </Button>
         <Button 
           variant="destructive" 
@@ -101,7 +96,7 @@ export function OverrideForm({
           disabled={overrideMutation.isPending}
           className="min-w-24"
         >
-          {overrideMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save Override"}
+          {overrideMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : t("save")}
         </Button>
       </div>
     </div>

@@ -101,7 +101,7 @@ export default function DashboardPage() {
       toast({
         variant: "destructive",
         title: tCommon("error"),
-        description: "Failed to start session",
+        description: t("sessionStartFailed"),
       });
     }
   };
@@ -204,12 +204,12 @@ export default function DashboardPage() {
       setLocalChanges({});
       toast({
         title: tCommon("success"),
-        description: tCommon("success"),
+        description: t("attendanceSaved"),
       });
     } catch {
       toast({
         title: tCommon("error"),
-        description: tCommon("error"),
+        description: t("attendanceSaveFailed"),
         variant: "destructive",
       });
     }
@@ -350,7 +350,7 @@ export default function DashboardPage() {
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">
-                {tCommon("name")}
+                {t("totalStudents")}
               </CardTitle>
             </CardHeader>
             <CardContent>

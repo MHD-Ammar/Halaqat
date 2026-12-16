@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Pencil, Plus, Trash2, Zap } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
@@ -25,6 +25,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { useAdminEvents, useCreateEvent, useUpdateEvent, useDeleteEvent, type SeasonalEvent } from "@/hooks/use-admin-gamification";
 import { useToast } from "@/hooks/use-toast";
+import { formatDate } from "@/lib/utils";
 
 const eventSchema = z.object({
   name: z.string().min(2, "required"),
@@ -43,6 +44,7 @@ type EventFormValues = z.infer<typeof eventSchema>;
 
 export function EventsTab() {
   const t = useTranslations("GamificationHub.events");
+  const locale = useLocale();
   const { data: events = [], isLoading } = useAdminEvents();
   const createEvent = useCreateEvent();
   const updateEvent = useUpdateEvent();
@@ -158,11 +160,11 @@ export function EventsTab() {
       ),
     },
     {
-      header: t("columns.period") || "الفترة",
+      header: t("columns.period"),
       cell: (row: SeasonalEvent) => (
         <div className="text-xs text-muted-foreground">
-          <div>من: {new Date(row.startsAt).toLocaleDateString("ar-EG")}</div>
-          <div>إلى: {new Date(row.endsAt).toLocaleDateString("ar-EG")}</div>
+          <div>{t("periodFrom", { date: formatDate(locale, row.startsAt) })}</div>
+          <div>{t("periodTo", { date: formatDate(locale, row.endsAt) })}</div>
         </div>
       ),
     },

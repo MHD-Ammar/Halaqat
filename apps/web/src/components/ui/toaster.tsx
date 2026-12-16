@@ -1,5 +1,7 @@
 "use client"
 
+import { useTranslations } from "next-intl"
+
 import {
   Toast,
   ToastClose,
@@ -12,9 +14,10 @@ import { useToast } from "@/hooks/use-toast"
 
 export function Toaster() {
   const { toasts } = useToast()
+  const tCommon = useTranslations("Common")
 
   return (
-    <ToastProvider>
+    <ToastProvider label={tCommon("notification")}>
       {toasts.map(function ({ id, title, description, action, ...props }) {
         return (
           <Toast key={id} {...props}>
@@ -29,7 +32,7 @@ export function Toaster() {
           </Toast>
         )
       })}
-      <ToastViewport />
+      <ToastViewport label={tCommon("notificationsLabel", { hotkey: "F8" })} />
     </ToastProvider>
   )
 }

@@ -54,6 +54,7 @@ type StoreItemFormValues = z.infer<typeof storeItemSchema>;
 
 export function StoreTab() {
   const t = useTranslations("GamificationHub.store");
+  const tCommon = useTranslations("Common");
   const { data: storeItems = [], isLoading } = useAdminStoreItems();
   const createItem = useCreateStoreItem();
   const updateItem = useUpdateStoreItem();
@@ -171,11 +172,11 @@ export function StoreTab() {
     },
     {
       header: t("columns.cost"),
-      accessorFn: (row: StoreItem) => `${row.xpCost} XP`,
+      accessorFn: (row: StoreItem) => tCommon("xpAmount", { xp: row.xpCost }),
     },
     {
       header: t("columns.level"),
-      accessorFn: (row: StoreItem) => `Lvl ${row.minLevel}`,
+      accessorFn: (row: StoreItem) => tCommon("levelShort", { level: row.minLevel }),
     },
     {
       header: t("columns.stock"),

@@ -82,7 +82,7 @@ export default function ChallengesDashboardPage() {
       <div className="p-6">
         <Card>
           <CardContent className="py-10 text-center text-muted-foreground">
-            {tCommon("noData")} (No circle assigned)
+            {tCommon("noData")} ({t("noCircleAssigned")})
           </CardContent>
         </Card>
       </div>

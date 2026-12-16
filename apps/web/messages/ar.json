@@ -40,7 +40,13 @@
     "max": "الحد الأقصى",
     "min": "الحد الأدنى",
     "submitting": "جاري الإرسال...",
-    "continue": "متابعة"
+    "continue": "متابعة",
+    "close": "إغلاق",
+    "notificationsLabel": "الإشعارات ({hotkey})",
+    "xpAmount": "{xp} نقطة خبرة",
+    "levelShort": "مستوى {level}",
+    "juz": "الجزء",
+    "notification": "إشعار"
   },
   "ApiErrors": {
     "generic": "حدث خطأ ما. حاول مرة أخرى.",
@@ -100,7 +106,7 @@
         "selectCategory": "اختر فئة",
         "frequency": "التكرار",
         "selectFrequency": "اختر التكرار",
-        "xpReward": "المكافأة (XP)",
+        "xpReward": "المكافأة (نقاط خبرة)",
         "icon": "الرمز (إيموجي)",
         "activeStatus": "الحالة",
         "activeDesc": "الطلاب يمكنهم رؤية المهام النشطة فقط.",
@@ -118,7 +124,7 @@
         "title": "العنوان",
         "category": "الفئة",
         "frequency": "التكرار",
-        "xp": "XP",
+        "xp": "نقاط الخبرة",
         "status": "الحالة",
         "active": "نشط",
         "inactive": "غير نشط",
@@ -274,7 +280,9 @@
       "delete": {
         "title": "حذف الفعالية",
         "description": "هل أنت متأكد من حذف هذه الفعالية؟ لا يمكن التراجع عن هذا الإجراء."
-      }
+      },
+      "periodFrom": "من: {date}",
+      "periodTo": "إلى: {date}"
     },
     "store": {
       "title": "متجر الجوائز",
@@ -291,7 +299,7 @@
         "descEn": "الوصف (بالإنجليزي)",
         "descAr": "الوصف (بالعربي)",
         "type": "النوع",
-        "xpCost": "تكلفة XP",
+        "xpCost": "التكلفة (نقاط خبرة)",
         "rewardValue": "قيمة الجائزة / التفاصيل",
         "icon": "الرمز (إيموجي)",
         "minLevel": "الحد الأدنى للمستوى",
@@ -323,7 +331,7 @@
         "STREAK_SHIELD": "درع السلسلة",
         "AVATAR_FRAME": "إطار الرمز",
         "TITLE": "لقب",
-        "DOUBLE_XP": "مضاعف XP",
+        "DOUBLE_XP": "مضاعفة نقاط الخبرة",
         "REAL_WORLD": "جائزة مادية"
       },
       "delete": {
@@ -606,7 +614,8 @@
     "newPassword": "كلمة المرور الجديدة",
     "confirmPassword": "تأكيد كلمة المرور الجديدة",
     "dangerZone": "منطقة الخطر",
-    "dangerZoneDesc": "إجراءات لا يمكن التراجع عنها"
+    "dangerZoneDesc": "إجراءات لا يمكن التراجع عنها",
+    "role": "الدور:"
   },
   "MyCircle": {
     "todaySession": "جلسة اليوم",
@@ -617,7 +626,11 @@
     "late": "متأخر",
     "excused": "معذور",
     "saveChanges": "حفظ التغييرات",
-    "challengesDashboard": "لوحة التحديات"
+    "challengesDashboard": "لوحة التحديات",
+    "attendanceSaved": "تم حفظ الحضور",
+    "attendanceSaveFailed": "تعذّر حفظ الحضور، حاول مرة أخرى",
+    "sessionStartFailed": "تعذّر بدء الجلسة",
+    "totalStudents": "عدد الطلاب"
   },
   "StudentLogin": {
     "title": "بوابة الطالب",
@@ -663,12 +676,12 @@
     "streak": "السلسلة",
     "bestStreak": "أعلى سلسلة",
     "streakDays": "{count} أيام",
-    "totalXp": "إجمالي XP",
+    "totalXp": "إجمالي نقاط الخبرة",
     "level": "المستوى",
     "levelLabel": "المستوى",
     "levelBadge": "مستوى {level}",
     "logout": "تسجيل الخروج",
-    "xpProgress": "تقدم XP",
+    "xpProgress": "تقدم نقاط الخبرة",
     "keepItUp": "استمر في العمل الرائع!",
     "startTodayQuests": "إنطلق إلى مهام اليوم 🚀",
     "trophyRoom": "غرفة الجوائز",
@@ -699,8 +712,8 @@
     "heatmapStatusMissed": "❌ لم تُنجز المهام",
     "promotionZone": "منطقة الصعود",
     "relegationZone": "منطقة الهبوط",
-    "promotionThresholdLabel": "حد الصعود: {xp} XP",
-    "relegationThresholdLabel": "حد الهبوط: {xp} XP",
+    "promotionThresholdLabel": "حد الصعود: {xp} نقطة خبرة",
+    "relegationThresholdLabel": "حد الهبوط: {xp} نقطة خبرة",
     "weekEndsInDays": "ينتهي الأسبوع خلال {days} أيام",
     "leagueResultPromotedTitle": "🎉 مبروك! صعدت إلى دوري {tier}!",
     "leagueResultRelegatedTitle": "😔 هبطت إلى دوري {tier}",
@@ -708,7 +721,7 @@
     "leagueResultPromotedDesc": "أداء رائع هذا الأسبوع. واصل بنفس الحماس وحافظ على مكانك الجديد.",
     "leagueResultRelegatedDesc": "لا بأس. أسبوع جديد يعني فرصة جديدة للعودة أقوى.",
     "leagueResultStayedDesc": "ثبات ممتاز. دفعة إضافية هذا الأسبوع قد توصلك للصعود.",
-    "leagueResultStats": "ترتيبك الأسبوع الماضي: #{rank} • XP الأسبوع: {xp}",
+    "leagueResultStats": "ترتيبك الأسبوع الماضي: #{rank} • نقاط الأسبوع: {xp}",
     "continueJourney": "متابعة",
     "soundMute": "كتم الصوت",
     "soundUnmute": "تشغيل الصوت",
@@ -741,7 +754,7 @@
     "backAgainHero": "عدت مجدداً.. استمر يا بطل!",
     "xpPoint": "نقطة خبرة",
     "collectReward": "جمع المكافأة",
-    "xp": "XP",
+    "xp": "نقطة خبرة",
     "achievementsCompleted": "{unlocked} / {total} إنجاز مكتمل",
     "trophyRoomDesc": "استعرض الأوسمة والإنجازات التي حققتها خلال رحلتك.",
     "unlockedAt": "تم الفتح: {date}",
@@ -750,7 +763,7 @@
     "rarity_rare": "نادر",
     "rarity_epic": "أسطوري",
     "rarity_legendary": "خرافي",
-    "progress_xp": "{current} / {target} XP",
+    "progress_xp": "{current} / {target} نقطة خبرة",
     "progress_days": "{current} / {target} يوم",
     "progress_quests": "{current} / {target} مهمة",
     "rankMessage": "أنت في المرتبة #{rank} — استمر بالمحاولة للوصول إلى القمة! 💪",
@@ -1110,7 +1123,8 @@
     "didNotSubmit": "لم يشارك",
     "viewDetails": "عرض التفاصيل",
     "close": "إغلاق",
-    "heading": "تحدي اليوم"
+    "heading": "تحدي اليوم",
+    "noCircleAssigned": "لم يتم تعيين حلقة"
   },
   "AdminChallenges": {
     "title": "لوحة متابعة التحديات",
@@ -1129,7 +1143,18 @@
     "submissionDetails": "تفاصيل المشاركة",
     "didNotSubmit": "لم يشارك",
     "viewDetails": "عرض التفاصيل",
-    "close": "إغلاق"
+    "close": "إغلاق",
+    "override": {
+      "title": "منطقة الخطر: تعديل التسليم",
+      "xpEarned": "نقاط الخبرة المكتسبة",
+      "rawData": "بيانات التسليم (JSON)",
+      "invalidXp": "نقاط الخبرة لازم تكون رقم صحيح",
+      "invalidJson": "صيغة JSON غير صحيحة في بيانات التسليم",
+      "success": "تم تعديل التسليم",
+      "failed": "ما قدرنا نعدّل التسليم",
+      "cancel": "إلغاء",
+      "save": "حفظ التعديل"
+    }
   },
   "Gamification": {
     "level": "المستوى",
@@ -1205,7 +1230,7 @@
     "select": "اختيار من متعدد",
     "questionDescription": "الوصف (اختياري)",
     "gridRows": "عناوين الصفوف",
-    "gridColumns": "الأعمدة (التسمية، القيمة، XP)",
+    "gridColumns": "الأعمدة (التسمية، القيمة، نقاط الخبرة)",
     "addRow": "إضافة صف",
     "addColumn": "إضافة عمود",
     "addOption": "إضافة خيار",
@@ -1256,7 +1281,7 @@
       "selectCategory": "اختر فئة",
       "frequency": "التكرار",
       "selectFrequency": "اختر التكرار",
-      "xpReward": "المكافأة (XP)",
+      "xpReward": "المكافأة (نقاط خبرة)",
       "icon": "الرمز (إيموجي)",
       "cancel": "إلغاء",
       "create": "إنشاء",
@@ -1267,7 +1292,7 @@
       "title": "العنوان",
       "category": "الفئة",
       "frequency": "التكرار",
-      "xp": "XP",
+      "xp": "نقاط الخبرة",
       "actions": "الإجراءات"
     },
     "delete": {
@@ -1296,7 +1321,7 @@
   },
   "Store": {
     "title": "متجر المكافآت",
-    "xpBalance": "{xp} XP",
+    "xpBalance": "{xp} نقطة خبرة",
     "categories": {
       "all": "الكل",
       "STREAK_SHIELD": "الدروع 🛡️",
@@ -1313,6 +1338,7 @@
     "confirm": "تأكيد",
     "cancel": "إلغاء",
     "outOfStock": "نفدت الكمية",
+    "shieldsFull": "دروعك مكتملة",
     "limitReached": "تم الحد الأقصى",
     "purchaseSuccess": "تم الشراء بنجاح!",
     "purchaseError": "حدث خطأ أثناء الشراء",
@@ -1393,5 +1419,10 @@
     "minOneColumn": "أضف عموداً واحداً على الأقل",
     "minOneOption": "أضف خياراً واحداً على الأقل",
     "categoryRequired": "اختر الفئة لهذا النوع من الشروط"
+  },
+  "QuestFrequency": {
+    "DAILY": "يومي",
+    "WEEKLY": "أسبوعي",
+    "ONETIME": "مرة واحدة"
   }
 }

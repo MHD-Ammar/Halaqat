@@ -58,6 +58,8 @@ type QuestFormValues = z.infer<typeof questSchema>;
 
 export default function CircleQuestsPage() {
   const t = useTranslations("CircleQuests");
+  const tCategory = useTranslations("QuestCategory");
+  const tFrequency = useTranslations("QuestFrequency");
   const { data: quests = [], isLoading } = useTeacherQuests();
   const createQuest = useCreateTeacherQuest();
   const updateQuest = useUpdateTeacherQuest();
@@ -147,12 +149,12 @@ export default function CircleQuestsPage() {
     },
     {
       header: t("columns.category"),
-      cell: (row: TeacherQuest) => <Badge variant="outline">{row.category}</Badge>,
+      cell: (row: TeacherQuest) => <Badge variant="outline">{tCategory(row.category)}</Badge>,
     },
     {
       header: t("columns.frequency"),
       cell: (row: TeacherQuest) => (
-        <Badge variant="secondary">{row.frequency}</Badge>
+        <Badge variant="secondary">{tFrequency(row.frequency)}</Badge>
       ),
     },
     {
@@ -268,7 +270,7 @@ export default function CircleQuestsPage() {
                       <SelectContent>
                         {Object.values(QuestCategory).map((c) => (
                           <SelectItem key={c} value={c}>
-                            {c}
+                            {tCategory(c)}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -297,7 +299,7 @@ export default function CircleQuestsPage() {
                       <SelectContent>
                         {Object.values(QuestFrequency).map((f) => (
                           <SelectItem key={f} value={f}>
-                            {f}
+                            {tFrequency(f)}
                           </SelectItem>
                         ))}
                       </SelectContent>

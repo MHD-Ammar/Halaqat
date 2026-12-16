@@ -12,6 +12,7 @@ import { BookOpen } from "lucide-react";
 import { useTranslations, useLocale } from "next-intl";
 
 import { Badge } from "@/components/ui/badge";
+import { formatDate, localizedText } from "@/lib/utils";
 
 interface RecitationItemProps {
   pageNumber: number;
@@ -53,10 +54,9 @@ export function RecitationItem({
   const label = qualityLabelMap[quality] || quality;
   const className = qualityStyles[quality] || "bg-gray-100 text-gray-700";
 
-  const date = new Date(createdAt).toLocaleDateString(locale === "ar" ? "ar-EG" : "en-US", {
-    month: "short",
-    day: "numeric",
-  });
+  const date = formatDate(locale, createdAt, { month: "short", day: "numeric" });
+
+  const surahLabel = localizedText(locale, surahName, surahNameArabic);
 
   const typeLabel =
     type === "NEW" || type === "NEW_LESSON"
@@ -74,18 +74,19 @@ export function RecitationItem({
         {/* Content */}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
-            {surahName && (
+            {surahLabel && (
               <>
                 <BookOpen className="h-4 w-4 text-muted-foreground shrink-0" />
-                <span className="font-medium truncate">{surahName}</span>
-                {surahNameArabic && (
+                <span className="font-medium truncate">{surahLabel}</span>
+                {/* On the English screen the Arabic name is shown beside it */}
+                {locale !== "ar" && surahName && surahNameArabic && (
                   <span className="text-muted-foreground text-sm" dir="rtl">
                     {surahNameArabic}
                   </span>
                 )}
               </>
             )}
-            {!surahName && (
+            {!surahLabel && (
               <span className="font-medium">{tCommon("page")} {pageNumber}</span>
             )}
           </div>

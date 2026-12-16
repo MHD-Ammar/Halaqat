@@ -52,6 +52,8 @@ type QuestFormValues = z.infer<typeof questSchema>;
 
 export function QuestsTab() {
   const t = useTranslations("GamificationHub.quests");
+  const tCategory = useTranslations("QuestCategory");
+  const tFrequency = useTranslations("QuestFrequency");
   const { data: quests = [], isLoading } = useAdminQuests();
   const createQuest = useCreateQuest();
   const updateQuest = useUpdateQuest();
@@ -158,11 +160,11 @@ export function QuestsTab() {
     },
     {
       header: t("columns.category"),
-      cell: (row: Quest) => <Badge variant="outline">{row.category}</Badge>,
+      cell: (row: Quest) => <Badge variant="outline">{tCategory(row.category)}</Badge>,
     },
     {
       header: t("columns.frequency"),
-      cell: (row: Quest) => <Badge variant="secondary">{row.frequency}</Badge>,
+      cell: (row: Quest) => <Badge variant="secondary">{tFrequency(row.frequency)}</Badge>,
     },
     {
       header: t("columns.xp"),
@@ -260,7 +262,7 @@ export function QuestsTab() {
                       </FormControl>
                       <SelectContent>
                         {Object.values(QuestCategory).map((c) => (
-                          <SelectItem key={c} value={c}>{c}</SelectItem>
+                          <SelectItem key={c} value={c}>{tCategory(c)}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
@@ -282,7 +284,7 @@ export function QuestsTab() {
                       </FormControl>
                       <SelectContent>
                         {Object.values(QuestFrequency).map((f) => (
-                          <SelectItem key={f} value={f}>{f}</SelectItem>
+                          <SelectItem key={f} value={f}>{tFrequency(f)}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>

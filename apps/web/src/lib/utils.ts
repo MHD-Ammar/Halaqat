@@ -18,6 +18,24 @@ export function localizedText(
 }
 
 /**
+ * Formats a date in the page's language: Arabic month names in Arabic, so no
+ * English date shows on an Arabic screen. Defaults to "١٥ ديسمبر ٢٠٢٦" in
+ * Arabic and "Dec 15, 2026" in English. A date-only value ("2026-12-15") is a
+ * calendar day, so it is shown as that day in every time zone.
+ */
+export function formatDate(
+  locale: string,
+  date: string | number | Date,
+  options: Intl.DateTimeFormatOptions = { year: "numeric", month: "short", day: "numeric" },
+): string {
+  const dayOnly = typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date)
+  return new Date(date).toLocaleDateString(
+    locale === "ar" ? "ar-EG" : "en-US",
+    dayOnly ? { ...options, timeZone: "UTC" } : options,
+  )
+}
+
+/**
  * Formats a surah title as "سورة <name>". Some sources (the Mushaf API) already
  * include the word "سورة" (often with diacritics), others don't; this avoids
  * rendering it twice.

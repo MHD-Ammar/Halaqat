@@ -33,6 +33,8 @@ export interface StoreItemWithStatus extends StoreItem {
   meetsLevelReq: boolean;
   withinLimit: boolean;
   inStock: boolean;
+  /** False for a shield pack that doesn't fit under the shield limit */
+  hasShieldRoom: boolean;
   canPurchase: boolean;
 }
 
@@ -66,6 +68,8 @@ export function usePurchaseItem() {
     onSuccess: () => {
       // Invalidate store items to update limit/affordability statuses
       queryClient.invalidateQueries({ queryKey: ["student-store-items"] });
+      // The purchase history shows the new purchase straight away
+      queryClient.invalidateQueries({ queryKey: ["student-store-purchases"] });
       // Invalidate dashboard to update XP
       queryClient.invalidateQueries({ queryKey: ["student-portal-dashboard"] });
       queryClient.invalidateQueries({ queryKey: ["student-portal"] });

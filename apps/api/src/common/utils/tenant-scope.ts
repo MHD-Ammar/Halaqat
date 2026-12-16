@@ -31,8 +31,12 @@ export async function assertInMosque<T extends ObjectLiteral & { id: string; mos
   id: string,
   mosqueId: string,
   label: string,
+  options: { withDeleted?: boolean } = {},
 ): Promise<void> {
-  const exists = await repo.exists({ where: { id, mosqueId } as FindOptionsWhere<T> });
+  const exists = await repo.exists({
+    where: { id, mosqueId } as FindOptionsWhere<T>,
+    withDeleted: options.withDeleted,
+  });
   if (!exists) {
     throw new NotFoundException(`${label} with ID ${id} not found`);
   }

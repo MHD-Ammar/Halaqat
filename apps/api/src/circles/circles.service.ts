@@ -89,9 +89,12 @@ export class CirclesService {
     });
   }
 
-  /** Throws 404 unless the circle belongs to the given mosque. */
-  async assertInMosque(id: string, mosqueId: string): Promise<void> {
-    await assertInMosque(this.circlesRepository, id, mosqueId, "Circle");
+  /**
+   * Throws 404 unless the circle belongs to the given mosque. withDeleted
+   * lets a removed circle through, for screens that only read its history.
+   */
+  async assertInMosque(id: string, mosqueId: string, options: { withDeleted?: boolean } = {}): Promise<void> {
+    await assertInMosque(this.circlesRepository, id, mosqueId, "Circle", options);
   }
 
   /**

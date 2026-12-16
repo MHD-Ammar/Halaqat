@@ -1,8 +1,7 @@
 "use client";
 
-import { format } from "date-fns";
 import { Megaphone, Plus, Pencil, AlertCircle } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { DataTable } from "@/components/shared/data-table";
@@ -13,9 +12,11 @@ import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { useCampaigns, useResetStreaks } from "@/hooks/use-campaigns";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "@/i18n/routing";
+import { formatDate } from "@/lib/utils";
 
 export default function AdminCampaignsPage() {
   const t = useTranslations("AdminCampaigns");
+  const locale = useLocale();
   const { data: campaigns = [], isLoading } = useCampaigns();
   const resetStreaksMutation = useResetStreaks();
   const { toast } = useToast();
@@ -93,11 +94,11 @@ export default function AdminCampaignsPage() {
               },
               {
                 header: t("startDate"),
-                cell: (row) => format(new Date(row.startDate), "PP"),
+                cell: (row) => formatDate(locale, row.startDate),
               },
               {
                 header: t("endDate"),
-                cell: (row) => format(new Date(row.endDate), "PP"),
+                cell: (row) => formatDate(locale, row.endDate),
               },
               {
                 header: t("status"),

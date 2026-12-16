@@ -25,7 +25,7 @@ import { CreatePointRuleDto } from "./dto/create-point-rule.dto";
 import { UpdatePointRuleDto } from "./dto/update-point-rule.dto";
 import { PointRule } from "./entities/point-rule.entity";
 import { PointTransaction } from "./entities/point-transaction.entity";
-import { findInMosqueOrFail } from "../common/utils/tenant-scope";
+import { assertInMosque, findInMosqueOrFail } from "../common/utils/tenant-scope";
 import { Mosque } from "../mosques/entities/mosque.entity";
 import { loadStudentForSession, SessionCaller } from "../sessions/session-access";
 import { Student } from "../students/entities/student.entity";
@@ -485,6 +485,10 @@ export class PointsService {
     mosqueId: string,
     limit: number = 50,
   ): Promise<PointTransaction[]> {
+    // Another mosque's student is a 404, not an empty list
+    await assertInMosque(this.studentRepository, studentId, mosqueId, "Student", {
+      withDeleted: true,
+    });
     return this.transactionRepository.find({
       where: { studentId, mosqueId },
       relations: ["session"],

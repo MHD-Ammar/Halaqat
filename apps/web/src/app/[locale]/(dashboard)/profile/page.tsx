@@ -57,6 +57,7 @@ export default function ProfilePage() {
   const changePassword = useChangePassword();
   const t = useTranslations("Profile");
   const tCommon = useTranslations("Common");
+  const tRoles = useTranslations("Roles");
 
   // Profile update validation schema
   const profileSchema = z.object({
@@ -202,8 +203,8 @@ export default function ProfilePage() {
           {/* Role Badge */}
           {user?.role && (
             <div className="flex items-center gap-2">
-              <span className="text-sm text-muted-foreground">Role:</span>
-              <Badge variant="secondary">{user.role}</Badge>
+              <span className="text-sm text-muted-foreground">{t("role")}</span>
+              <Badge variant="secondary">{tRoles(user.role)}</Badge>
             </div>
           )}
 

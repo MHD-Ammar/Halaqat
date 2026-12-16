@@ -36,6 +36,7 @@ export function MainNav() {
   const { user, logout, isLoading } = useAuth();
   const t = useTranslations("Nav");
   const tCommon = useTranslations("Common");
+  const tRoles = useTranslations("Roles");
 
   // Get nav items filtered by user role
   const navItems = getNavItemsForRole(user?.role);
@@ -150,7 +151,7 @@ export function MainNav() {
                           {user.name}
                         </p>
                         <p className="text-xs text-muted-foreground truncate">
-                          {user.role}
+                          {tRoles(user.role)}
                         </p>
                       </div>
                     </div>

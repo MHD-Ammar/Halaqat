@@ -37,6 +37,8 @@ export function StoreItemCard({ item, onPurchase, isPurchasing }: StoreItemCardP
     statusText = t("Store.requiresLevel", { level: item.minLevel });
   } else if (!item.withinLimit) {
     statusText = t("Store.limitReached");
+  } else if (!item.hasShieldRoom) {
+    statusText = t("Store.shieldsFull");
   } else if (!item.canAfford) {
     statusText = t("Store.insufficientBalance");
   }

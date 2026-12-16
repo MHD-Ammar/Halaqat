@@ -158,7 +158,7 @@ check "admin B student list hides A's" "$(curl -s "$API/students?limit=50" -H "$
 check "admin B search hides A's students" "$(curl -s "$API/students/search?term=a" -H "$(H $AB)" | jq "[.[]|select(.mosqueId!=\"$MB\")]|length")" 0
 check "admin B unassigned hides A's" "$(curl -s "$API/students/unassigned" -H "$(H $AB)" | jq "[.[]|select(.id==\"$UNA\")]|length")" 0
 check "admin A unassigned shows own" "$(curl -s "$API/students/unassigned" -H "$(H $AA)" | jq "[.[]|select(.id==\"$UNA\")]|length")" 1
-check "admin B by-circle on A's circle is empty" "$(curl -s "$API/students/by-circle/$CA" -H "$(H $AB)" | jq length)" 0
+check "admin B by-circle on A's circle is 404" "$(code "$API/students/by-circle/$CA" -H "$(H $AB)")" 404
 check "admin B cannot add a student to A's circle" "$(code -X POST $API/students -H "$(H $AB)" -H "$J" -d "{\"name\":\"x\",\"circleId\":\"$CA\"}")" 404
 check "admin B cannot bulk-add to A's circle" "$(code -X POST $API/students/bulk -H "$(H $AB)" -H "$J" -d "{\"circleId\":\"$CA\",\"names\":[\"x\"]}")" 404
 check "admin B adds a student to own circle" "$(code -X POST $API/students -H "$(H $AB)" -H "$J" -d "{\"name\":\"New B student\",\"circleId\":\"$CB\"}")" 201
@@ -189,6 +189,13 @@ check "a new student gets a row on today's register" "$($PSQL "select count(*) f
 curl -s -o /dev/null -X DELETE $API/students/$RS -H "$(H $AA)"
 check "saving attendance after removing a student answers with no empty student" "$(curl -s -X PATCH $API/sessions/$NSID/attendance -H "$(H $AA)" -H "$J" -d "{\"updates\":[{\"studentId\":\"$RS\",\"status\":\"ABSENT\"}]}" | jq '[.attendances[]|select(.student==null)]|length')" 0
 check "the removed student's row stays saved" "$($PSQL "select count(*) from attendance where session_id='$NSID' and student_id='$RS'")" 1
+DC=$(curl -s -X POST $API/circles -H "$(H $AA)" -H "$J" -d "{\"name\":\"Removed circle\",\"gender\":\"MALE\",\"teacherId\":\"$TCH\"}" | jq -r .id)
+curl -s -o /dev/null -X DELETE $API/circles/$DC -H "$(H $AA)"
+check "a removed circle's list still opens, empty" "$(curl -s "$API/students/by-circle/$DC" -H "$(H $AA)" | jq -r 'length')" 0
+check "admin B still gets 404 for A's removed circle" "$(code "$API/students/by-circle/$DC" -H "$(H $AB)")" 404
+check "a removed student's point history still opens" "$(code $API/points/history/$RS -H "$(H $AA)")" 200
+check "a removed student's recitations still open" "$(code $API/progress/students/$RS/recitations -H "$(H $AA)")" 200
+check "admin B still gets 404 for A's removed student" "$(code $API/points/history/$RS -H "$(H $AB)")" 404
 SID=$(curl -s -X POST "$API/sessions/today?circleId=$CA" -H "$(H $TA)" | jq -r .id)
 check "teacher A starts own session" "$([ -n "$SID" ] && [ "$SID" != null ] && echo ok)" ok
 check "admin B cannot read A's session" "$(code $API/sessions/$SID -H "$(H $AB)")" 404
@@ -228,9 +235,11 @@ RID=$(curl -s -X POST $API/progress/recitations -H "$(H $TA)" -H "$J" -d "$REC" 
 check "teacher A records own student" "$($PSQL "select mosque_id from recitation where id='$RID'")" "$MA"
 check "starting the day again returns the day's recitations and points" "$(curl -s -X POST "$API/sessions/today?circleId=$CA" -H "$(H $TA)" | jq -r '(.recitations|length|tostring)+"|"+(.pointTransactions|length|tostring)')" "$($PSQL "select (select count(*) from recitation where session_id='$SID' and deleted_at is null)||'|'||(select count(*) from point_transaction where session_id='$SID' and deleted_at is null)")"
 check "admin B cannot read A's recitation" "$(code $API/progress/recitations/$RID -H "$(H $AB)")" 404
-check "admin B student recitations for A's student is empty" "$(curl -s $API/progress/students/$STA/recitations -H "$(H $AB)" | jq length)" 0
-check "admin B session recitations for A's session is empty" "$(curl -s $API/progress/sessions/$SID/recitations -H "$(H $AB)" | jq length)" 0
-check "admin B total pages for A's student is 0" "$(curl -s $API/progress/students/$STA/total-pages -H "$(H $AB)")" 0
+check "admin B student recitations for A's student is 404" "$(code $API/progress/students/$STA/recitations -H "$(H $AB)")" 404
+check "admin B session recitations for A's session is 404" "$(code $API/progress/sessions/$SID/recitations -H "$(H $AB)")" 404
+check "admin B total pages for A's student is 404" "$(code $API/progress/students/$STA/total-pages -H "$(H $AB)")" 404
+check "admin A reads own session's recitations" "$(code $API/progress/sessions/$SID/recitations -H "$(H $AA)")" 200
+check "admin A reads own student's recitations" "$(code $API/progress/students/$STA/recitations -H "$(H $AA)")" 200
 
 # --- Same mosque: teacher ownership and session/student match ---
 T2=$(login teacher2@halaqat.test)
@@ -242,7 +251,8 @@ check "admin A cannot attach another circle's student to the session" "$(code -X
 
 # --- Points ---
 check "admin B cannot give manual points to A's student" "$(code -X POST $API/points/manual -H "$(H $AB)" -H "$J" -d "{\"studentId\":\"$STA\",\"amount\":1,\"reason\":\"x\",\"sessionId\":\"$SID\"}")" 404
-check "admin B point history for A's student is empty" "$(curl -s $API/points/history/$STA -H "$(H $AB)" | jq length)" 0
+check "admin B point history for A's student is 404" "$(code $API/points/history/$STA -H "$(H $AB)")" 404
+check "admin A reads own student's point history" "$(code $API/points/history/$STA -H "$(H $AA)")" 200
 check "admin B cannot read A's student total" "$(code $API/points/total/$STA -H "$(H $AB)")" 404
 check "admin with no mosque cannot list point rules" "$(code $API/points/rules -H "$(H $AN)")" 403
 check "teacher A gives manual points to own student" "$(code -X POST $API/points/manual -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$STA\",\"amount\":1,\"reason\":\"good\",\"sessionId\":\"$SID\"}")" 201
@@ -353,6 +363,7 @@ ITSH=$(curl -s -X POST $API/gamification/admin/store-items -H "$(H $AA)" -H "$J"
 $PSQL "update student set streak_shields=3, total_xp=total_xp+100 where id='$STA'" >/dev/null
 check "a student with the most shields can't buy another" "$(code -X POST $API/student-portal/store/$ITSH/purchase -H "$(H $SA)")" 400
 check "the store shows the shield as not buyable" "$(curl -s $API/student-portal/store -H "$(H $SA)" | jq -r --arg id "$ITSH" '.[]|select(.id==$id)|.canPurchase')" false
+check "the store says the shields are full, not sold out" "$(curl -s $API/student-portal/store -H "$(H $SA)" | jq -r --arg id "$ITSH" '.[]|select(.id==$id)|"\(.hasShieldRoom)|\(.inStock)|\(.meetsLevelReq)|\(.withinLimit)"')" "false|true|true|true"
 $PSQL "update student set streak_shields=2 where id='$STA'" >/dev/null
 check "a student with room buys a shield" "$(code -X POST $API/student-portal/store/$ITSH/purchase -H "$(H $SA)")" 201
 check "the bought shield is added" "$($PSQL "select streak_shields from student where id='$STA'")" 3
