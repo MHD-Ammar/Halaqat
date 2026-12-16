@@ -46,6 +46,7 @@ api.interceptors.response.use(
       document.documentElement.lang === "ar" &&
       typeof data?.messageAr === "string"
     ) {
+      data.messageEn = data.message; // kept for code that matches the English text
       data.message = data.messageAr;
     }
 

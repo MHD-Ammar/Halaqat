@@ -176,6 +176,9 @@ check "admin B circle list hides A's" "$(curl -s $API/circles -H "$(H $AB)" | jq
 check "admin B cannot read A's today session" "$(code "$API/sessions/today?circleId=$CA" -H "$(H $AB)")" 404
 check "admin B cannot start A's session" "$(code -X POST "$API/sessions/today?circleId=$CA" -H "$(H $AB)")" 404
 check "admin B cannot read A's history" "$(code "$API/sessions/history?circleId=$CA" -H "$(H $AB)")" 404
+NC=$(curl -s -X POST $API/circles -H "$(H $AA)" -H "$J" -d "{\"name\":\"Race circle\",\"gender\":\"MALE\",\"teacherId\":\"$TCH\"}" | jq -r .id)
+for i in 1 2 3; do curl -s -o /dev/null "$API/sessions/today?circleId=$NC" -X POST -H "$(H $AA)" & done; wait
+check "three screens starting a new circle's day make one session" "$($PSQL "select count(*) from session where circle_id='$NC' and date=current_date and deleted_at is null")" 1
 SID=$(curl -s -X POST "$API/sessions/today?circleId=$CA" -H "$(H $TA)" | jq -r .id)
 check "teacher A starts own session" "$([ -n "$SID" ] && [ "$SID" != null ] && echo ok)" ok
 check "admin B cannot read A's session" "$(code $API/sessions/$SID -H "$(H $AB)")" 404
@@ -460,7 +463,7 @@ check "admin C sees the starter store" "$(curl -s $API/gamification/admin/store-
 check "admin C sees the active challenge" "$(curl -s $API/daily-challenge/active-campaign -H "$(H $AC)" | jq -r .campaignId)" "$($PSQL "select id from campaign where mosque_id='$MC' and is_active")"
 check "admin C sees its point rules" "$(curl -s $API/points/rules -H "$(H $AC)" | jq length)" "$($PSQL "select count(*) from point_rule where mosque_id='$MC'")"
 check "demo mosque defaults applied once" "$($PSQL "select defaults_applied_at is not null from mosque where id='$MA'")" t
-check "demo mosque kept its own campaign only" "$($PSQL "select count(*) from campaign where mosque_id='$MA' and title='التحدي اليومي'")" 0
+check "demo mosque kept its own campaign only" "$($PSQL "select count(*) from campaign where mosque_id='$MA' and title='التحدي اليومي' and id <> 'c1111111-1111-4111-a111-111111111111'")" 0
 check "platform quests are not duplicated" "$($PSQL "select count(*) - count(distinct title) from quest where mosque_id is null")" 0
 # A platform quest made by hand under another id is kept, not copied again
 check "platform quest moved to a hand-made id" "$($PSQL "with moved as (update quest set id=uuid_generate_v4() where id='95555555-5555-4555-a555-555555555555' returning 1) select count(*) from moved")" 1

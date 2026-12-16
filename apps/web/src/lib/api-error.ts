@@ -1,15 +1,16 @@
 /**
  * API Error Translation
  *
- * The backend always returns error messages in English (for logs and
- * consistency). For the UI we translate them. This module centralises that
+ * The backend returns `message` in English and `messageAr` beside it; in the
+ * Arabic UI the api client swaps the Arabic one into `message`. This module centralises that
  * mapping so every surface shows a consistent, localized message instead of a
  * raw backend string.
  *
  * Resolution order:
- *  1. Match the backend message text against a known key (KNOWN_MESSAGE_KEYS).
- *  2. Otherwise fall back to a generic message keyed by HTTP status.
- *  3. Otherwise a final generic fallback.
+ *  1. Match the backend's English message against a known key (KNOWN_MESSAGE_KEYS).
+ *  2. Otherwise the API's Arabic message (messageAr), when the UI is Arabic.
+ *  3. Otherwise fall back to a generic message keyed by HTTP status.
+ *  4. Otherwise a final generic fallback.
  *
  * All keys live under the `ApiErrors` namespace in the message catalogues.
  */
@@ -50,15 +51,17 @@ const STATUS_KEYS: Record<number, string> = {
 
 interface ApiErrorBody {
   message?: string | string[];
+  /** The English message, set by the api client when it shows the Arabic one */
+  messageEn?: string | string[];
   statusCode?: number;
 }
 
 /** Pull the raw backend message (string) out of an axios error, if any. */
-export function extractApiMessage(error: unknown): string | null {
+export function extractApiMessage(error: unknown, english = false): string | null {
   const axiosErr = error as AxiosError<ApiErrorBody> | undefined;
   const data = axiosErr?.response?.data;
   if (!data) return null;
-  const msg = data.message;
+  const msg = english ? (data.messageEn ?? data.message) : data.message;
   if (Array.isArray(msg)) return msg[0] ?? null; // class-validator returns arrays
   return msg ?? null;
 }
@@ -72,18 +75,22 @@ export function extractApiMessage(error: unknown): string | null {
  */
 export function getApiErrorMessage(error: unknown, t: Translator): string {
   const raw = extractApiMessage(error);
+  const english = extractApiMessage(error, true);
 
   // 1. Known message → specific translation.
-  if (raw && KNOWN_MESSAGE_KEYS[raw]) {
-    return t(KNOWN_MESSAGE_KEYS[raw] as string);
+  if (english && KNOWN_MESSAGE_KEYS[english]) {
+    return t(KNOWN_MESSAGE_KEYS[english] as string);
   }
 
-  // 2. HTTP status → generic translation.
+  // 2. The API's own Arabic message, when the api client swapped it in.
+  if (raw && raw !== english) return raw;
+
+  // 3. HTTP status → generic translation.
   const status = (error as AxiosError | undefined)?.response?.status;
   if (status && STATUS_KEYS[status]) {
     return t(STATUS_KEYS[status] as string);
   }
 
-  // 3. Last resort: the raw message (still informative) or a generic line.
+  // 4. Last resort: the raw message (still informative) or a generic line.
   return raw ?? t("generic");
 }

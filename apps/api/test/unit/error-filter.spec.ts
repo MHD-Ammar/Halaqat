@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, HttpStatus, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, HttpException, HttpStatus, NotFoundException } from "@nestjs/common";
 import { QueryFailedError } from "typeorm";
 
 import { arabicMessage, ERROR_CODES, errorCodeForStatus } from "@/common/errors";
@@ -75,5 +75,22 @@ describe("GlobalExceptionFilter", () => {
     const { body } = run(new Error("/srv/app/secret.ts exploded"));
     expect(body.code).toBe("INTERNAL_ERROR");
     expect(JSON.stringify(body)).not.toContain("secret");
+  });
+});
+
+describe("GlobalExceptionFilter database and status details", () => {
+  it("answers a deadlock with 409 so the client can try again", () => {
+    const deadlock = new QueryFailedError("update", [], Object.assign(new Error("deadlock detected"), { code: "40P01" }));
+    expect(run(deadlock).body).toMatchObject({ statusCode: 409, code: "CONFLICT" });
+  });
+
+  it("answers bad data the database refused with 400", () => {
+    const tooLong = new QueryFailedError("insert", [], Object.assign(new Error("value too long"), { code: "22001" }));
+    expect(run(tooLong).body).toMatchObject({ statusCode: 400, code: "VALIDATION_FAILED" });
+  });
+
+  it("uses the reason phrase for error, whatever threw it", () => {
+    expect(run(new HttpException("x", 409)).body.error).toBe("Conflict");
+    expect(run(new NotFoundException("x")).body.error).toBe("Not Found");
   });
 });

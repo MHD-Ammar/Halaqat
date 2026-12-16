@@ -66,6 +66,9 @@ export const KNOWN_MESSAGES_AR: Readonly<Record<string, string>> = {
   "Amount must be positive": "يجب أن تكون القيمة أكبر من صفر",
   "Custom amount is required for variable-input rules": "أدخل عدد النقاط لهذه القاعدة",
   "This reward rule is not active": "قاعدة المكافأة هذه غير مفعّلة",
+  "Teacher ID is required": "اختر أستاذاً للحلقة",
+  "Some of the submitted data is invalid": "بعض البيانات المُدخلة غير صحيحة",
+  "The data changed while saving, please try again": "تعذّر الحفظ لأن البيانات تغيّرت، حاول مرة أخرى",
 };
 
 export function arabicMessage(message: string, code: ErrorCode): string {

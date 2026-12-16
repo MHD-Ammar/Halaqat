@@ -50,6 +50,17 @@ interface Mapped {
 const KNOWN_CODES = new Set<string>(Object.values(ERROR_CODES));
 const isErrorCode = (v: unknown): v is ErrorCode => typeof v === "string" && KNOWN_CODES.has(v);
 
+/** "Not Found" for 404, the same wording Nest's own exceptions use. */
+function reasonPhrase(status: number): string {
+  const key = HttpStatus[status];
+  if (!key) return "Error";
+  return key
+    .toLowerCase()
+    .split("_")
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+}
+
 const INTERNAL_MESSAGE = "An unexpected error occurred";
 
 @Catch()
@@ -95,6 +106,14 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       if (code === "22P02") {
         return { statusCode: HttpStatus.BAD_REQUEST, code: ERROR_CODES.INVALID_ID, message: "Invalid ID format provided", error: "Bad Request" };
       }
+      if (code === "22001" || code === "23502" || code === "23514") {
+        // Too long for its column, a missing required value, or a failed check
+        return { statusCode: HttpStatus.BAD_REQUEST, code: ERROR_CODES.VALIDATION_FAILED, message: "Some of the submitted data is invalid", error: "Bad Request" };
+      }
+      if (code === "40P01" || code === "40001" || code === "55P03") {
+        // Deadlock, serialization failure or lock timeout: safe to try again
+        return { statusCode: HttpStatus.CONFLICT, code: ERROR_CODES.CONFLICT, message: "The data changed while saving, please try again", error: "Conflict" };
+      }
       // Anything else from the database is our fault, and its text stays in the log
       return this.internal();
     }
@@ -111,7 +130,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     const raw = exception.getResponse();
     let code = errorCodeForStatus(statusCode);
     let message = exception.message;
-    let error = HttpStatus[statusCode] ?? "Error";
+    let error = reasonPhrase(statusCode);
     let details: unknown;
 
     if (typeof raw === "string") {

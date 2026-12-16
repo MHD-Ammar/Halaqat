@@ -9,8 +9,7 @@
 import { AttendanceStatus, Gender, RecitationQuality, SessionStatus, UserRole } from "@halaqat/types";
 import { DataSource, EntityManager } from "typeorm";
 
-import { calculateLevelFromXp } from "./common/constants/leveling-curve";
-import { getTitleKeyForLevel } from "./common/constants/student-titles";
+import { awardXp } from "./gamification/award-xp";
 import { applyMosqueDefaults } from "./mosques/mosque-defaults";
 
 export const SECOND_MOSQUE_ID = "00000000-0000-4000-a000-000000000002";
@@ -122,9 +121,11 @@ export async function seedFourWeeksOfHistory(dataSource: DataSource, mosqueId: s
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
+    // The history is there once the mosque has closed sessions from past days.
+    // An older database that only has a past "today" session (still open) gets it too.
     const [{ count }] = await manager.query(
-      `SELECT count(*)::int AS count FROM "session" WHERE mosque_id = $1 AND date < $2`,
-      [mosqueId, dateOnly(today)],
+      `SELECT count(*)::int AS count FROM "session" WHERE mosque_id = $1 AND date < $2 AND status = $3 AND deleted_at IS NULL`,
+      [mosqueId, dateOnly(today), SessionStatus.CLOSED],
     );
     if (count > 0) return false;
 
@@ -155,6 +156,11 @@ export async function seedFourWeeksOfHistory(dataSource: DataSource, mosqueId: s
       createdAt.setHours(17, 0, 0, 0);
 
       for (const circle of circles) {
+        const [taken] = await manager.query(
+          `SELECT 1 FROM "session" WHERE circle_id = $1 AND date = $2 AND deleted_at IS NULL`,
+          [circle.id, date],
+        );
+        if (taken) continue; // a circle has one session a day
         const [{ id: sessionId }] = await manager.query(
           `INSERT INTO "session" (date, status, circle_id, mosque_id, created_at, updated_at)
            VALUES ($1, $2, $3, $4, $5, $5) RETURNING id`,
@@ -214,9 +220,11 @@ export async function seedFourWeeksOfHistory(dataSource: DataSource, mosqueId: s
     await seedLeagueWeeks(manager, mosqueId, students, weeklyXp, utcWeekStart(today));
 
     // Totals follow the history: points from the point log, XP from
-    // recitations and daily submissions; level and title from that XP.
-    const totals: Array<{ id: string; points: number; xp: number }> = await manager.query(
-      `SELECT s.id,
+    // recitations and daily submissions. The XP goes through awardXp, so the
+    // level, the level title and milestone unlocks follow the same rules as
+    // in the app.
+    const totals: Array<{ id: string; points: number; xp: number; current_xp: number }> = await manager.query(
+      `SELECT s.id, s.total_xp AS current_xp,
               coalesce((SELECT sum(amount) FROM point_transaction p WHERE p.student_id = s.id), 0)::int AS points,
               (coalesce((SELECT sum(xp_awarded) FROM recitation r WHERE r.student_id = s.id), 0)
              + coalesce((SELECT sum(xp_earned) FROM daily_submission d WHERE d.student_id = s.id), 0))::int AS xp
@@ -224,11 +232,8 @@ export async function seedFourWeeksOfHistory(dataSource: DataSource, mosqueId: s
       [mosqueId],
     );
     for (const row of totals) {
-      const level = calculateLevelFromXp(row.xp);
-      await manager.query(
-        `UPDATE "student" SET total_points = $2, total_xp = $3, current_level = $4, active_title = $5 WHERE id = $1`,
-        [row.id, row.points, row.xp, level, getTitleKeyForLevel(level)],
-      );
+      await manager.query(`UPDATE "student" SET total_points = $2 WHERE id = $1`, [row.id, row.points]);
+      await awardXp(manager, row.id, row.xp - row.current_xp);
     }
     return true;
   });
@@ -280,10 +285,12 @@ async function seedLeagueWeeks(
 
   for (const week of weeks) {
     const past = week < currentWeek;
-    // Students compete with the others in the same tier that week
-    for (const rank of [...new Set(rankOf.values())]) {
+    // Students compete with the others in the tier they started the week in;
+    // a promotion or relegation takes effect from the next week.
+    const startOfWeek = new Map(rankOf);
+    for (const rank of [...new Set(startOfWeek.values())]) {
       const ranked = students
-        .filter((s) => rankOf.get(s.id) === rank)
+        .filter((s) => startOfWeek.get(s.id) === rank)
         .map((s) => ({ id: s.id, xp: weeklyXp.get(`${s.id}|${week}`) ?? 0 }))
         .sort((a, b) => b.xp - a.xp);
       for (const [index, row] of ranked.entries()) {

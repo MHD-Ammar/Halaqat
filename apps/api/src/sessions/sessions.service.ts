@@ -82,28 +82,22 @@ export class SessionsService {
 
     const today = this.getTodayDate();
 
-    // Check for existing session first to avoid duplicates
-    let session = await this.sessionRepository.findOne({
-      where: {
-        circleId,
-        mosqueId,
-        date: today,
-      },
-      relations: ["attendances", "attendances.student", "circle"],
+    // Find or create under a lock on (circle, day): two screens opening the
+    // circle at the same moment get the same session, not one each.
+    const session = await this.sessionRepository.manager.transaction(async (manager) => {
+      await manager.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`session:${circleId}:${today}`]);
+      const existing = await manager.findOne(Session, {
+        where: { circleId, mosqueId, date: today },
+        relations: ["attendances", "attendances.student", "circle"],
+      });
+      if (existing) return existing;
+
+      const created = await manager.save(
+        manager.create(Session, { circleId, date: today, status: SessionStatus.OPEN, mosqueId }),
+      );
+      created.attendances = [];
+      return created;
     });
-
-    // If session doesn't exist, create it
-    if (!session) {
-      const newSession = new Session();
-      newSession.circleId = circleId;
-      newSession.date = today;
-      newSession.status = SessionStatus.OPEN;
-      newSession.mosqueId = mosqueId;
-
-      session = await this.sessionRepository.save(newSession);
-      // Initialize attendances collection
-      session.attendances = [];
-    }
 
     // Ensure attendance records exist
     return this.syncSessionAttendance(session);
