@@ -233,7 +233,9 @@ export async function seedFourWeeksOfHistory(dataSource: DataSource, mosqueId: s
     );
     for (const row of totals) {
       await manager.query(`UPDATE "student" SET total_points = $2 WHERE id = $1`, [row.id, row.points]);
-      // Like any XP change, the level never goes down (unlocked rewards stay valid)
+      // Sets the XP to the history's total through awardXp, which never lowers a
+      // level: on a fresh seed the level follows the history; a student who was
+      // already higher (an older database) keeps their level and its rewards.
       await awardXp(manager, row.id, row.xp - row.current_xp);
     }
     return true;

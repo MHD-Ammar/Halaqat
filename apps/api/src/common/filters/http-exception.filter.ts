@@ -65,11 +65,26 @@ function reasonPhrase(status: number): string {
 function databaseDetail(exception: unknown): string {
   if (!(exception instanceof QueryFailedError)) return "";
   const d = (exception as QueryFailedError & {
-    driverError?: { code?: string; constraint?: string; table?: string; column?: string };
+    driverError?: { code?: string; message?: string; constraint?: string; table?: string; column?: string };
   }).driverError;
   if (!d) return "";
-  const parts = [d.code, d.table && `table=${d.table}`, d.column && `column=${d.column}`, d.constraint && `constraint=${d.constraint}`];
+  // "value too long for type character varying(100)" names the limit and holds no user value
+  const limit = d.code === "22001" ? d.message : undefined;
+  const parts = [d.code, limit, d.table && `table=${d.table}`, d.column && `column=${d.column}`, d.constraint && `constraint=${d.constraint}`];
   return ` (db: ${parts.filter(Boolean).join("; ")})`;
+}
+
+/**
+ * The stack for the log. A database error's first line is Postgres's message,
+ * which can quote what the user sent, so it is replaced by the error's name;
+ * databaseDetail() says where it happened.
+ */
+function stackForLog(exception: unknown): string {
+  if (!(exception instanceof Error)) return String(exception);
+  const stack = exception.stack ?? exception.name;
+  if (!(exception instanceof QueryFailedError)) return stack;
+  const lines = stack.split("\n");
+  return [exception.name, ...lines.slice(1).filter((l) => /^\s+at /.test(l))].join("\n");
 }
 
 const INTERNAL_MESSAGE = "An unexpected error occurred";
@@ -95,7 +110,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
     const where = `${request.method} ${request.url} - ${mapped.statusCode} [${requestId ?? "-"}]`;
     if (mapped.statusCode >= 500) {
-      this.logger.error(where, exception instanceof Error ? exception.stack : String(exception));
+      this.logger.error(`${where}${databaseDetail(exception)}`, stackForLog(exception));
     } else {
       this.logger.warn(`${where} - ${mapped.message}${databaseDetail(exception)}`);
     }
@@ -117,9 +132,12 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       if (code === "22P02") {
         return { statusCode: HttpStatus.BAD_REQUEST, code: ERROR_CODES.INVALID_ID, message: "Invalid ID format provided", error: "Bad Request" };
       }
-      if (code === "22001" || code === "23502") {
-        // Text longer than its column allows, or a required field sent as null.
-        // A failed check constraint comes from server code and stays a 500.
+      if (code === "23502" && /^\s*UPDATE/i.test(exception.query ?? "")) {
+        // A required field sent as null in an edit form; on an insert it is our bug (500)
+        return { statusCode: HttpStatus.BAD_REQUEST, code: ERROR_CODES.VALIDATION_FAILED, message: "Some of the submitted data is invalid", error: "Bad Request" };
+      }
+      if (code?.startsWith("22")) {
+        // Data the database can't take: text too long, a malformed date or number
         return { statusCode: HttpStatus.BAD_REQUEST, code: ERROR_CODES.VALIDATION_FAILED, message: "Some of the submitted data is invalid", error: "Bad Request" };
       }
       if (code === "40P01" || code === "40001" || code === "55P03") {

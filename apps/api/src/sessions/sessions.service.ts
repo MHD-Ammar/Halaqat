@@ -66,7 +66,7 @@ export class SessionsService {
 
     if (session) {
       // Ensure all students have attendance records (auto-sync)
-      return this.syncSessionAttendance(session);
+      return this.syncSessionAttendance(session, false);
     }
 
     return session;
@@ -94,18 +94,19 @@ export class SessionsService {
       return created.id;
     });
 
-    // Loaded like any other session (attendance, circle, recitations, points),
-    // so a screen that caches this answer shows the whole day.
-    const session = await this.findOne(sessionId, mosqueId);
-
-    // Ensure attendance records exist
-    return this.syncSessionAttendance(session);
+    // Add the missing attendance rows, then load the session once like any
+    // other (attendance, circle, recitations, points), so a screen that caches
+    // this answer shows the whole day.
+    const stub = await this.sessionRepository.findOneOrFail({ where: { id: sessionId }, relations: ["attendances"] });
+    return this.syncSessionAttendance(stub, true);
   }
 
   /**
-   * Helper to ensure all students in the circle have attendance records for the session
+   * Helper to ensure all students in the circle have attendance records for the session.
+   * Returns the fully loaded session: reloaded when rows were added or when
+   * `reload` is set (the caller passed only the attendances).
    */
-  private async syncSessionAttendance(session: Session): Promise<Session> {
+  private async syncSessionAttendance(session: Session, reload: boolean): Promise<Session> {
     // Fetch all active students in this circle
     const students = await this.studentsService.findByCircle(session.circleId, session.mosqueId);
 
@@ -147,11 +148,13 @@ export class SessionsService {
         );
       });
 
-      // Reload session with all relations to include new records
-      return this.findOne(session.id, session.mosqueId);
     }
 
-    return session;
+    const full = missingStudents.length > 0 || reload ? await this.findOne(session.id, session.mosqueId) : session;
+    // Today's register lists the students still in the circle; a removed
+    // student's row stays in the history but has no student to show here.
+    full.attendances = (full.attendances ?? []).filter((a) => a.student);
+    return full;
   }
 
   /**

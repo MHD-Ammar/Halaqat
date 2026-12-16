@@ -181,7 +181,7 @@ check "a new session comes back with its circle" "$(curl -s -X POST "$API/sessio
 $PSQL "update session set deleted_at=now() where circle_id='$NC'" >/dev/null
 seq 10 | xargs -P 10 -I{} curl -s -o /dev/null -X POST "$API/sessions/today?circleId=$NC" -H "$(H $AA)"
 check "ten screens starting a new circle's day make one session" "$($PSQL "select count(*) from session where circle_id='$NC' and deleted_at is null")" 1
-check "starting the day again returns its recitations and points" "$(curl -s -X POST "$API/sessions/today?circleId=$CA" -H "$(H $TA)" | jq -r '(has("recitations") and has("pointTransactions"))')" true
+check "starting the day again still returns the circle" "$(curl -s -X POST "$API/sessions/today?circleId=$NC" -H "$(H $AA)" | jq -r .circle.name)" "Race circle"
 SID=$(curl -s -X POST "$API/sessions/today?circleId=$CA" -H "$(H $TA)" | jq -r .id)
 check "teacher A starts own session" "$([ -n "$SID" ] && [ "$SID" != null ] && echo ok)" ok
 check "admin B cannot read A's session" "$(code $API/sessions/$SID -H "$(H $AB)")" 404
@@ -219,6 +219,7 @@ check "admin B cannot use A's session for own student" "$(code -X POST $API/prog
 check "admin B cannot bulk-record for A's student" "$(code -X POST $API/progress/recitations/bulk -H "$(H $AB)" -H "$J" -d "{\"studentId\":\"$STA\",\"sessionId\":\"$SID\",\"details\":[{\"pageNumber\":2,\"type\":\"NEW_LESSON\",\"quality\":\"GOOD\"}]}")" 404
 RID=$(curl -s -X POST $API/progress/recitations -H "$(H $TA)" -H "$J" -d "$REC" | jq -r .id)
 check "teacher A records own student" "$($PSQL "select mosque_id from recitation where id='$RID'")" "$MA"
+check "starting the day again returns the day's recitations and points" "$(curl -s -X POST "$API/sessions/today?circleId=$CA" -H "$(H $TA)" | jq -r '(.recitations|length|tostring)+"|"+(.pointTransactions|length|tostring)')" "$($PSQL "select (select count(*) from recitation where session_id='$SID' and deleted_at is null)||'|'||(select count(*) from point_transaction where session_id='$SID' and deleted_at is null)")"
 check "admin B cannot read A's recitation" "$(code $API/progress/recitations/$RID -H "$(H $AB)")" 404
 check "admin B student recitations for A's student is empty" "$(curl -s $API/progress/students/$STA/recitations -H "$(H $AB)" | jq length)" 0
 check "admin B session recitations for A's session is empty" "$(curl -s $API/progress/sessions/$SID/recitations -H "$(H $AB)" | jq length)" 0

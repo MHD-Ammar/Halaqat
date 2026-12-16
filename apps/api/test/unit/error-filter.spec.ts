@@ -89,9 +89,37 @@ describe("GlobalExceptionFilter database and status details", () => {
     expect(run(tooLong).body).toMatchObject({ statusCode: 400, code: "VALIDATION_FAILED" });
   });
 
-  it("answers a required field sent as null with 400", () => {
-    const notNull = new QueryFailedError("update", [], Object.assign(new Error("null value in column"), { code: "23502" }));
+  it("answers a required field sent as null in an edit with 400", () => {
+    const notNull = new QueryFailedError('UPDATE "circle" SET "name" = $1', [], Object.assign(new Error("null value in column"), { code: "23502" }));
     expect(run(notNull).body).toMatchObject({ statusCode: 400, code: "VALIDATION_FAILED" });
+  });
+
+  it("keeps a null on insert, which is our own bug, a 500", () => {
+    const notNull = new QueryFailedError('INSERT INTO "attendance"', [], Object.assign(new Error("null value in column"), { code: "23502" }));
+    expect(run(notNull).body).toMatchObject({ statusCode: 500, code: "INTERNAL_ERROR" });
+  });
+
+  it("answers a malformed date with 400", () => {
+    const badDate = new QueryFailedError("select", [], Object.assign(new Error('invalid input syntax for type date: "0501234567"'), { code: "22007" }));
+    expect(run(badDate).body).toMatchObject({ statusCode: 400, code: "VALIDATION_FAILED" });
+  });
+
+  it("keeps the values a user sent out of the error log", () => {
+    const json = jest.fn();
+    const error = jest.fn();
+    const filter = new GlobalExceptionFilter();
+    (filter as unknown as { logger: object }).logger = { warn: jest.fn(), error };
+    const host = {
+      switchToHttp: () => ({
+        getResponse: () => ({ status: () => ({ json }) }),
+        getRequest: () => ({ method: "POST", url: "/api/x", requestId: "req-12345678" }),
+      }),
+    };
+    const failed = new QueryFailedError("insert", [], Object.assign(new Error('bad value "0501234567"'), { code: "42P01", table: "student" }));
+    filter.catch(failed, host as never);
+    const logged = JSON.stringify(error.mock.calls);
+    expect(logged).not.toContain("0501234567");
+    expect(logged).toContain("table=student");
   });
 
   it("keeps a failed check constraint from our own code a 500", () => {
