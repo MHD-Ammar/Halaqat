@@ -56,6 +56,7 @@ import {
   type AwardByRuleDto,
 } from "@/hooks/use-teacher-rewards";
 import { useToast } from "@/hooks/use-toast";
+import { localizedText } from "@/lib/utils";
 
 interface StudentActionSheetProps {
   student: {
@@ -400,7 +401,7 @@ export function StudentActionSheet({
    */
   const getSurahName = (pageNumber: number): string => {
     const surah = findSurahForPage(surahs, pageNumber);
-    return surah?.nameEnglish || "";
+    return localizedText(locale, surah?.nameEnglish, surah?.nameArabic);
   };
 
   return (

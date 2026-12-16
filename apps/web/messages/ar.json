@@ -106,7 +106,12 @@
         "activeDesc": "الطلاب يمكنهم رؤية المهام النشطة فقط.",
         "cancel": "إلغاء",
         "create": "إنشاء",
-        "save": "حفظ التغييرات"
+        "save": "حفظ التغييرات",
+        "target": "الهدف (عدد الخطوات)",
+        "targetDesc": "للمهام متعددة الخطوات (مثلاً ٥ صفحات)",
+        "targetUnit": "وحدة الهدف",
+        "targetUnitPlaceholder": "مثلاً: صفحات، مرات",
+        "targetUnitDesc": "تظهر بالشكل \"الحالي / الهدف [الوحدة]\""
       },
       "columns": {
         "icon": "الرمز",
@@ -1099,7 +1104,8 @@
     "submissionDetails": "تفاصيل المشاركة",
     "didNotSubmit": "لم يشارك",
     "viewDetails": "عرض التفاصيل",
-    "close": "إغلاق"
+    "close": "إغلاق",
+    "heading": "تحدي اليوم"
   },
   "AdminChallenges": {
     "title": "لوحة متابعة التحديات",
@@ -1208,13 +1214,14 @@
     "standardPrayers": "جدول الصلوات الخمس",
     "saveCampaign": "حفظ الحملة",
     "formDescription": "قم ببناء نموذج التحدي اليومي لحملتك. كل وحدة تمثل سؤالاً.",
-    "activeDescription": "اجعل هذه الحملة نشطة عالمياً.",
+    "activeDescription": "اجعل هذه الحملة نشطة في جامعك.",
     "newQuestion": "سؤال جديد",
     "submissionXp": "نقاط المشاركة",
     "submissionXpDescription": "نقاط إضافية تمنح بمجرد إرسال التحدي",
     "min": "الحد الأدنى",
     "step": "الخطوة",
-    "defaultValue": "القيمة الافتراضية"
+    "defaultValue": "القيمة الافتراضية",
+    "notFound": "الحملة غير موجودة"
   },
   "Prayers": {
     "fajr": "الفجر",
@@ -1308,7 +1315,8 @@
     "noPurchases": "لا يوجد سجل مشتريات حالياً",
     "statusPending": "قيد التسليم",
     "statusFulfilled": "تم التسليم",
-    "statusCancelled": "ملغي"
+    "statusCancelled": "ملغي",
+    "subtitle": "اصرف نقاط خبرتك على مكافآت مميزة!"
   },
   "AdminGamification": {
     "fulfillmentsTitle": "إدارة تسليم الجوائز",

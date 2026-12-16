@@ -49,7 +49,7 @@ export default function EditCampaignPage() {
   if (!campaign) {
     return (
       <div className="p-6">
-        <p className="text-muted-foreground">Campaign not found</p>
+        <p className="text-muted-foreground">{t("notFound")}</p>
       </div>
     );
   }

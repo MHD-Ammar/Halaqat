@@ -103,7 +103,7 @@ export function RecitationRewardModal({ xpAwarded, quality, surahName, isOpen, o
                 <h2 className="text-3xl font-black mb-3 text-transparent bg-clip-text bg-gradient-to-r from-amber-600 to-yellow-600 tracking-tight">{t("surprise")}</h2>
                 
                 <p className="text-slate-600 mb-6 font-semibold leading-relaxed text-lg">
-                  {t("recitationEvaluation", { surah: surahName || t("yourRecitation") })} بـ<br/>
+                  {t("recitationEvaluation", { surah: surahName || t("yourRecitation") })}<br/>
                   <span className="inline-block mt-2 px-4 py-1.5 bg-yellow-100 text-yellow-800 rounded-full font-bold border border-yellow-200">&quot;{qualityText}&quot; 🌟</span>
                 </p>
                 

@@ -5,6 +5,8 @@ import { getMessages } from "next-intl/server";
 import { Toaster } from "@/components/ui/toaster";
 import { cn } from "@/lib/utils";
 
+import { CampaignHeading } from "./_components/campaign-heading";
+
 const cairo = Cairo({ subsets: ["arabic"] });
 
 export default async function RamadanLayout({
@@ -30,7 +32,7 @@ export default async function RamadanLayout({
           {/* Header / Nav could go here */}
           <header className="p-6 text-center">
             <h1 className="text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-amber-200 to-yellow-500 drop-shadow-md">
-              🌙 تحدي رمضان
+              <CampaignHeading />
             </h1>
           </header>
 

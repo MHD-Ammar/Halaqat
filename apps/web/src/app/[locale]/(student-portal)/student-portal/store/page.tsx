@@ -94,7 +94,7 @@ export default function StudentStorePage() {
               {t("Store.title")}
             </h1>
             <p className="text-muted-foreground mt-1">
-              Spend your hard-earned XP on exciting rewards!
+              {t("Store.subtitle")}
             </p>
           </div>
           

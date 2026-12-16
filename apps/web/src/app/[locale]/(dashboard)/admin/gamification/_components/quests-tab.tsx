@@ -331,7 +331,7 @@ export function QuestsTab() {
                 name="target"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Target (Steps)</FormLabel>
+                    <FormLabel>{t("form.target")}</FormLabel>
                     <FormControl>
                       <Input 
                         type="number" 
@@ -339,7 +339,7 @@ export function QuestsTab() {
                         onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : 1)} 
                       />
                     </FormControl>
-                    <FormDescription>For multi-step quests (e.g. 5 pages)</FormDescription>
+                    <FormDescription>{t("form.targetDesc")}</FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -349,11 +349,11 @@ export function QuestsTab() {
                 name="targetUnit"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Target Unit</FormLabel>
+                    <FormLabel>{t("form.targetUnit")}</FormLabel>
                     <FormControl>
-                      <Input placeholder="e.g. صفحات, مرات" {...field} value={field.value || ""} />
+                      <Input placeholder={t("form.targetUnitPlaceholder")} {...field} value={field.value || ""} />
                     </FormControl>
-                    <FormDescription>Displayed as &quot;current / target [unit]&quot;</FormDescription>
+                    <FormDescription>{t("form.targetUnitDesc")}</FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}

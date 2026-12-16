@@ -106,7 +106,12 @@
         "activeDesc": "Students can only see active quests.",
         "cancel": "Cancel",
         "create": "Create",
-        "save": "Save Changes"
+        "save": "Save Changes",
+        "target": "Target (steps)",
+        "targetDesc": "For multi-step quests (e.g. 5 pages)",
+        "targetUnit": "Target unit",
+        "targetUnitPlaceholder": "e.g. pages, times",
+        "targetUnitDesc": "Shown as \"current / target [unit]\""
       },
       "columns": {
         "icon": "Icon",
@@ -1099,7 +1104,8 @@
     "submissionDetails": "Submission Details",
     "didNotSubmit": "Did not submit",
     "viewDetails": "View Details",
-    "close": "Close"
+    "close": "Close",
+    "heading": "Daily challenge"
   },
   "AdminChallenges": {
     "title": "Challenges Dashboard",
@@ -1208,13 +1214,14 @@
     "customGrid": "Custom Grid (rows & columns)",
     "saveCampaign": "Save Campaign",
     "formDescription": "Build your campaign's daily challenge format. Each block represents a question.",
-    "activeDescription": "Make this campaign active globally.",
+    "activeDescription": "Make this campaign active in your mosque.",
     "newQuestion": "New Question",
     "submissionXp": "XP for submission",
     "submissionXpDescription": "Bonus XP awarded just for submitting",
     "min": "Min",
     "step": "Step",
-    "defaultValue": "Default Value"
+    "defaultValue": "Default Value",
+    "notFound": "Campaign not found"
   },
   "Prayers": {
     "fajr": "Fajr",
@@ -1308,7 +1315,8 @@
     "noPurchases": "No purchases yet",
     "statusPending": "Pending delivery",
     "statusFulfilled": "Delivered",
-    "statusCancelled": "Cancelled"
+    "statusCancelled": "Cancelled",
+    "subtitle": "Spend your hard-earned XP on exciting rewards!"
   },
   "AdminGamification": {
     "fulfillmentsTitle": "Fulfillment Management",
