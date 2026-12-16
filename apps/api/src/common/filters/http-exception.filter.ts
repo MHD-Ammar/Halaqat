@@ -13,6 +13,8 @@
  *   that goes to the log only.
  */
 
+import { STATUS_CODES } from "http";
+
 import {
   ArgumentsHost,
   Catch,
@@ -50,15 +52,20 @@ interface Mapped {
 const KNOWN_CODES = new Set<string>(Object.values(ERROR_CODES));
 const isErrorCode = (v: unknown): v is ErrorCode => typeof v === "string" && KNOWN_CODES.has(v);
 
-/** "Not Found" for 404, the same wording Nest's own exceptions use. */
+/** The standard reason phrase ("Not Found" for 404), as Nest's own exceptions use. */
 function reasonPhrase(status: number): string {
-  const key = HttpStatus[status];
-  if (!key) return "Error";
-  return key
-    .toLowerCase()
-    .split("_")
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(" ");
+  return STATUS_CODES[status] ?? "Error";
+}
+
+/** Postgres's own text for a database error, kept for the log only. */
+function databaseDetail(exception: unknown): string {
+  if (!(exception instanceof QueryFailedError)) return "";
+  const d = (exception as QueryFailedError & {
+    driverError?: { code?: string; message?: string; detail?: string; constraint?: string; table?: string; column?: string };
+  }).driverError;
+  if (!d) return "";
+  const parts = [d.code, d.message, d.detail, d.table && `table=${d.table}`, d.column && `column=${d.column}`, d.constraint && `constraint=${d.constraint}`];
+  return ` (db: ${parts.filter(Boolean).join("; ")})`;
 }
 
 const INTERNAL_MESSAGE = "An unexpected error occurred";
@@ -86,7 +93,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     if (mapped.statusCode >= 500) {
       this.logger.error(where, exception instanceof Error ? exception.stack : String(exception));
     } else {
-      this.logger.warn(`${where} - ${mapped.message}`);
+      this.logger.warn(`${where} - ${mapped.message}${databaseDetail(exception)}`);
     }
 
     response.status(mapped.statusCode).json(body);
@@ -106,8 +113,9 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       if (code === "22P02") {
         return { statusCode: HttpStatus.BAD_REQUEST, code: ERROR_CODES.INVALID_ID, message: "Invalid ID format provided", error: "Bad Request" };
       }
-      if (code === "22001" || code === "23502" || code === "23514") {
-        // Too long for its column, a missing required value, or a failed check
+      if (code === "22001") {
+        // Text longer than its column allows; anything else the database refuses
+        // (a missing value, a failed check) is a server bug and stays a 500.
         return { statusCode: HttpStatus.BAD_REQUEST, code: ERROR_CODES.VALIDATION_FAILED, message: "Some of the submitted data is invalid", error: "Bad Request" };
       }
       if (code === "40P01" || code === "40001" || code === "55P03") {

@@ -92,11 +92,14 @@ export class SessionsService {
       });
       if (existing) return existing;
 
-      const created = await manager.save(
+      const { id } = await manager.save(
         manager.create(Session, { circleId, date: today, status: SessionStatus.OPEN, mosqueId }),
       );
-      created.attendances = [];
-      return created;
+      // Same relations as an existing session, so the first open looks like any other
+      return manager.findOneOrFail(Session, {
+        where: { id },
+        relations: ["attendances", "attendances.student", "circle"],
+      });
     });
 
     // Ensure attendance records exist

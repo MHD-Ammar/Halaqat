@@ -89,6 +89,11 @@ describe("GlobalExceptionFilter database and status details", () => {
     expect(run(tooLong).body).toMatchObject({ statusCode: 400, code: "VALIDATION_FAILED" });
   });
 
+  it("keeps a missing value or failed check from our own code a 500", () => {
+    const notNull = new QueryFailedError("insert", [], Object.assign(new Error("null value in column"), { code: "23502" }));
+    expect(run(notNull).body).toMatchObject({ statusCode: 500, code: "INTERNAL_ERROR" });
+  });
+
   it("uses the reason phrase for error, whatever threw it", () => {
     expect(run(new HttpException("x", 409)).body.error).toBe("Conflict");
     expect(run(new NotFoundException("x")).body.error).toBe("Not Found");

@@ -9,6 +9,7 @@
 import { AttendanceStatus, Gender, RecitationQuality, SessionStatus, UserRole } from "@halaqat/types";
 import { DataSource, EntityManager } from "typeorm";
 
+import { titleAfterLevelUp } from "./common/constants/student-titles";
 import { awardXp } from "./gamification/award-xp";
 import { applyMosqueDefaults } from "./mosques/mosque-defaults";
 
@@ -223,8 +224,8 @@ export async function seedFourWeeksOfHistory(dataSource: DataSource, mosqueId: s
     // recitations and daily submissions. The XP goes through awardXp, so the
     // level, the level title and milestone unlocks follow the same rules as
     // in the app.
-    const totals: Array<{ id: string; points: number; xp: number; current_xp: number }> = await manager.query(
-      `SELECT s.id, s.total_xp AS current_xp,
+    const totals: Array<{ id: string; points: number; xp: number; active_title: string | null }> = await manager.query(
+      `SELECT s.id, s.active_title,
               coalesce((SELECT sum(amount) FROM point_transaction p WHERE p.student_id = s.id), 0)::int AS points,
               (coalesce((SELECT sum(xp_awarded) FROM recitation r WHERE r.student_id = s.id), 0)
              + coalesce((SELECT sum(xp_earned) FROM daily_submission d WHERE d.student_id = s.id), 0))::int AS xp
@@ -232,8 +233,13 @@ export async function seedFourWeeksOfHistory(dataSource: DataSource, mosqueId: s
       [mosqueId],
     );
     for (const row of totals) {
-      await manager.query(`UPDATE "student" SET total_points = $2 WHERE id = $1`, [row.id, row.points]);
-      await awardXp(manager, row.id, row.xp - row.current_xp);
+      // Start from level 1 so the level comes from the history alone; a title the
+      // student chose is kept, a level title follows the new level.
+      await manager.query(
+        `UPDATE "student" SET total_points = $2, total_xp = 0, current_level = 1, active_title = $3 WHERE id = $1`,
+        [row.id, row.points, titleAfterLevelUp(row.active_title, 1)],
+      );
+      await awardXp(manager, row.id, row.xp);
     }
     return true;
   });
