@@ -89,14 +89,23 @@ describe("GlobalExceptionFilter database and status details", () => {
     expect(run(tooLong).body).toMatchObject({ statusCode: 400, code: "VALIDATION_FAILED" });
   });
 
-  it("answers a required field sent as null in an edit with 400", () => {
-    const notNull = new QueryFailedError('UPDATE "circle" SET "name" = $1', [], Object.assign(new Error("null value in column"), { code: "23502" }));
-    expect(run(notNull).body).toMatchObject({ statusCode: 400, code: "VALIDATION_FAILED" });
+  it("answers a required field sent as null with 400, in an edit or a new record", () => {
+    for (const query of ['UPDATE "circle" SET "name" = $1', 'INSERT INTO "point_rule"']) {
+      const notNull = new QueryFailedError(query, [], Object.assign(new Error("null value in column"), { code: "23502" }));
+      expect(run(notNull).body).toMatchObject({ statusCode: 400, code: "VALIDATION_FAILED" });
+    }
   });
 
-  it("keeps a null on insert, which is our own bug, a 500", () => {
-    const notNull = new QueryFailedError('INSERT INTO "attendance"', [], Object.assign(new Error("null value in column"), { code: "23502" }));
-    expect(run(notNull).body).toMatchObject({ statusCode: 500, code: "INTERNAL_ERROR" });
+  it("answers a number out of range in what was saved with 400, but in a report with 500", () => {
+    const saved = new QueryFailedError('INSERT INTO "student"', [], Object.assign(new Error("out of range"), { code: "22003" }));
+    expect(run(saved).body).toMatchObject({ statusCode: 400, code: "VALIDATION_FAILED" });
+    const report = new QueryFailedError("SELECT sum(xp)::int", [], Object.assign(new Error("out of range"), { code: "22003" }));
+    expect(run(report).body).toMatchObject({ statusCode: 500, code: "INTERNAL_ERROR" });
+  });
+
+  it("keeps a division by zero in our own SQL a 500", () => {
+    const zero = new QueryFailedError("SELECT a / b", [], Object.assign(new Error("division by zero"), { code: "22012" }));
+    expect(run(zero).body).toMatchObject({ statusCode: 500, code: "INTERNAL_ERROR" });
   });
 
   it("answers a malformed date with 400", () => {
@@ -104,22 +113,32 @@ describe("GlobalExceptionFilter database and status details", () => {
     expect(run(badDate).body).toMatchObject({ statusCode: 400, code: "VALIDATION_FAILED" });
   });
 
-  it("keeps the values a user sent out of the error log", () => {
-    const json = jest.fn();
+  function logOf(exception: unknown, url = "/api/x"): string {
     const error = jest.fn();
+    const warn = jest.fn();
     const filter = new GlobalExceptionFilter();
-    (filter as unknown as { logger: object }).logger = { warn: jest.fn(), error };
+    (filter as unknown as { logger: object }).logger = { warn, error };
     const host = {
       switchToHttp: () => ({
-        getResponse: () => ({ status: () => ({ json }) }),
-        getRequest: () => ({ method: "POST", url: "/api/x", requestId: "req-12345678" }),
+        getResponse: () => ({ status: () => ({ json: jest.fn() }) }),
+        getRequest: () => ({ method: "GET", url, requestId: "req-12345678" }),
       }),
     };
-    const failed = new QueryFailedError("insert", [], Object.assign(new Error('bad value "0501234567"'), { code: "42P01", table: "student" }));
-    filter.catch(failed, host as never);
-    const logged = JSON.stringify(error.mock.calls);
+    filter.catch(exception, host as never);
+    return JSON.stringify([...error.mock.calls, ...warn.mock.calls]);
+  }
+
+  it("keeps the values a user sent out of the error log", () => {
+    const failed = new QueryFailedError("insert", [], Object.assign(new Error('bad value "0501234567"'), { code: "23514", table: "student" }));
+    const logged = logOf(failed, "/api/students?search=0501234567");
     expect(logged).not.toContain("0501234567");
+    expect(logged).toContain("/api/students");
     expect(logged).toContain("table=student");
+  });
+
+  it("logs the message of an error in our own SQL, which holds no user value", () => {
+    const missing = new QueryFailedError("select", [], Object.assign(new Error('column "foo" does not exist'), { code: "42703" }));
+    expect(logOf(missing)).toContain('column \\"foo\\" does not exist');
   });
 
   it("keeps a failed check constraint from our own code a 500", () => {

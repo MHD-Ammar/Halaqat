@@ -57,27 +57,42 @@ function reasonPhrase(status: number): string {
   return STATUS_CODES[status] ?? "Error";
 }
 
+type DriverError = { code?: string; message?: string; constraint?: string; table?: string; column?: string };
+
+function driverErrorOf(exception: unknown): DriverError | undefined {
+  if (!(exception instanceof QueryFailedError)) return undefined;
+  return (exception as QueryFailedError & { driverError?: DriverError }).driverError;
+}
+
+/**
+ * Postgres's own message, only where it can't hold a value a user sent:
+ * "value too long for type character varying(100)" (22001) and errors in our
+ * own SQL or the server (42 undefined column or table, 0A, XX), which name
+ * the column or function that is missing.
+ */
+function safeDatabaseMessage(d: DriverError | undefined): string | undefined {
+  const code = d?.code ?? "";
+  if (code === "22001" || /^(42|0A|XX)/.test(code)) return d?.message;
+  return undefined;
+}
+
 /**
  * Where a database error happened, for the log only: the code, table, column
- * and constraint. Postgres's message and detail are left out because they can
- * hold the values a user sent (an email, a phone number, raw input).
+ * and constraint, plus the message where safeDatabaseMessage() allows it.
+ * Other messages and Postgres's detail are left out because they can hold the
+ * values a user sent (an email, a phone number, raw input).
  */
 function databaseDetail(exception: unknown): string {
-  if (!(exception instanceof QueryFailedError)) return "";
-  const d = (exception as QueryFailedError & {
-    driverError?: { code?: string; message?: string; constraint?: string; table?: string; column?: string };
-  }).driverError;
+  const d = driverErrorOf(exception);
   if (!d) return "";
-  // "value too long for type character varying(100)" names the limit and holds no user value
-  const limit = d.code === "22001" ? d.message : undefined;
-  const parts = [d.code, limit, d.table && `table=${d.table}`, d.column && `column=${d.column}`, d.constraint && `constraint=${d.constraint}`];
+  const parts = [d.code, safeDatabaseMessage(d), d.table && `table=${d.table}`, d.column && `column=${d.column}`, d.constraint && `constraint=${d.constraint}`];
   return ` (db: ${parts.filter(Boolean).join("; ")})`;
 }
 
 /**
  * The stack for the log. A database error's first line is Postgres's message,
  * which can quote what the user sent, so it is replaced by the error's name;
- * databaseDetail() says where it happened.
+ * databaseDetail() says where it happened and keeps the message when it is safe.
  */
 function stackForLog(exception: unknown): string {
   if (!(exception instanceof Error)) return String(exception);
@@ -85,6 +100,12 @@ function stackForLog(exception: unknown): string {
   if (!(exception instanceof QueryFailedError)) return stack;
   const lines = stack.split("\n");
   return [exception.name, ...lines.slice(1).filter((l) => /^\s+at /.test(l))].join("\n");
+}
+
+/** Only the path: a query string can carry what a user searched for (a phone number, a name). */
+function pathOnly(url: string): string {
+  const i = url.indexOf("?");
+  return i === -1 ? url : url.slice(0, i);
 }
 
 const INTERNAL_MESSAGE = "An unexpected error occurred";
@@ -108,7 +129,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       path: request.url,
     };
 
-    const where = `${request.method} ${request.url} - ${mapped.statusCode} [${requestId ?? "-"}]`;
+    const where = `${request.method} ${pathOnly(request.url)} - ${mapped.statusCode} [${requestId ?? "-"}]`;
     if (mapped.statusCode >= 500) {
       this.logger.error(`${where}${databaseDetail(exception)}`, stackForLog(exception));
     } else {
@@ -132,19 +153,21 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       if (code === "22P02") {
         return { statusCode: HttpStatus.BAD_REQUEST, code: ERROR_CODES.INVALID_ID, message: "Invalid ID format provided", error: "Bad Request" };
       }
-      if (code === "23502" && /^\s*UPDATE/i.test(exception.query ?? "")) {
-        // A required field sent as null in an edit form; on an insert it is our bug (500)
+      if (code === "23502") {
+        // A required field sent as null (an optional DTO field lets null through)
         return { statusCode: HttpStatus.BAD_REQUEST, code: ERROR_CODES.VALIDATION_FAILED, message: "Some of the submitted data is invalid", error: "Bad Request" };
       }
-      if (code?.startsWith("22")) {
-        // Data the database can't take: text too long, a malformed date or number
+      if (code === "22001" || code === "22007" || ((code === "22003" || code === "22008") && /^\s*(INSERT|UPDATE)/i.test(exception.query ?? ""))) {
+        // Data the database can't take: text too long, a malformed date, or a
+        // number or date out of range in what was being saved. Other data
+        // exceptions (division by zero, overflow in a report) are our bug.
         return { statusCode: HttpStatus.BAD_REQUEST, code: ERROR_CODES.VALIDATION_FAILED, message: "Some of the submitted data is invalid", error: "Bad Request" };
       }
       if (code === "40P01" || code === "40001" || code === "55P03") {
         // Deadlock, serialization failure or lock timeout: safe to try again
         return { statusCode: HttpStatus.CONFLICT, code: ERROR_CODES.CONFLICT, message: "The data changed while saving, please try again", error: "Conflict" };
       }
-      // Anything else from the database is our fault, and its text stays in the log
+      // Anything else from the database is our fault; databaseDetail() logs where
       return this.internal();
     }
 

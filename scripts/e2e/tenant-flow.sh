@@ -182,6 +182,13 @@ $PSQL "update session set deleted_at=now() where circle_id='$NC'" >/dev/null
 seq 10 | xargs -P 10 -I{} curl -s -o /dev/null -X POST "$API/sessions/today?circleId=$NC" -H "$(H $AA)"
 check "ten screens starting a new circle's day make one session" "$($PSQL "select count(*) from session where circle_id='$NC' and deleted_at is null")" 1
 check "starting the day again still returns the circle" "$(curl -s -X POST "$API/sessions/today?circleId=$NC" -H "$(H $AA)" | jq -r .circle.name)" "Race circle"
+# A removed student keeps their row but must not break the register screen
+RS=$(curl -s -X POST $API/students -H "$(H $AA)" -H "$J" -d "{\"name\":\"Removed today\",\"circleId\":\"$NC\",\"phone\":\"0999000111\"}" | jq -r .id)
+NSID=$(curl -s -X POST "$API/sessions/today?circleId=$NC" -H "$(H $AA)" | jq -r .id)
+check "a new student gets a row on today's register" "$($PSQL "select count(*) from attendance where session_id='$NSID' and student_id='$RS'")" 1
+curl -s -o /dev/null -X DELETE $API/students/$RS -H "$(H $AA)"
+check "saving attendance after removing a student answers with no empty student" "$(curl -s -X PATCH $API/sessions/$NSID/attendance -H "$(H $AA)" -H "$J" -d "{\"updates\":[{\"studentId\":\"$RS\",\"status\":\"ABSENT\"}]}" | jq '[.attendances[]|select(.student==null)]|length')" 0
+check "the removed student's row stays saved" "$($PSQL "select count(*) from attendance where session_id='$NSID' and student_id='$RS'")" 1
 SID=$(curl -s -X POST "$API/sessions/today?circleId=$CA" -H "$(H $TA)" | jq -r .id)
 check "teacher A starts own session" "$([ -n "$SID" ] && [ "$SID" != null ] && echo ok)" ok
 check "admin B cannot read A's session" "$(code $API/sessions/$SID -H "$(H $AB)")" 404

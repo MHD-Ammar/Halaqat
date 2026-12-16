@@ -97,7 +97,7 @@ export class SessionsService {
     // Add the missing attendance rows, then load the session once like any
     // other (attendance, circle, recitations, points), so a screen that caches
     // this answer shows the whole day.
-    const stub = await this.sessionRepository.findOneOrFail({ where: { id: sessionId }, relations: ["attendances"] });
+    const stub = await findInMosqueOrFail(this.sessionRepository, sessionId, mosqueId, "Session", { attendances: true });
     return this.syncSessionAttendance(stub, true);
   }
 
@@ -151,10 +151,18 @@ export class SessionsService {
     }
 
     const full = missingStudents.length > 0 || reload ? await this.findOne(session.id, session.mosqueId) : session;
-    // Today's register lists the students still in the circle; a removed
-    // student's row stays in the history but has no student to show here.
-    full.attendances = (full.attendances ?? []).filter((a) => a.student);
-    return full;
+    return this.forRegister(full);
+  }
+
+  /**
+   * The session as today's register shows it: a removed (soft-deleted)
+   * student's row stays in the database and the history, but has no student
+   * to show, so it is left out of the answer. Every answer the register
+   * screen caches goes through here. Only for answers: never save the result.
+   */
+  private forRegister(session: Session): Session {
+    session.attendances = (session.attendances ?? []).filter((a) => a.student);
+    return session;
   }
 
   /**
@@ -232,8 +240,8 @@ export class SessionsService {
       await this.pointsService.calculateAndAwardPointsBulk(session.mosqueId, sessionId, bulkAwards, manager);
     });
 
-    // Return updated session
-    return this.findOne(sessionId, mosqueId, teacherId);
+    // Return the updated session as the register shows it (the screen caches it)
+    return this.forRegister(await this.findOne(sessionId, mosqueId, teacherId));
   }
 
   /**
