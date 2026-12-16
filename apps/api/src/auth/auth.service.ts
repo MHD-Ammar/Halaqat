@@ -16,6 +16,7 @@ import { JwtService } from "@nestjs/jwt";
 import * as bcrypt from "bcrypt";
 
 import { JwtPayload } from "./interfaces/jwt-payload.interface";
+import { standingStreakNow } from "../daily-challenge/daily-streak";
 import { MosquesService } from "../mosques/mosques.service";
 import { StudentsService } from "../students/students.service";
 import { User } from "../users/entities/user.entity";
@@ -125,7 +126,8 @@ export class AuthService {
         username: student.username ?? username,
         totalXp: student.totalXp,
         currentLevel: student.currentLevel,
-        currentStreak: student.currentStreak,
+        // The same streak the dashboard shows (shields and resets included)
+        currentStreak: await standingStreakNow(this.studentsService.getRepository().manager, student),
       },
     };
   }

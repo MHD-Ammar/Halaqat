@@ -49,11 +49,11 @@ const CRITERIA_TYPES: AchievementCriteriaType[] = [
 ];
 
 const achievementSchema = z.object({
-  title: z.string().min(2, "Title is required"),
-  description: z.string().min(2, "Description is required"),
-  badgeIcon: z.string().min(1, "Icon/URL is required"),
+  title: z.string().min(2, "required"),
+  description: z.string().min(2, "required"),
+  badgeIcon: z.string().min(1, "required"),
   criteriaType: z.enum(["STREAK_DAYS", "TOTAL_XP", "TOTAL_QUESTS_CATEGORY"] as const),
-  criteriaTarget: z.number().min(1, "Target must be at least 1"),
+  criteriaTarget: z.number().min(1, "minOne"),
   criteriaCategory: z.nativeEnum(QuestCategory).nullable().optional(),
   rarity: z.enum(["COMMON", "RARE", "EPIC", "LEGENDARY"]),
 }).refine(
@@ -65,7 +65,7 @@ const achievementSchema = z.object({
     return true;
   },
   {
-    message: "Category is required for 'TOTAL_QUESTS_CATEGORY' criteria",
+    message: "categoryRequired",
     path: ["criteriaCategory"],
   }
 );

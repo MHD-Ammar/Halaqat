@@ -139,9 +139,7 @@ export class StudentPortalController {
   async getTodayQuests(
     @CurrentUser() user: { id: string; studentId: string },
   ) {
-    return this.studentPortalService.getTodayQuests(
-      user.studentId,
-    );
+    return this.studentPortalService.getTodayQuests(user.studentId);
   }
 
   /**

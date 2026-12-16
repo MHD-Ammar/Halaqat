@@ -152,6 +152,14 @@ export class Student extends BaseEntity {
   @Column({ name: 'streak_shields', type: 'int', default: 1 })
   streakShields!: number;
 
+  /**
+   * When an admin last reset the streaks: daily-challenge submissions made
+   * before it no longer count toward a streak, in any campaign. A plain
+   * timestamp like created_at, so the two compare as written.
+   */
+  @Column({ name: 'streak_reset_at', type: 'timestamp', nullable: true })
+  streakResetAt!: Date | null;
+
   /** Date when the last streak shield was auto-consumed */
   @Column({ name: 'last_shield_used_at', type: 'timestamp', nullable: true })
   lastShieldUsedAt!: Date | null;

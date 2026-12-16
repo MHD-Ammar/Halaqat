@@ -37,14 +37,14 @@ import { useToast } from "@/hooks/use-toast";
 import { ConfigRowActions } from "./config-row-actions";
 
 const questSchema = z.object({
-  title: z.string().min(2, "Title is required"),
+  title: z.string().min(2, "required"),
   description: z.string().optional().nullable(),
   category: z.nativeEnum(QuestCategory),
   frequency: z.nativeEnum(QuestFrequency),
-  xpReward: z.number().min(0, "XP must be at least 0"),
-  icon: z.string().min(1, "Icon is required"),
+  xpReward: z.number().min(0, "minZero"),
+  icon: z.string().min(1, "required"),
   isActive: z.boolean(),
-  target: z.number().min(1, "Target must be at least 1"),
+  target: z.number().min(1, "minOne"),
   targetUnit: z.string().optional().nullable(),
 });
 

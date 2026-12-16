@@ -55,7 +55,7 @@ import {
   Undo2,
   X,
 } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import React, {
   useCallback,
   useEffect,
@@ -186,6 +186,7 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
 }) => {
   const { toast } = useToast();
   const tErr = useTranslations("ApiErrors");
+  const locale = useLocale();
 
   /**
    * Lesson type **per page**. Mirrors `pendingMistakesByPage` /
@@ -1257,9 +1258,11 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
                       <div className="font-['Uthmanic'] text-lg leading-tight">
                         {surah.nameArabic}
                       </div>
-                      <div className="text-xs text-muted-foreground truncate">
-                        {surah.nameEnglish}
-                      </div>
+                      {locale !== "ar" && (
+                        <div className="text-xs text-muted-foreground truncate">
+                          {surah.nameEnglish}
+                        </div>
+                      )}
                     </div>
                     <div
                       className="flex-none text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-md font-medium tabular-nums"

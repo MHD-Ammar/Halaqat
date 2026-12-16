@@ -11,6 +11,7 @@
 
 import type { QuestCategory } from "@halaqat/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
 
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
@@ -80,8 +81,10 @@ export interface SubmitQuestResponse {
   currentStreak: number;
   maxStreak: number;
   shieldUsed: boolean;
+  shieldsUsed: number;
   shieldEarned?: boolean;
   streakShields: number;
+  maxStreakShields: number;
 }
 
 export interface LogProgressResponse {
@@ -208,11 +211,13 @@ export function useTodayQuests(campaignKey: string = "ramadan") {
 }
 
 /**
- * Submit daily quests mutation
+ * Submit daily quests mutation (the student records the daily challenge
+ * themselves). No screen uses it yet: teachers record it on /ramadan.
  */
 export function useSubmitStudentQuests() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const t = useTranslations("StudentPortal");
 
   return useMutation({
     mutationFn: async (data: SubmitQuestRequest) => {
@@ -238,17 +243,17 @@ export function useSubmitStudentQuests() {
         queryKey: ["daily-challenge"],
       });
 
-      if (data.shieldUsed) {
+      if (data.shieldsUsed > 0) {
         toast({
-          title: "🛡️ تم حماية سلسلتك!",
-          description: `تم استخدام درع تلقائياً — باقي لديك ${data.streakShields} دروع.`,
+          title: t("shieldToastTitle"),
+          description: t("shieldsUsedToast", { count: data.shieldsUsed, left: data.streakShields }),
         });
       }
 
       if (data.shieldEarned) {
         toast({
-          title: "🎉 حصلت على درع جديد!",
-          description: `لديك الآن ${data.streakShields}/3 دروع.`,
+          title: t("shieldEarnedToastTitle"),
+          description: t("shieldEarnedToast", { count: data.streakShields, max: data.maxStreakShields }),
         });
       }
     },

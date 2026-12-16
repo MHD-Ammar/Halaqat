@@ -23,6 +23,13 @@ import { SubmitStudentQuestDto } from "./dto/submit-student-quest.dto";
 import { XP_LEVEL_CURVE } from "../common/constants/leveling-curve";
 import { getNextMultiplierTier, getStreakMultiplier } from "../common/constants/streak-multiplier";
 import { findInMosqueOrFail } from "../common/utils/tenant-scope";
+import {
+  dayInTimeZone,
+  mosqueTimeZone,
+  mosqueToday,
+  recordDailySubmission,
+  standingStreakNow,
+} from "../daily-challenge/daily-streak";
 import { Campaign } from "../daily-challenge/entities/campaign.entity";
 import { DailySubmission } from "../daily-challenge/entities/daily-submission.entity";
 import { AchievementService } from "../gamification/achievement.service";
@@ -35,6 +42,7 @@ import { StudentLeague } from "../gamification/entities/student-league.entity";
 import { StudentMilestone } from "../gamification/entities/student-milestone.entity";
 import { LastWeekLeagueResultResponse, LeagueService } from "../gamification/league.service";
 import { SeasonalEventService } from "../gamification/seasonal-event.service";
+import { MAX_STREAK_SHIELDS } from "../gamification/streak-shields";
 import { Recitation } from "../progress/entities/recitation.entity";
 import { QuestCompletion } from "../quests/entities/quest-completion.entity";
 import { Quest } from "../quests/entities/quest.entity";
@@ -126,7 +134,9 @@ export class StudentPortalService {
     });
     if (!student) throw new NotFoundException("Student not found");
 
-    const { multiplier: streakMultiplier } = getStreakMultiplier(student.currentStreak);
+    // The streak the student stands on (shields included) multiplies the XP
+    const streak = await standingStreakNow(manager, student);
+    const { multiplier: streakMultiplier } = getStreakMultiplier(streak);
     const activeEvent = await this.eventService.getActiveEvent(student.mosqueId);
     const eventMultiplier = activeEvent?.xpMultiplier ?? 1.0;
     const questBonusXp = await this.eventService.getQuestBonusXp(student.mosqueId, questId);
@@ -613,7 +623,8 @@ export class StudentPortalService {
       };
     }
 
-    const today = new Date().toISOString().split("T")[0];
+    // The mosque's day, as submissions use
+    const today = await mosqueToday(this.submissionRepo.manager, student.mosqueId);
 
     const submission = await this.submissionRepo.findOne({
       where: {
@@ -649,13 +660,16 @@ export class StudentPortalService {
         throw new NotFoundException("Student not found");
       }
 
-      const todayStart = new Date();
-      todayStart.setHours(0, 0, 0, 0);
-      if (student.lastLoginBonusAt && student.lastLoginBonusAt >= todayStart) {
+      // One bonus per day, where the day is the mosque's day
+      const timeZone = await mosqueTimeZone(manager, student.mosqueId);
+      const today = dayInTimeZone(timeZone);
+      if (student.lastLoginBonusAt && dayInTimeZone(timeZone, student.lastLoginBonusAt) >= today) {
         return null;
       }
 
-      const { multiplier: streakMultiplier } = getStreakMultiplier(student.currentStreak);
+      // The streak the student stands on (shields included) multiplies the XP
+      const streak = await standingStreakNow(manager, student, today);
+      const { multiplier: streakMultiplier } = getStreakMultiplier(streak);
       const activeEvent = await this.eventService.getActiveEvent(student.mosqueId);
       const eventMultiplier = activeEvent?.xpMultiplier ?? 1.0;
       const xpAwarded = Math.round(20 * streakMultiplier * eventMultiplier);
@@ -695,11 +709,12 @@ export class StudentPortalService {
       throw new NotFoundException("Student not found");
     }
 
-    const today = new Date();
+    // Counted back from the mosque's day, the day submissions count for
+    const todayStr = await mosqueToday(this.submissionRepo.manager, student.mosqueId);
     const last30Days: string[] = [];
     for (let i = 0; i < 30; i++) {
-      const d = new Date(today);
-      d.setDate(today.getDate() - i);
+      const d = new Date(`${todayStr}T00:00:00Z`);
+      d.setUTCDate(d.getUTCDate() - i);
       last30Days.push(d.toISOString().split("T")[0]!);
     }
 
@@ -764,8 +779,9 @@ export class StudentPortalService {
         }
       : null;
 
-    const todayStr = today.toISOString().split("T")[0]!;
+    // "Done today" and the streak match what the next submission will do
     const hasSubmittedToday = streakCalendar[todayStr] ?? false;
+    const currentStreak = await standingStreakNow(this.submissionRepo.manager, student, todayStr);
 
     const currentLevelThreshold = XP_LEVEL_CURVE[student.currentLevel - 1] ?? 0;
     const isMaxLevel = student.currentLevel >= XP_LEVEL_CURVE.length;
@@ -787,8 +803,8 @@ export class StudentPortalService {
       xpToNextLevel = Math.max(0, nextLevelXp - student.totalXp);
     }
 
-    const streakMultiplier = getStreakMultiplier(student.currentStreak);
-    const nextTier = getNextMultiplierTier(student.currentStreak);
+    const streakMultiplier = getStreakMultiplier(currentStreak);
+    const nextTier = getNextMultiplierTier(currentStreak);
 
     const activeEvent = await this.eventService.getActiveEventWithCountdown(student.mosqueId);
 
@@ -796,7 +812,7 @@ export class StudentPortalService {
       streakCalendar,
       recentRecitations: formattedRecitations,
       hasSubmittedToday,
-      currentStreak: student.currentStreak,
+      currentStreak,
       totalXp: student.totalXp,
       currentLevel: student.currentLevel,
       hasUnseenRecitationReward,
@@ -811,7 +827,7 @@ export class StudentPortalService {
       nextMultiplierDaysNeeded: nextTier?.daysNeeded ?? null,
       nextMultiplierLabel: nextTier?.nextMultiplier ?? null,
       streakShields: student.streakShields,
-      maxStreakShields: 3,
+      maxStreakShields: MAX_STREAK_SHIELDS,
       lastShieldUsedAt: student.lastShieldUsedAt,
       activeTitle: student.activeTitle,
       activeAvatarFrame: student.activeAvatarFrame,
@@ -859,6 +875,10 @@ export class StudentPortalService {
     if (!campaign) {
       throw new BadRequestException("No active campaign found");
     }
+    // Only the running campaign takes new days, as for teachers
+    if (!campaign.isActive) {
+      throw new BadRequestException("This campaign isn't running now");
+    }
 
     const campaignId = campaign.id;
     const formConfig = campaign.formConfig;
@@ -867,117 +887,47 @@ export class StudentPortalService {
       throw new BadRequestException("Invalid campaign config");
     }
 
-    // Use provided date or default to today
-    const today = dto.localDate ?? new Date().toISOString().split("T")[0]!;
+    // Calculate XP from campaign formConfig (FormQuestion[] or legacy CampaignConfig)
+    const baseXp = this.calculateXPFromFormConfig(dto.submissionData, formConfig);
+    const activeEvent = await this.eventService.getActiveEvent(student.mosqueId);
 
-    // Check if already submitted today
-    const existingSubmission = await this.submissionRepo.findOne({
-      where: {
+    const result = await this.dataSource.transaction(async (manager) => {
+      const recorded = await recordDailySubmission(manager, {
         studentId,
-        submissionDate: today,
         campaignId,
-      },
+        localDate: dto.localDate,
+        submissionData: dto.submissionData,
+        baseXp,
+        eventMultiplier: activeEvent?.xpMultiplier ?? 1.0,
+        alreadyRecordedMessage: "You have already submitted for today!",
+      });
+      await manager.update(Student, studentId, { lastLoginAt: new Date() });
+      // Streak badges unlock as soon as the day is recorded
+      await this.achievementService.evaluateAchievements(studentId, manager);
+      return recorded;
     });
 
-    if (existingSubmission) {
-      throw new BadRequestException("You have already submitted for today!");
-    }
-
-    // Calculate XP from campaign formConfig (FormQuestion[] or legacy CampaignConfig)
-    const xpEarned = this.calculateXPFromFormConfig(dto.submissionData, formConfig);
-
-    // === TRANSACTION: Update Student & Create Submission ===
-    const queryRunner = this.dataSource.createQueryRunner();
-    await queryRunner.connect();
-    await queryRunner.startTransaction();
-
     try {
-      // Lock the student first: the streak, a shield and the XP all change on this row
-      const freshStudent = await queryRunner.manager.findOne(Student, {
-        where: { id: studentId },
-        lock: { mode: "pessimistic_write" },
-      });
-
-      if (!freshStudent) {
-        throw new NotFoundException("Student not found");
-      }
-
-      // Check again under the lock: a second tap that passed the check above
-      // waited here and must get "already submitted", not a database error.
-      const submittedMeanwhile = await queryRunner.manager.exists(DailySubmission, {
-        where: { studentId, submissionDate: today, campaignId },
-      });
-      if (submittedMeanwhile) {
-        throw new BadRequestException("You have already submitted for today!");
-      }
-
-      const { newStreak, shieldUsed } = await this.calculateStreak(
-        queryRunner.manager,
-        freshStudent,
-        today,
-        campaignId,
-      );
-
-      // Create submission record
-      const submission = queryRunner.manager.create(DailySubmission, {
-        studentId,
-        mosqueId: student.mosqueId,
-        submissionDate: today,
-        submissionData: dto.submissionData,
-        xpEarned,
-        streak: newStreak,
-        campaignId,
-      });
-      await queryRunner.manager.save(submission);
-
-      const { multiplier: streakMultiplier } = getStreakMultiplier(freshStudent.currentStreak);
-      const activeEvent = await this.eventService.getActiveEvent(freshStudent.mosqueId);
-      const eventMultiplier = activeEvent?.xpMultiplier ?? 1.0;
-
-      const baseXp = xpEarned;
-      const adjustedXp = Math.round(baseXp * streakMultiplier * eventMultiplier);
-
-      // XP, level, title and milestones go through awardXp
-      const xp = await awardXp(queryRunner.manager, studentId, adjustedXp);
-
-      // Streak fields only: a full save would put back the XP read above
-      freshStudent.currentStreak = newStreak;
-      freshStudent.maxStreak = Math.max(freshStudent.maxStreak, newStreak);
-      const shieldEarned = this.checkShieldReward(freshStudent, newStreak);
-      await queryRunner.manager.update(Student, studentId, {
-        currentStreak: freshStudent.currentStreak,
-        maxStreak: freshStudent.maxStreak,
-        streakShields: freshStudent.streakShields,
-        lastShieldUsedAt: freshStudent.lastShieldUsedAt,
-        lastLoginAt: new Date(),
-      });
-
-      await queryRunner.commitTransaction();
-      try {
-        await this.leagueService.addWeeklyXp(studentId, adjustedXp);
-      } catch (error) {
-        this.logger.error(`Failed to add weekly league XP after submitQuest: ${String(error)}`);
-      }
-
-      return {
-        success: true,
-        earnedXp: adjustedXp,
-        newTotalXp: xp.totalXp,
-        levelUp: xp.levelUp,
-        newLevel: xp.currentLevel,
-        currentStreak: newStreak,
-        maxStreak: freshStudent.maxStreak,
-        unlockedMilestones: xp.unlockedMilestones,
-        shieldUsed,
-        shieldEarned,
-        streakShields: freshStudent.streakShields,
-      };
+      await this.leagueService.addWeeklyXp(studentId, result.earnedXp);
     } catch (error) {
-      await queryRunner.rollbackTransaction();
-      throw error;
-    } finally {
-      await queryRunner.release();
+      this.logger.error(`Failed to add weekly league XP after submitQuest: ${String(error)}`);
     }
+
+    return {
+      success: true,
+      earnedXp: result.earnedXp,
+      newTotalXp: result.xp.totalXp,
+      levelUp: result.xp.levelUp,
+      newLevel: result.xp.currentLevel,
+      currentStreak: result.streak,
+      maxStreak: result.maxStreak,
+      unlockedMilestones: result.xp.unlockedMilestones,
+      shieldUsed: result.shieldsUsed > 0,
+      shieldsUsed: result.shieldsUsed,
+      shieldEarned: result.shieldEarned,
+      streakShields: result.streakShields,
+      maxStreakShields: MAX_STREAK_SHIELDS,
+    };
   }
 
   /**
@@ -1177,60 +1127,6 @@ export class StudentPortalService {
         newAchievements,
       };
     });
-  }
-
-  /**
-   * Check if a student earned a new streak shield
-   */
-  private checkShieldReward(student: Student, newStreak: number): boolean {
-    const SHIELD_REWARD_STREAKS = [7, 14, 21, 30]; // Earn a shield at these streak milestones
-    const MAX_SHIELDS = 3;
-    
-    if (SHIELD_REWARD_STREAKS.includes(newStreak) && student.streakShields < MAX_SHIELDS) {
-      student.streakShields += 1;
-      return true; // Shield earned
-    }
-    return false;
-  }
-
-  /**
-   * Calculate the current streak.
-   * Checks if there was a submission yesterday. If yes, increment previous streak.
-   * If no submission but student has shields > 0 and streak > 0, uses a shield
-   * on the given (locked) student, which the caller saves in its transaction.
-   * If no previous submission and no shields, start at 1.
-   */
-  private async calculateStreak(
-    manager: EntityManager,
-    student: Student,
-    todayStr: string,
-    campaignId: string,
-  ): Promise<{ newStreak: number; shieldUsed: boolean }> {
-    // Treat the input string as a UTC date to avoid local timezone shifts
-    const yesterdayDate = new Date(`${todayStr}T00:00:00Z`);
-    yesterdayDate.setUTCDate(yesterdayDate.getUTCDate() - 1);
-    const yesterdayStr = yesterdayDate.toISOString().split("T")[0]!;
-
-    const previousSubmission = await manager.findOne(DailySubmission, {
-      where: {
-        studentId: student.id,
-        submissionDate: yesterdayStr,
-        campaignId,
-      },
-    });
-
-    if (previousSubmission) {
-      return { newStreak: previousSubmission.streak + 1, shieldUsed: false };
-    }
-
-    // No submission yesterday — use a shield to protect the streak
-    if (student.streakShields > 0 && student.currentStreak > 0) {
-      student.streakShields -= 1;
-      student.lastShieldUsedAt = new Date();
-      return { newStreak: student.currentStreak + 1, shieldUsed: true };
-    }
-
-    return { newStreak: 1, shieldUsed: false };
   }
 
   async getLastWeekLeagueResult(

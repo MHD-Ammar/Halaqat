@@ -7,18 +7,24 @@ import {
 import {
   BadRequestException,
   Injectable,
+  Logger,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import * as ExcelJS from "exceljs";
 import { Between, In, Repository } from "typeorm";
 
+import { lastCountedSubmission, mosqueToday, recordDailySubmission, standingStreak } from "./daily-streak";
+import { dayAfter } from "../gamification/streak-shields";
 import { SubmitDailyChallengeDto } from "./dto/submit-daily-challenge.dto";
 import { Campaign } from "./entities/campaign.entity";
 import { DailySubmission } from "./entities/daily-submission.entity";
 import { Circle } from "../circles/entities/circle.entity";
 import { findInMosqueOrFail, lockMosque } from "../common/utils/tenant-scope";
 import { writableFields } from "../common/utils/writable-fields";
+import { AchievementService } from "../gamification/achievement.service";
 import { awardXp } from "../gamification/award-xp";
+import { LeagueService } from "../gamification/league.service";
+import { SeasonalEventService } from "../gamification/seasonal-event.service";
 import { assertCallerOwnsCircle, SessionCaller } from "../sessions/session-access";
 import { Student } from "../students/entities/student.entity";
 
@@ -26,6 +32,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 @Injectable()
 export class DailyChallengeService {
+  private readonly logger = new Logger(DailyChallengeService.name);
+
   constructor(
     @InjectRepository(DailySubmission)
     private submissionRepo: Repository<DailySubmission>,
@@ -33,6 +41,9 @@ export class DailyChallengeService {
     private studentRepo: Repository<Student>,
     @InjectRepository(Circle)
     private circleRepo: Repository<Circle>,
+    private leagueService: LeagueService,
+    private eventService: SeasonalEventService,
+    private achievementService: AchievementService,
   ) {}
 
   /**
@@ -75,7 +86,11 @@ export class DailyChallengeService {
     assertCallerOwnsCircle(caller, student.circle);
     const rawCampaignParam = dto.campaignKey || "ramadan";
     const campaign = await this.resolveCampaign(dto.campaignId ?? rawCampaignParam, mosqueId);
-    const resolvedCampaignId = campaign.id;
+    // Only the running campaign takes new days: the streak, shields and
+    // multipliers all follow it
+    if (!campaign.isActive) {
+      throw new BadRequestException("This campaign isn't running now");
+    }
 
     // Retrieve form config - prefer DB config, fallback to legacy hardcoded types
     const config = Object.keys(campaign.formConfig || {}).length > 0 
@@ -86,44 +101,39 @@ export class DailyChallengeService {
         throw new BadRequestException("Invalid campaign config");
     }
 
-    // Use client's local date if provided (to handle timezones), otherwise fallback to server UTC date
-    const today = dto.localDate || new Date().toISOString().split("T")[0];
+    // XP from the form; the streak and event multipliers are applied when recorded
+    const baseXp = this.calculateXPFromFormConfig(dto.submissionData, config);
+    const activeEvent = await this.eventService.getActiveEvent(mosqueId);
 
-    if (!today) {
-        throw new BadRequestException("Invalid date");
-    }
-
-    // Check for existing submission today for this campaign
-    const existing = await this.submissionRepo.findOne({
-      where: {
-        studentId: dto.studentId,
-        submissionDate: today,
-        campaignId: resolvedCampaignId,
-      },
+    // Same rules as when a student records it themselves: one shield per
+    // missed day, the student's XP and level, and the weekly league
+    const result = await this.submissionRepo.manager.transaction(async (manager) => {
+      const recorded = await recordDailySubmission(manager, {
+        studentId: student.id,
+        campaignId: campaign.id,
+        localDate: dto.localDate,
+        submissionData: dto.submissionData,
+        baseXp,
+        eventMultiplier: activeEvent?.xpMultiplier ?? 1.0,
+        alreadyRecordedMessage: "This student already has today's challenge recorded",
+      });
+      // Streak badges unlock as soon as the day is recorded
+      await this.achievementService.evaluateAchievements(student.id, manager);
+      return recorded;
     });
 
-    if (existing) {
-      throw new BadRequestException("You have already submitted for today!");
+    try {
+      await this.leagueService.addWeeklyXp(student.id, result.earnedXp);
+    } catch (error) {
+      this.logger.error(`Failed to add weekly league XP after a daily challenge: ${String(error)}`);
     }
 
-    // Calculate XP from formConfig (supports FormQuestion[] and legacy CampaignConfig)
-    const xpEarned = this.calculateXPFromFormConfig(dto.submissionData, config);
-
-    // Calculate Streak
-    const streak = await this.calculateStreak(dto.studentId, today, resolvedCampaignId);
-
-    // Create Submission
-    const submission = this.submissionRepo.create({
-      studentId: dto.studentId,
-      mosqueId: student.mosqueId,
-      submissionDate: today,
-      submissionData: dto.submissionData,
-      xpEarned,
-      streak,
-      campaignId: resolvedCampaignId,
-    });
-
-    return this.submissionRepo.save(submission);
+    return {
+      ...result.submission,
+      shieldsUsed: result.shieldsUsed,
+      shieldEarned: result.shieldEarned,
+      streakShields: result.streakShields,
+    };
   }
 
   /**
@@ -201,29 +211,6 @@ export class DailyChallengeService {
   }
 
   /**
-   * Calculate current streak
-   */
-  private async calculateStreak(
-    studentId: string,
-    todayStr: string,
-    campaignId: string,
-  ): Promise<number> {
-    const yesterdayDate = new Date(todayStr);
-    yesterdayDate.setDate(yesterdayDate.getDate() - 1);
-    const yesterdayStr = yesterdayDate.toISOString().split("T")[0];
-
-    const previousSubmission = await this.submissionRepo.findOne({
-      where: {
-        studentId,
-        submissionDate: yesterdayStr,
-        campaignId,
-      },
-    });
-
-    return previousSubmission ? previousSubmission.streak + 1 : 1;
-  }
-
-  /**
    * Get the active campaign
    * Returns form config for the currently active campaign. Used by /ramadan and student portals.
    */
@@ -281,36 +268,34 @@ export class DailyChallengeService {
     });
     assertCallerOwnsCircle(caller, found.circle);
     const student = { id: found.id, name: found.name };
-    const campaignId = await this.findCampaignId(campaignParam, mosqueId);
+    // Only a running campaign takes days, so a stopped one shows no streak
+    const campaign = await this.findCampaign(campaignParam, mosqueId);
+    const campaignId = campaign?.isActive ? campaign.id : null;
 
+    const manager = this.submissionRepo.manager;
+    const todayStr = await mosqueToday(manager, mosqueId);
     const lastSubmission = campaignId
-      ? await this.submissionRepo.findOne({
+      ? await manager.findOne(DailySubmission, {
           where: { studentId, campaignId },
           order: { submissionDate: "DESC" },
+          select: ["id", "submissionDate"],
         })
       : null;
+    const hasSubmittedToday = campaignId
+      ? await manager.exists(DailySubmission, { where: { studentId, campaignId, submissionDate: todayStr } })
+      : false;
 
-    let currentStreak = 0;
-    let hasSubmittedToday = false;
-
-    if (lastSubmission) {
-      const today = new Date();
-      const todayStr = today.toISOString().split("T")[0];
-      const lastDate = new Date(lastSubmission.submissionDate);
-      const diffDays = Math.floor(
-        (today.getTime() - lastDate.getTime()) / (1000 * 3600 * 24),
-      );
-
-      if (diffDays <= 1) {
-        currentStreak = lastSubmission.streak;
-      }
-
-      hasSubmittedToday = lastSubmission.submissionDate === todayStr;
-    }
+    // The streak still stands if the shields can cover the missed days (one
+    // shield per day); submissions before an admin reset don't count
+    const counted = campaignId
+      ? await lastCountedSubmission(manager, found.id, campaignId, dayAfter(todayStr))
+      : null;
+    const currentStreak = standingStreak(found.streakShields, counted, todayStr);
 
     return {
       ...student,
       currentStreak,
+      streakShields: found.streakShields,
       lastSubmissionDate: lastSubmission?.submissionDate || null,
       hasSubmittedToday,
     };
@@ -691,6 +676,7 @@ export class DailyChallengeService {
     const queryRunner = this.submissionRepo.manager.connection.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
+    let xpDelta = 0;
 
     try {
       // Lock the row and work from its current XP, so two overrides at the
@@ -699,7 +685,6 @@ export class DailyChallengeService {
         where: { id: submission.id },
         lock: { mode: "pessimistic_write" },
       });
-      let xpDelta = 0;
 
       // Update basic fields
       if (dto.submissionData) {
@@ -727,6 +712,22 @@ export class DailyChallengeService {
       await queryRunner.release();
     }
 
+    // The weekly league follows the correction when the XP was earned this
+    // (UTC) league week. The UTC day it was recorded is worked out in the
+    // database, where created_at was written.
+    try {
+      if (xpDelta !== 0) {
+        const [row] = await this.submissionRepo.query(
+          `SELECT to_char((created_at AT TIME ZONE current_setting('TimeZone')) AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day
+             FROM daily_submission WHERE id = $1`,
+          [submission.id],
+        );
+        if (row?.day) await this.leagueService.correctWeeklyXp(submission.studentId, xpDelta, row.day);
+      }
+    } catch (error) {
+      this.logger.error(`Failed to correct weekly league XP after an override: ${String(error)}`);
+    }
+
     // Read it back after the commit, so the student's XP and level are current
     return this.submissionRepo.findOneOrFail({
       where: { id: submission.id },
@@ -744,7 +745,8 @@ export class DailyChallengeService {
     const qb = this.studentRepo
       .createQueryBuilder()
       .update(Student)
-      .set({ currentStreak: 0 })
+      // The time of the reset makes earlier submissions stop counting, in every campaign
+      .set({ currentStreak: 0, streakResetAt: () => "now()" })
       .where("mosque_id = :mosqueId", { mosqueId });
 
     if (circleId) {

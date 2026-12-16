@@ -297,10 +297,83 @@ check "admin B circles list hides A's circles" "$(curl -s "$API/daily-challenge/
 check "admin A circles list shows own circle" "$(curl -s $API/daily-challenge/circles -H "$(H $AA)" | jq "[.[]|select(.id==\"$CA\")]|length")" 1
 check "admin B cannot list A's circle students" "$(code $API/daily-challenge/students/$CA -H "$(H $AB)")" 404
 check "admin B cannot read A's student info" "$(code $API/daily-challenge/student-info/$STA -H "$(H $AB)")" 404
-check "admin B cannot submit for A's student" "$(code -X POST $API/daily-challenge/submit -H "$(H $AB)" -H "$J" -d "{\"studentId\":\"$STA\",\"localDate\":\"2031-01-01\",\"submissionData\":{}}")" 404
-check "no submission made by that attempt" "$($PSQL "select count(*) from daily_submission where student_id='$STA' and submission_date='2031-01-01'")" 0
-check "teacher A submits for own student" "$(code -X POST $API/daily-challenge/submit -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$STA\",\"localDate\":\"2031-01-02\",\"submissionData\":{}}")" 201
-check "teacher2 cannot submit for teacher A's student" "$(code -X POST $API/daily-challenge/submit -H "$(H $T2)" -H "$J" -d "{\"studentId\":\"$STA\",\"localDate\":\"2031-01-02\",\"submissionData\":{}}")" 403
+# The daily challenge only takes the mosque's today (its time zone), so these
+# checks use dates around it and lay down earlier days in the database.
+TODAY=$($PSQL "select to_char(now() at time zone time_zone, 'YYYY-MM-DD') from mosque where id='$MA'")
+day() { date -u -d "$TODAY $1 day" +%F; }
+CAMPA0=$($PSQL "select id from campaign where mosque_id='$MA' and is_active limit 1")
+$PSQL "update daily_submission set submission_date='2020-01-01' where id='$SUBA'" >/dev/null
+# lastday <date> <streak> <shields>: STA's only recent submission was on <date>
+lastday() { $PSQL "delete from daily_submission where student_id='$STA' and id<>'$SUBA'; update student set current_streak=$2, streak_shields=$3 where id='$STA'; insert into daily_submission(student_id,mosque_id,campaign_id,submission_date,submission_data,xp_earned,streak) values ('$STA','$MA','$CAMPA0','$1','{}',5,$2)" >/dev/null; }
+lastday "$(day -10)" 1 0
+check "admin B cannot submit for A's student" "$(code -X POST $API/daily-challenge/submit -H "$(H $AB)" -H "$J" -d "{\"studentId\":\"$STA\",\"localDate\":\"$TODAY\",\"submissionData\":{}}")" 404
+check "no submission made by that attempt" "$($PSQL "select count(*) from daily_submission where student_id='$STA' and submission_date='$TODAY'")" 0
+check "teacher A submits for own student" "$(code -X POST $API/daily-challenge/submit -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$STA\",\"localDate\":\"$TODAY\",\"submissionData\":{}}")" 201
+check "that submission is in mosque A" "$($PSQL "select mosque_id from daily_submission where student_id='$STA' and submission_date='$TODAY'")" "$MA"
+check "teacher2 cannot submit for teacher A's student" "$(code -X POST $API/daily-challenge/submit -H "$(H $T2)" -H "$J" -d "{\"studentId\":\"$STA\",\"localDate\":\"$TODAY\",\"submissionData\":{}}")" 403
+# --- Daily challenge: points reach the student, one shield per missed day ---
+dc() { curl -s -X POST $API/daily-challenge/submit -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$STA\",\"localDate\":\"$1\",\"submissionData\":{}}"; }
+dccode() { code -X POST $API/daily-challenge/submit -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$STA\",\"localDate\":\"$1\",\"submissionData\":{}}"; }
+lastday "$(day -2)" 1 1
+XP0=$($PSQL "select total_xp from student where id='$STA'")
+WXP0=$($PSQL "select coalesce(sum(weekly_xp),0) from student_league where student_id='$STA'")
+R=$(dc "$TODAY")
+check "one missed day uses one shield and keeps the streak" "$(echo "$R" | jq -r '"\(.streak)|\(.shieldsUsed)|\(.streakShields)"')" "2|1|0"
+check "the student gets the challenge's points" "$($PSQL "select total_xp from student where id='$STA'")" "$((XP0 + $(echo "$R" | jq .xpEarned)))"
+check "the points count in the weekly league" "$($PSQL "select coalesce(sum(weekly_xp),0) from student_league where student_id='$STA'")" "$((WXP0 + $(echo "$R" | jq .xpEarned)))"
+check "the student's streak and shields are saved" "$($PSQL "select current_streak||'|'||streak_shields from student where id='$STA'")" "2|0"
+lastday "$(day -3)" 1 0
+check "two missed days with no shield start the streak again" "$(dc "$TODAY" | jq -r '"\(.streak)|\(.shieldsUsed)"')" "1|0"
+lastday "$(day -3)" 1 1
+check "two missed days with one shield start again and keep the shield" "$(dc "$TODAY" | jq -r '"\(.streak)|\(.shieldsUsed)|\(.streakShields)"')" "1|0|1"
+lastday "$(day -3)" 1 3
+check "two missed days with three shields use two" "$(dc "$TODAY" | jq -r '"\(.streak)|\(.shieldsUsed)|\(.streakShields)"')" "2|2|1"
+check "the teacher sees the shields left" "$(curl -s "$API/daily-challenge/student-info/$STA?localDate=$TODAY" -H "$(H $TA)" | jq -r '"\(.streakShields)|\(.hasSubmittedToday)"')" "1|true"
+check "the same day twice is refused" "$(dccode "$TODAY")" 400
+check "a date that isn't a date is refused" "$(dccode tomorrow)" 400
+check "a day that doesn't exist is refused" "$(dccode 2026-02-30)" 400
+check "an old day can't be filled in later" "$(dccode "$(day -5)")" 400
+check "a day ahead can't be recorded" "$(dccode "$(day +3)")" 400
+# A seventh day in a row unlocks the 7-day streak badge right away
+lastday "$(day -1)" 6 0
+$PSQL "update student set max_streak=6 where id='$STA'; delete from student_achievement where student_id='$STA' and achievement_id='91111111-1111-4111-a111-111111111111'" >/dev/null
+check "the seventh day recorded by the teacher" "$(dc "$TODAY" | jq .streak)" 7
+check "the 7-day streak badge unlocks with it" "$($PSQL "select count(*) from student_achievement where student_id='$STA' and achievement_id='91111111-1111-4111-a111-111111111111'")" 1
+lastday "$(day -1)" 5 2
+check "admin A resets the circle's streaks" "$(code -X POST $API/daily-challenge/campaigns/reset-streaks -H "$(H $AA)" -H "$J" -d "{\"circleId\":\"$CA\"}")" 201
+check "after an admin reset the teacher sees no streak" "$(curl -s "$API/daily-challenge/student-info/$STA?localDate=$TODAY" -H "$(H $TA)" | jq .currentStreak)" 0
+check "after an admin reset the streak starts again" "$(dc "$TODAY" | jq -r '"\(.streak)|\(.shieldsUsed)"')" "1|0"
+check "yesterday can't be filled in after the day has passed" "$(dc "$(day -1)" | jq -r .message)" "The daily challenge can only be recorded for today"
+$PSQL "update campaign set is_active=false where id='$CAMPA0'" >/dev/null
+check "a campaign that isn't running takes no new days" "$(code -X POST $API/daily-challenge/submit -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$STA\",\"campaignId\":\"$CAMPA0\",\"submissionData\":{}}")" 400
+check "a student can't record into it either" "$(code -X POST $API/student-portal/quests/submit -H "$(H $SA)" -H "$J" -d "{\"campaignId\":\"$CAMPA0\",\"submissionData\":{}}")" 400
+check "a campaign that isn't running shows no streak to the teacher" "$(curl -s "$API/daily-challenge/student-info/$STA?campaign=$CAMPA0" -H "$(H $TA)" | jq -r '"\(.currentStreak)|\(.hasSubmittedToday)"')" "0|false"
+$PSQL "update campaign set is_active=true where id='$CAMPA0'" >/dev/null
+ITSH=$(curl -s -X POST $API/gamification/admin/store-items -H "$(H $AA)" -H "$J" -d '{"name":"Shield","nameAr":"درع","type":"STREAK_SHIELD","xpCost":10,"rewardValue":"1","icon":"🛡️"}' | jq -r .id)
+$PSQL "update student set streak_shields=3, total_xp=total_xp+100 where id='$STA'" >/dev/null
+check "a student with the most shields can't buy another" "$(code -X POST $API/student-portal/store/$ITSH/purchase -H "$(H $SA)")" 400
+check "the store shows the shield as not buyable" "$(curl -s $API/student-portal/store -H "$(H $SA)" | jq -r --arg id "$ITSH" '.[]|select(.id==$id)|.canPurchase')" false
+$PSQL "update student set streak_shields=2 where id='$STA'" >/dev/null
+check "a student with room buys a shield" "$(code -X POST $API/student-portal/store/$ITSH/purchase -H "$(H $SA)")" 201
+check "the bought shield is added" "$($PSQL "select streak_shields from student where id='$STA'")" 3
+ITSH2=$(curl -s -X POST $API/gamification/admin/store-items -H "$(H $AA)" -H "$J" -d '{"name":"Two shields","nameAr":"درعان","type":"STREAK_SHIELD","xpCost":10,"rewardValue":"2","icon":"🛡️"}' | jq -r .id)
+$PSQL "update student set streak_shields=2 where id='$STA'" >/dev/null
+check "a two-shield pack doesn't fit with one shield of room" "$(code -X POST $API/student-portal/store/$ITSH2/purchase -H "$(H $SA)")" 400
+check "the two-shield pack shows as not buyable" "$(curl -s $API/student-portal/store -H "$(H $SA)" | jq -r --arg id "$ITSH2" '.[]|select(.id==$id)|.canPurchase')" false
+check "the shields stay as they were" "$($PSQL "select streak_shields from student where id='$STA'")" 2
+check "a shield pack must give 1 to 3 shields" "$(code -X POST $API/gamification/admin/store-items -H "$(H $AA)" -H "$J" -d '{"name":"Five","nameAr":"خمسة","type":"STREAK_SHIELD","xpCost":10,"rewardValue":"5","icon":"🛡️"}')" 400
+check "the student dashboard shows the streak the shields keep" "$(curl -s "$API/student-portal/dashboard?localDate=$TODAY" -H "$(H $SA)" | jq -r '"\(.currentStreak)|\(.hasSubmittedToday)"')" "1|true"
+# A row dated after today (saved by an older app) doesn't hold the shown streak up
+lastday "$(day -1)" 3 0
+$PSQL "insert into daily_submission(student_id,mosque_id,campaign_id,submission_date,submission_data,xp_earned,streak) values ('$STA','$MA','$CAMPA0','$(day +2)','{}',5,9)" >/dev/null
+check "a future-dated row doesn't change the dashboard streak" "$(curl -s "$API/student-portal/dashboard" -H "$(H $SA)" | jq .currentStreak)" 3
+check "a future-dated row doesn't change the teacher's view" "$(curl -s "$API/daily-challenge/student-info/$STA" -H "$(H $TA)" | jq .currentStreak)" 3
+check "the student's profile shows the same streak" "$(curl -s $API/auth/profile -H "$(H $SA)" | jq .user.currentStreak)" 3
+# The login bonus is once per mosque day
+$PSQL "update student set last_login_bonus_at=null where id='$STA'" >/dev/null
+check "the login bonus is given once a day" "$(curl -s -X POST $API/student-portal/claim-login-bonus -H "$(H $SA)" | jq .claimed)|$(curl -s -X POST $API/student-portal/claim-login-bonus -H "$(H $SA)" | jq .claimed)" "true|false"
+$PSQL "update student set last_login_bonus_at=now() - interval '2 days' where id='$STA'" >/dev/null
+check "a new day gives the login bonus again" "$(curl -s -X POST $API/student-portal/claim-login-bonus -H "$(H $SA)" | jq .claimed)" true
 check "teacher2 circle list hides teacher A's circle" "$(curl -s $API/daily-challenge/circles -H "$(H $T2)" | jq "[.[]|select(.id==\"$CA\")]|length")" 0
 check "admin A circle list shows teacher A's circle" "$(curl -s $API/daily-challenge/circles -H "$(H $AA)" | jq "[.[]|select(.id==\"$CA\")]|length")" 1
 check "teacher2 cannot list teacher A's circle students" "$(code $API/daily-challenge/students/$CA -H "$(H $T2)")" 403
@@ -309,7 +382,6 @@ check "teacher2 cannot read teacher A's student info" "$(code $API/daily-challen
 check "teacher2 cannot read teacher A's submission" "$(code $API/daily-challenge/submission/$SUBA -H "$(H $T2)")" 403
 check "teacher A reads own circle's weekly board" "$(code "$API/daily-challenge/submissions/weekly?circleId=$CA&startDate=$WK" -H "$(H $TA)")" 200
 check "examiner cannot use the daily challenge" "$(code $API/daily-challenge/active-campaign -H "$(H $EXA)")" 403
-check "that submission is in mosque A" "$($PSQL "select mosque_id from daily_submission where student_id='$STA' and submission_date='2031-01-02'")" "$MA"
 check "admin B leaderboard ignores ?mosqueId and hides A" "$(curl -s "$API/daily-challenge/leaderboard?mosqueId=$MA" -H "$(H $AB)" | jq "[.students[]|select(.studentId==\"$STA\")]|length")" 0
 check "admin A leaderboard shows own student" "$(curl -s $API/daily-challenge/leaderboard -H "$(H $AA)" | jq "[.students[]|select(.studentId==\"$STA\")]|length")" 1
 
@@ -338,8 +410,8 @@ curl -s -o /dev/null -X PUT $API/admin/campaigns/$NCA -H "$(H $AA)" -H "$J" -d "
 check "update cannot move a campaign to another mosque" "$($PSQL "select title||'|'||mosque_id from campaign where id='$NCA'")" "A extra 2|$MA"
 check "admin B active campaign is B's" "$(curl -s $API/daily-challenge/active-campaign -H "$(H $AB)" | jq -r .campaignId)" "$CAMPB"
 check "admin A active campaign is A's" "$(curl -s $API/daily-challenge/active-campaign -H "$(H $AA)" | jq -r .campaignId)" "$CAMPA"
-check "admin B cannot submit into A's campaign" "$(code -X POST $API/daily-challenge/submit -H "$(H $AB)" -H "$J" -d "{\"studentId\":\"$STB\",\"campaignId\":\"$CAMPA\",\"localDate\":\"2031-01-03\",\"submissionData\":{}}")" 404
-check "admin B submits for own student into B's campaign" "$(curl -s -X POST $API/daily-challenge/submit -H "$(H $AB)" -H "$J" -d "{\"studentId\":\"$STB\",\"localDate\":\"2031-01-03\",\"submissionData\":{}}" | jq -r '.campaignId+"|"+(.xpEarned|tostring)')" "$CAMPB|7"
+check "admin B cannot submit into A's campaign" "$(code -X POST $API/daily-challenge/submit -H "$(H $AB)" -H "$J" -d "{\"studentId\":\"$STB\",\"campaignId\":\"$CAMPA\",\"localDate\":\"$TODAY\",\"submissionData\":{}}")" 404
+check "admin B submits for own student into B's campaign" "$(curl -s -X POST $API/daily-challenge/submit -H "$(H $AB)" -H "$J" -d "{\"studentId\":\"$STB\",\"localDate\":\"$TODAY\",\"submissionData\":{}}" | jq -r '.campaignId+"|"+(.xpEarned|tostring)')" "$CAMPB|7"
 check "admin B cannot export A's campaign" "$(code "$API/daily-challenge/export/excel?campaign=$CAMPA&startDate=2020-01-01&endDate=2040-01-01" -H "$(H $AB)")" 404
 check "student B portal shows B's campaign" "$(curl -s $API/student-portal/quests/today -H "$(H $SB)" | jq -r .campaignId)" "$CAMPB"
 check "student A portal shows A's campaign" "$(curl -s $API/student-portal/quests/today -H "$(H $SA)" | jq -r .campaignId)" "$CAMPA"
@@ -405,18 +477,23 @@ check "admin cancels the mug" "$(code -X PATCH $API/gamification/admin/fulfillme
 check "cancelled mug back in stock" "$($PSQL "select stock from store_item where id='$ITS'")" 1
 check "store shows the mug can be bought again" "$(curl -s $API/student-portal/store -H "$(H $SA)" | jq -r ".[]|select(.id==\"$ITS\")|.canPurchase")" true
 check "student can buy the mug again" "$(code -X POST $API/student-portal/store/$ITS/purchase -H "$(H $SA)")" 201
-# A shield used during a daily-challenge submit is spent once and the XP is kept
-$PSQL "update student set total_xp=500, current_level=50, current_streak=5, streak_shields=2 where id='$STA'" >/dev/null
-SUB=$(curl -s -X POST $API/student-portal/quests/submit -H "$(H $SA)" -H "$J" -d '{"localDate":"2032-06-10","submissionData":{}}')
-check "submit after a missed day uses a shield" "$(echo "$SUB" | jq -r '.shieldUsed|tostring')" true
-check "shield spent once, streak kept, XP added" "$($PSQL "select streak_shields||'|'||current_streak||'|'||total_xp from student where id='$STA'")" "1|6|$((500+$(echo "$SUB" | jq -r .earnedXp)))"
-for i in 1 2; do curl -s -o /dev/null -w '%{http_code}\n' -X POST $API/student-portal/quests/submit -H "$(H $SA)" -H "$J" -d '{"localDate":"2032-07-01","submissionData":{}}' & done > $TMP/dsub_codes; wait
+lastday "$(day -10)" 1 0
+for i in 1 2; do curl -s -o /dev/null -w '%{http_code}\n' -X POST $API/student-portal/quests/submit -H "$(H $SA)" -H "$J" -d "{\"localDate\":\"$TODAY\",\"submissionData\":{}}" & done > $TMP/dsub_codes; wait
 check "double-tap submit: one saved, one told it is done" "$(sort $TMP/dsub_codes | tr '\n' ' ')" "201 400 "
+# A shield used during a daily-challenge submit is spent once and the XP is kept.
+lastday "$(day -2)" 2 2
+$PSQL "update student set total_xp=500, current_level=50 where id='$STA'" >/dev/null
+SUB=$(curl -s -X POST $API/student-portal/quests/submit -H "$(H $SA)" -H "$J" -d "{\"localDate\":\"$TODAY\",\"submissionData\":{}}")
+check "submit after a missed day uses a shield" "$(echo "$SUB" | jq -r '"\(.shieldUsed)|\(.shieldsUsed)"')" "true|1"
+check "shield spent once, streak kept, XP added" "$($PSQL "select streak_shields||'|'||current_streak||'|'||total_xp from student where id='$STA'")" "1|3|$((500+$(echo "$SUB" | jq -r .earnedXp)))"
+check "a student can't record an old day either" "$(code -X POST $API/student-portal/quests/submit -H "$(H $SA)" -H "$J" -d "{\"localDate\":\"$(day -5)\",\"submissionData\":{}}")" 400
 # An admin lowering a submission's XP takes the XP back but never the level
-DSID=$($PSQL "select id from daily_submission where student_id='$STA' and submission_date='2032-06-10'")
+DSID=$($PSQL "select id from daily_submission where student_id='$STA' and submission_date='$TODAY'")
 $PSQL "update daily_submission set xp_earned=40 where id='$DSID'; update student set total_xp=1000, current_level=50 where id='$STA'" >/dev/null
+WXP1=$($PSQL "select coalesce((select weekly_xp from student_league where student_id='$STA' order by week_start desc limit 1),0)")
 check "admin lowers a submission's XP" "$(code -X PATCH $API/daily-challenge/submissions/$DSID -H "$(H $AA)" -H "$J" -d '{"xpEarned":10}')" 200
 check "XP goes down by the difference, level stays" "$($PSQL "select total_xp||'|'||current_level from student where id='$STA'")" "970|50"
+check "the weekly league goes down by the same difference" "$($PSQL "select coalesce((select weekly_xp from student_league where student_id='$STA' order by week_start desc limit 1),0)")" "$(( WXP1 >= 30 ? WXP1 - 30 : 0 ))"
 # Editing a student's profile or login writes only those fields
 $PSQL "update student set total_xp=777, total_points=55 where id='$STA'" >/dev/null
 check "teacher edits own student's profile" "$(curl -s -X PATCH $API/students/$STA -H "$(H $TA)" -H "$J" -d '{"notes":"e2e note"}' | jq -r '.notes+"|"+(.totalXp|tostring)')" "e2e note|777"

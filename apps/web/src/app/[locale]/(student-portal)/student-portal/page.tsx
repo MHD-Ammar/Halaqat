@@ -35,6 +35,7 @@ import { RecitationRewardModal } from "./_components/RecitationRewardModal";
 import { RewardChests } from "./_components/RewardChests";
 import { StreakCalendar } from "./_components/StreakCalendar";
 import { StreakMultiplierBadge } from "./_components/StreakMultiplierBadge";
+import { StreakShieldIndicator } from "./_components/StreakShieldIndicator";
 import { StudentAvatarCard } from "./_components/StudentAvatarCard";
 import { XpProgressBar } from "./_components/XpProgressBar";
 
@@ -281,6 +282,13 @@ export default function StudentPortalPage() {
       )}
       {dashboardData && (
         <StreakCalendar streakCalendar={dashboardData.streakCalendar} />
+      )}
+      {dashboardData && (
+        <StreakShieldIndicator
+          shields={dashboardData.streakShields}
+          maxShields={dashboardData.maxStreakShields}
+          lastShieldUsedAt={dashboardData.lastShieldUsedAt}
+        />
       )}
 
       {/* Daily Quest CTA - Full Width Focus */}

@@ -31,6 +31,7 @@ import { RegisterDto } from "./dto/register.dto";
 import { StudentLoginDto } from "./dto/student-login.dto";
 import { JwtAuthGuard } from "./guards/jwt-auth.guard";
 import { RolesGuard } from "./guards/roles.guard";
+import { standingStreakNow } from "../daily-challenge/daily-streak";
 import { StudentsService } from "../students/students.service";
 import { ChangePasswordDto } from "../users/dto/change-password.dto";
 import { UpdateProfileDto } from "../users/dto/update-profile.dto";
@@ -149,7 +150,8 @@ export class AuthController {
           username: student.username,
           totalXp: student.totalXp,
           currentLevel: student.currentLevel,
-          currentStreak: student.currentStreak,
+          // The same streak the dashboard shows (shields and resets included)
+          currentStreak: await standingStreakNow(this.studentsService.getRepository().manager, student),
           maxStreak: student.maxStreak,
           mosqueId: student.mosqueId,
         },

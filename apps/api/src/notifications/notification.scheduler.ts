@@ -1,10 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 
 import { PushSubscription } from './entities/push-subscription.entity';
 import { NotificationService } from './notification.service';
+import { mosqueToday, standingStreakNow } from '../daily-challenge/daily-streak';
+import { Campaign } from '../daily-challenge/entities/campaign.entity';
 import { DailySubmission } from '../daily-challenge/entities/daily-submission.entity';
 import { Student } from '../students/entities/student.entity';
 
@@ -20,74 +22,80 @@ export class NotificationScheduler {
     private readonly studentRepo: Repository<Student>,
   ) {}
 
-  @Cron('0 18 * * *', { timeZone: 'Asia/Riyadh' })
-  async sendStreakRiskReminders() {
-    this.logger.log('Running streak risk reminders...');
-    const today = new Date().toISOString().split('T')[0]!;
-
-    // Find active subscriptions
+  /**
+   * Students with notifications on who haven't recorded their mosque's today
+   * in its running campaign yet (each mosque's day follows its own time zone).
+   * A mosque with no running campaign has nothing to remind about.
+   */
+  private async subscribedWithoutToday(): Promise<{ student: Student; today: string }[]> {
     const activeSubs = await this.pushSubRepo.createQueryBuilder('sub')
       .where('sub.is_active = true')
       .select('sub.student_id', 'studentId')
       .distinct(true)
-      .getRawMany();
+      .getRawMany<{ studentId: string }>();
+    if (activeSubs.length === 0) return [];
 
-    if (activeSubs.length === 0) return;
+    const manager = this.studentRepo.manager;
+    const students = await this.studentRepo.find({
+      where: { id: In(activeSubs.map((s) => s.studentId)) },
+      select: ['id', 'mosqueId', 'streakShields'],
+    });
+    const dayByMosque = new Map<string, { today: string; campaignId: string | null }>();
+    const pending: { student: Student; today: string }[] = [];
+    for (const student of students) {
+      let day = dayByMosque.get(student.mosqueId);
+      if (!day) {
+        const campaign = await manager.findOne(Campaign, {
+          where: { mosqueId: student.mosqueId, isActive: true },
+          select: ['id'],
+        });
+        day = { today: await mosqueToday(manager, student.mosqueId), campaignId: campaign?.id ?? null };
+        dayByMosque.set(student.mosqueId, day);
+      }
+      if (!day.campaignId) continue;
+      const done = await manager.exists(DailySubmission, {
+        where: { studentId: student.id, campaignId: day.campaignId, submissionDate: day.today },
+      });
+      if (!done) pending.push({ student, today: day.today });
+    }
+    return pending;
+  }
 
-    const studentIds = activeSubs.map(s => s.studentId);
-    
-    // Check students with streak > 0 who haven't submitted today
-    const atRiskStudents = await this.studentRepo.createQueryBuilder('st')
-      .leftJoin(DailySubmission, 'sub', 'sub.student_id = st.id AND sub.submission_date = :today', { today })
-      .where('st.id IN (:...studentIds)', { studentIds })
-      .andWhere('st.current_streak > 0')
-      .andWhere('sub.id IS NULL')
-      .getMany();
+  @Cron('0 18 * * *', { timeZone: 'Asia/Riyadh' })
+  async sendStreakRiskReminders() {
+    this.logger.log('Running streak risk reminders...');
 
-    if (atRiskStudents.length === 0) return;
+    // Only students whose streak still stands (shields included) can lose it
+    const idsToNotify: string[] = [];
+    for (const { student, today } of await this.subscribedWithoutToday()) {
+      if ((await standingStreakNow(this.studentRepo.manager, student, today)) > 0) {
+        idsToNotify.push(student.id);
+      }
+    }
+    if (idsToNotify.length === 0) return;
 
-    const idsToNotify = atRiskStudents.map(s => s.id);
-    
     await this.notificationService.sendBulkNotification(idsToNotify, {
       title: 'تنبيه السلسلة! 🔥',
       body: 'سلسلتك في خطر! باقي بضع ساعات لإتمام ورد اليوم والحفاظ على سلسلتك.',
       data: { url: '/student-portal' },
     });
-    
+
     this.logger.log(`Sent streak reminders to ${idsToNotify.length} students.`);
   }
 
   @Cron('0 16 * * *', { timeZone: 'Asia/Riyadh' })
   async sendDailyQuestReminder() {
     this.logger.log('Running daily quest reminders...');
-    const today = new Date().toISOString().split('T')[0]!;
 
-    const activeSubs = await this.pushSubRepo.createQueryBuilder('sub')
-      .where('sub.is_active = true')
-      .select('sub.student_id', 'studentId')
-      .distinct(true)
-      .getRawMany();
+    const idsToNotify = (await this.subscribedWithoutToday()).map(({ student }) => student.id);
+    if (idsToNotify.length === 0) return;
 
-    if (activeSubs.length === 0) return;
-
-    const studentIds = activeSubs.map(s => s.studentId);
-    
-    const pendingStudents = await this.studentRepo.createQueryBuilder('st')
-      .leftJoin(DailySubmission, 'sub', 'sub.student_id = st.id AND sub.submission_date = :today', { today })
-      .where('st.id IN (:...studentIds)', { studentIds })
-      .andWhere('sub.id IS NULL')
-      .getMany();
-
-    if (pendingStudents.length === 0) return;
-
-    const idsToNotify = pendingStudents.map(s => s.id);
-    
     await this.notificationService.sendBulkNotification(idsToNotify, {
       title: 'ورد اليوم 📖',
       body: 'لم تكمل ورد اليوم بعد! هل أنت مستعد لإنجازه الآن؟',
       data: { url: '/student-portal' },
     });
-    
+
     this.logger.log(`Sent daily reminders to ${idsToNotify.length} students.`);
   }
 

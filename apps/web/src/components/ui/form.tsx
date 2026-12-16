@@ -2,6 +2,7 @@
 
 import * as LabelPrimitive from "@radix-ui/react-label"
 import { Slot } from "@radix-ui/react-slot"
+import { useTranslations } from "next-intl"
 import * as React from "react"
 import {
   Controller,
@@ -142,12 +143,27 @@ const FormDescription = React.forwardRef<
 })
 FormDescription.displayName = "FormDescription"
 
+/**
+ * Turns a form error into text for the user. Schemas give a key from the
+ * Validation messages ("required", "minOne"...), which is translated here;
+ * forms that already pass translated text (setError with t(...)) keep it;
+ * an error with no message gets a general translated one.
+ */
+function useValidationMessage() {
+  const tv = useTranslations("Validation")
+  return (message: string | undefined) => {
+    if (!message) return tv("invalid")
+    return tv.has(message) ? tv(message) : message
+  }
+}
+
 const FormMessage = React.forwardRef<
   HTMLParagraphElement,
   React.HTMLAttributes<HTMLParagraphElement>
 >(({ className, children, ...props }, ref) => {
   const { error, formMessageId } = useFormField()
-  const body = error ? String(error?.message ?? "") : children
+  const validationMessage = useValidationMessage()
+  const body = error ? validationMessage(error.message ? String(error.message) : undefined) : children
 
   if (!body) {
     return null
@@ -175,4 +191,5 @@ export {
   FormDescription,
   FormMessage,
   FormField,
+  useValidationMessage,
 }

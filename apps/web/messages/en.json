@@ -685,8 +685,9 @@
     "closeToNextLevel": "You are very close!",
     "levelProgress": "Level Progress",
     "xpRemaining": "{xp} XP remaining for level {nextLevel}!",
-    "shieldUsed": "🛡️ Today's shield was used to protect your streak!",
-    "shieldInfo": "Get a new shield to protect your streak at 7, 14, 21 days.",
+    "shieldUsed": "🛡️ A shield was used to protect your streak!",
+    "shieldInfo": "Each shield covers one missed day. You get one at 7, 14, 21 and 30 days, or you can buy one in the store.",
+    "shieldsTitle": "Streak shields: {count} of {max}",
     "multiplierThresholdInfo": "Keep a 3-day streak to activate the multiplier!",
     "nextMultiplierInfo": "{days} days left for the next multiplier!",
     "maxMultiplierReached": "You reached the max multiplier! 🚀",
@@ -779,7 +780,11 @@
       "circle_star": "Circle Star",
       "quran_champion": "Quran Champion",
       "legend": "Legend"
-    }
+    },
+    "shieldToastTitle": "🛡️ Your streak is safe!",
+    "shieldsUsedToast": "{count, plural, one {One shield was} other {# shields were}} used for the days you missed, {left} left.",
+    "shieldEarnedToastTitle": "🎉 You earned a new shield!",
+    "shieldEarnedToast": "You now have {count} of {max} shields."
   },
   "Exams": {
     "title": "Exams",
@@ -1352,5 +1357,41 @@
     "review": "Review",
     "latest": "Latest",
     "noMistakes": "No mistakes — Masha'Allah 🌟"
+  },
+  "DailyChallengeForm": {
+    "chooseCircle": "Choose a circle",
+    "loading": "Loading...",
+    "noCircles": "No circles are available to you.",
+    "chooseStudent": "Choose a student",
+    "searchStudent": "Search for a student...",
+    "loadingStudents": "Loading names...",
+    "checkStudent": "Make sure you picked the right student before recording points.",
+    "successTitle": "Recorded",
+    "successText": "Today's challenge was recorded for {name}.",
+    "points": "+{xp} points",
+    "currentStreak": "Current streak",
+    "streak": "Streak",
+    "days": "{count, plural, one {# day} other {# days}}",
+    "shieldsUsed": "{count, plural, one {One shield was} other {# shields were}} used to keep the streak, {left} left.",
+    "shieldEarned": "The student earned a new shield and now has {left}.",
+    "shieldsLeft": "{count, plural, =0 {No shields} one {One shield} other {# shields}}",
+    "nextStudent": "Next student",
+    "leaderboard": "See the leaderboard",
+    "alreadyRecorded": "Today's challenge is already recorded for this student.",
+    "anotherStudent": "Another student",
+    "loadingChallenge": "Loading today's challenge...",
+    "noCampaign": "No campaign is active right now. An admin can turn one on from the campaigns page.",
+    "submitFailed": "The challenge wasn't recorded"
+  },
+  "Validation": {
+    "invalid": "This value isn't valid",
+    "required": "This field is required",
+    "minZero": "Must be 0 or more",
+    "minOne": "Must be 1 or more",
+    "passwordMin": "The password needs at least 6 characters",
+    "minOneRow": "Add at least one row",
+    "minOneColumn": "Add at least one column",
+    "minOneOption": "Add at least one option",
+    "categoryRequired": "Choose a category for this kind of goal"
   }
 }

@@ -23,6 +23,7 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  useValidationMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import {
@@ -40,15 +41,15 @@ import type { Campaign, CreateCampaignDto } from "@/types/campaign";
 // ─── Zod Schemas (matches FormQuestion from ChallengeConfig) ─────────────────
 
 const columnOptionSchema = z.object({
-  label: z.string().min(1, "Required"),
-  value: z.string().min(1, "Required"),
+  label: z.string().min(1, "required"),
+  value: z.string().min(1, "required"),
   xp: z.coerce.number(),
 });
 
 const questionSchema = z
   .object({
     id: z.string().optional(),
-    title: z.string().min(1, "Required"),
+    title: z.string().min(1, "required"),
     description: z.string().optional(),
     type: z.enum(["BOOLEAN", "NUMBER", "GRID", "SELECT"]),
     // BOOLEAN
@@ -67,29 +68,29 @@ const questionSchema = z
   })
   .superRefine((data, ctx) => {
     if (data.type === "BOOLEAN") {
-      if (data.xpYes === undefined) ctx.addIssue({ code: "custom", path: ["xpYes"], message: "Required for BOOLEAN" });
-      if (data.xpNo === undefined) ctx.addIssue({ code: "custom", path: ["xpNo"], message: "Required for BOOLEAN" });
+      if (data.xpYes === undefined) ctx.addIssue({ code: "custom", path: ["xpYes"], message: "required" });
+      if (data.xpNo === undefined) ctx.addIssue({ code: "custom", path: ["xpNo"], message: "required" });
     }
     if (data.type === "GRID") {
       if (!data.rows || data.rows.length === 0)
-        ctx.addIssue({ code: "custom", path: ["rows"], message: "At least one row required" });
+        ctx.addIssue({ code: "custom", path: ["rows"], message: "minOneRow" });
       if (!data.columns || data.columns.length === 0)
-        ctx.addIssue({ code: "custom", path: ["columns"], message: "At least one column required" });
+        ctx.addIssue({ code: "custom", path: ["columns"], message: "minOneColumn" });
     }
     if (data.type === "SELECT") {
       if (!data.options || data.options.length === 0)
-        ctx.addIssue({ code: "custom", path: ["options"], message: "At least one option required" });
+        ctx.addIssue({ code: "custom", path: ["options"], message: "minOneOption" });
     }
     if (data.type === "NUMBER") {
       if (data.multiplier === undefined || data.multiplier < 0)
-        ctx.addIssue({ code: "custom", path: ["multiplier"], message: "Multiplier required" });
+        ctx.addIssue({ code: "custom", path: ["multiplier"], message: "required" });
     }
   });
 
 const formSchema = z.object({
-  title: z.string().min(2, "Required"),
-  startDate: z.string().min(1, "Required"),
-  endDate: z.string().min(1, "Required"),
+  title: z.string().min(2, "required"),
+  startDate: z.string().min(1, "required"),
+  endDate: z.string().min(1, "required"),
   isActive: z.boolean(),
   submittedXp: z.coerce.number().min(0),
   formConfig: z.array(questionSchema),
@@ -385,6 +386,7 @@ interface QuestionBlockProps {
 }
 
 function QuestionBlock({ form, index, fieldsLength, onMoveUp, onMoveDown, onRemove, t }: QuestionBlockProps) {
+  const validationMessage = useValidationMessage();
   const typeValue = form.watch(`formConfig.${index}.type`);
 
   // Rows stored as { value: string }[] for useFieldArray compatibility
@@ -405,6 +407,13 @@ function QuestionBlock({ form, index, fieldsLength, onMoveUp, onMoveDown, onRemo
 
   const isGrid = typeValue === "GRID";
   const isSelect = typeValue === "SELECT";
+
+  // A list with nothing in it has its error on the list itself, not on a field
+  const listErrors = form.formState.errors.formConfig?.[index];
+  const listError = (key: "rows" | "columns" | "options") => {
+    const message = (listErrors?.[key] as { message?: string } | undefined)?.message;
+    return message ? <p className="text-sm font-medium text-destructive">{validationMessage(message)}</p> : null;
+  };
 
   // Ensure rows/columns/options exist when switching to GRID/SELECT
   const ensureNestedArrays = () => {
@@ -641,6 +650,7 @@ function QuestionBlock({ form, index, fieldsLength, onMoveUp, onMoveDown, onRemo
               <Plus className="mr-2 h-3 w-3" />
               {t("addRow")}
             </Button>
+            {listError("rows")}
           </div>
 
           <h4 className="text-sm font-medium">{t("gridColumns")}</h4>
@@ -700,6 +710,7 @@ function QuestionBlock({ form, index, fieldsLength, onMoveUp, onMoveDown, onRemo
               <Plus className="mr-2 h-3 w-3" />
               {t("addColumn")}
             </Button>
+            {listError("columns")}
           </div>
         </div>
       )}
@@ -763,6 +774,7 @@ function QuestionBlock({ form, index, fieldsLength, onMoveUp, onMoveDown, onRemo
               <Plus className="mr-2 h-3 w-3" />
               {t("addOption")}
             </Button>
+            {listError("options")}
           </div>
         </div>
       )}

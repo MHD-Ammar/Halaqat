@@ -3,7 +3,7 @@
  *
  * Payload for submitting daily quests with form data
  */
-import { IsNotEmpty, IsObject, IsOptional, IsString } from "class-validator";
+import { IsNotEmpty, IsObject, IsOptional, IsString, Matches } from "class-validator";
 
 export class SubmitStudentQuestDto {
   /**
@@ -23,10 +23,11 @@ export class SubmitStudentQuestDto {
   campaignId?: string;
 
   /**
-   * Local date string (YYYY-MM-DD) for handling timezones
-   * If not provided, server uses current UTC date
+   * Optional date (YYYY-MM-DD). The day is always the mosque's today (its
+   * time zone); any other date is refused, so clients can leave it out.
    */
   @IsString()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: "localDate must be a date like 2026-03-10" })
   @IsOptional()
   localDate?: string;
 }

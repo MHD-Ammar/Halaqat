@@ -685,8 +685,9 @@
     "closeToNextLevel": "أنت قريب جداً!",
     "levelProgress": "تقدم المستوى",
     "xpRemaining": "باقي {xp} نقطة للمستوى {nextLevel}!",
-    "shieldUsed": "🛡️ تم استخدام درع اليوم لحماية سلسلتك!",
-    "shieldInfo": "تحصل على درع جديد لحماية سلسلتك عند بلوغ ٧، ١٤، ٢١ أيام.",
+    "shieldUsed": "🛡️ استُخدم درع لحماية سلسلتك!",
+    "shieldInfo": "كل درع يحمي سلسلتك يوماً واحداً تغيب فيه. تحصل على درع عند بلوغ ٧ و١٤ و٢١ و٣٠ يوماً، أو تشتريه من المتجر.",
+    "shieldsTitle": "دروع السلسلة: {count} من {max}",
     "multiplierThresholdInfo": "حافظ على سلسلة ٣ أيام لتفعيل المضاعف!",
     "nextMultiplierInfo": "باقي {days} أيام للمضاعف التالي!",
     "maxMultiplierReached": "وصلت للحد الأقصى للمضاعف! 🚀",
@@ -779,7 +780,11 @@
       "circle_star": "نجم الحلقة",
       "quran_champion": "بطل القرآن",
       "legend": "أسطورة الحفظ"
-    }
+    },
+    "shieldToastTitle": "🛡️ سلسلتك محمية!",
+    "shieldsUsedToast": "{count, plural, one {استُخدم درع واحد} two {استُخدم درعان} other {استُخدم # دروع}} عن الأيام التي غبت فيها، وبقي معك {left}.",
+    "shieldEarnedToastTitle": "🎉 حصلت على درع جديد!",
+    "shieldEarnedToast": "معك الآن {count} من {max} دروع."
   },
   "Exams": {
     "title": "الاختبارات",
@@ -1352,5 +1357,41 @@
     "review": "مراجعة",
     "latest": "الأحدث",
     "noMistakes": "بدون أخطاء — ما شاء الله 🌟"
+  },
+  "DailyChallengeForm": {
+    "chooseCircle": "اختر الحلقة",
+    "loading": "جاري التحميل...",
+    "noCircles": "لا توجد حلقات متاحة لك.",
+    "chooseStudent": "اختر الطالب",
+    "searchStudent": "ابحث عن اسم الطالب...",
+    "loadingStudents": "جاري تحميل الأسماء...",
+    "checkStudent": "تأكد من اختيار الطالب الصحيح قبل تسجيل النقاط.",
+    "successTitle": "تم التسجيل",
+    "successText": "سُجّل تحدي اليوم لـ{name}.",
+    "points": "+{xp} نقطة",
+    "currentStreak": "التتابع الحالي",
+    "streak": "التتابع",
+    "days": "{count, plural, =0 {٠ يوم} one {يوم واحد} two {يومان} few {# أيام} other {# يوماً}}",
+    "shieldsUsed": "{count, plural, one {استُخدم درع واحد} two {استُخدم درعان} other {استُخدم # دروع}} لحماية التتابع، وبقي {left}.",
+    "shieldEarned": "حصل الطالب على درع جديد، وصار معه {left}.",
+    "shieldsLeft": "{count, plural, =0 {لا يملك دروعاً} one {معه درع واحد} two {معه درعان} other {معه # دروع}}",
+    "nextStudent": "الطالب التالي",
+    "leaderboard": "شاهد الترتيب",
+    "alreadyRecorded": "تحدي اليوم مسجّل لهذا الطالب من قبل.",
+    "anotherStudent": "طالب آخر",
+    "loadingChallenge": "جاري تحميل التحدي اليومي...",
+    "noCampaign": "لا توجد حملة نشطة حالياً. يمكن للمشرف تفعيل حملة من صفحة الحملات.",
+    "submitFailed": "لم يُسجَّل التحدي"
+  },
+  "Validation": {
+    "invalid": "القيمة غير صحيحة",
+    "required": "هذا الحقل مطلوب",
+    "minZero": "يجب أن تكون القيمة ٠ أو أكثر",
+    "minOne": "يجب أن تكون القيمة ١ أو أكثر",
+    "passwordMin": "كلمة المرور ٦ أحرف على الأقل",
+    "minOneRow": "أضف صفاً واحداً على الأقل",
+    "minOneColumn": "أضف عموداً واحداً على الأقل",
+    "minOneOption": "أضف خياراً واحداً على الأقل",
+    "categoryRequired": "اختر الفئة لهذا النوع من الشروط"
   }
 }

@@ -17,6 +17,7 @@ export interface ChallengeStudentInfo {
   id: string;
   name: string;
   currentStreak: number;
+  streakShields: number;
   lastSubmissionDate: string | null;
   hasSubmittedToday: boolean;
 }
@@ -26,7 +27,8 @@ export interface SubmitChallengeDto {
   campaignKey?: string;
   campaignId?: string;
   submissionData: Record<string, unknown>;
-  localDate: string;
+  /** Optional: the server decides the day from the mosque's time zone */
+  localDate?: string;
 }
 
 export interface ChallengeLeaderboardEntry {
@@ -39,6 +41,10 @@ export interface ChallengeLeaderboardEntry {
 export interface SubmitChallengeResponse {
   xpEarned: number;
   streak: number;
+  /** Shields used to cover missed days (one per day) */
+  shieldsUsed: number;
+  shieldEarned: boolean;
+  streakShields: number;
 }
 
 export interface CircleAverage {

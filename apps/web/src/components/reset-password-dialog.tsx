@@ -29,7 +29,7 @@ import { toast } from "@/hooks/use-toast";
 import { useResetPassword, type User } from "@/hooks/use-users";
 
 const resetPasswordSchema = z.object({
-  password: z.string().min(6, "Password must be at least 6 characters"),
+  password: z.string().min(6, "passwordMin"),
 });
 
 type ResetPasswordFormData = z.infer<typeof resetPasswordSchema>;

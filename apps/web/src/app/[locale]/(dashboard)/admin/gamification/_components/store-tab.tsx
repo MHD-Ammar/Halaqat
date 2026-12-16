@@ -36,14 +36,14 @@ import { useAdminStoreItems, useCreateStoreItem, useUpdateStoreItem, useDeleteSt
 import { useToast } from "@/hooks/use-toast";
 
 const storeItemSchema = z.object({
-  name: z.string().min(2, "Name is required"),
-  nameAr: z.string().min(2, "Arabic name is required"),
+  name: z.string().min(2, "required"),
+  nameAr: z.string().min(2, "required"),
   description: z.string().optional().nullable(),
   descriptionAr: z.string().optional().nullable(),
   type: z.nativeEnum(StoreItemType),
-  xpCost: z.number().min(0, "XP cost must be at least 0"),
-  rewardValue: z.string().min(1, "Reward value is required"),
-  icon: z.string().min(1, "Icon is required"),
+  xpCost: z.number().min(0, "minZero"),
+  rewardValue: z.string().min(1, "required"),
+  icon: z.string().min(1, "required"),
   isActive: z.boolean(),
   minLevel: z.number().min(1),
   maxPerStudent: z.number().nullable().optional(),

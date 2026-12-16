@@ -187,6 +187,29 @@ export class LeagueService {
     await this.studentLeagueRepo.increment({ id: league.id }, "weeklyXp", xpAmount);
   }
 
+  /**
+   * Moves this week's league XP by a correction to XP that was earned this
+   * week (never below 0). XP earned in an earlier week is left as it was,
+   * since that week's league is already settled. `earnedOn` is the UTC day
+   * the XP was given (YYYY-MM-DD), matching the UTC weeks leagues run on.
+   */
+  async correctWeeklyXp(studentId: string, xpDelta: number, earnedOn: string): Promise<void> {
+    if (xpDelta === 0) return;
+    const weekStart = this.toDateOnly(this.getUtcWeekStart(new Date()));
+    if (this.toDateOnly(this.getUtcWeekStart(new Date(`${earnedOn}T00:00:00Z`))) !== weekStart) return;
+    if (xpDelta > 0) {
+      await this.addWeeklyXp(studentId, xpDelta);
+      return;
+    }
+    await this.studentLeagueRepo
+      .createQueryBuilder()
+      .update()
+      .set({ weeklyXp: () => "GREATEST(weekly_xp - :drop, 0)" })
+      .setParameter("drop", -xpDelta)
+      .where("student_id = :studentId AND week_start = :weekStart", { studentId, weekStart })
+      .execute();
+  }
+
   async getLeagueLeaderboard(studentId: string, mosqueId: string): Promise<LeagueLeaderboardResponse> {
     const myLeague = await this.getOrCreateWeeklyLeague(studentId, mosqueId);
 

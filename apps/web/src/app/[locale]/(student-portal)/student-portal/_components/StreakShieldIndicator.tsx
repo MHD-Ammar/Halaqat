@@ -34,6 +34,7 @@ export function StreakShieldIndicator({
 
   return (
     <div className="flex w-full flex-col items-center space-y-2 rounded-[2rem] bg-card p-4 shadow-sm border mt-4">
+      <p className="text-sm font-bold">{t("shieldsTitle", { count: shields, max: maxShields })}</p>
       <div className="flex items-center gap-3">
         {shieldArray.map((_, index) => {
           const isOwned = index < shields;

@@ -44,10 +44,10 @@ import { ConfigRowActions } from "./config-row-actions";
 const REWARD_TYPES: RewardType[] = ["BONUS_XP", "AVATAR_FRAME", "TITLE"];
 
 const milestoneSchema = z.object({
-  targetLevel: z.number().min(1, "Target Level must be at least 1"),
-  title: z.string().min(2, "Title is required"),
+  targetLevel: z.number().min(1, "minOne"),
+  title: z.string().min(2, "required"),
   rewardType: z.enum(["BONUS_XP", "AVATAR_FRAME", "TITLE"] as const),
-  rewardValue: z.string().min(1, "Reward Value is required"),
+  rewardValue: z.string().min(1, "required"),
 });
 
 type MilestoneFormValues = z.infer<typeof milestoneSchema>;

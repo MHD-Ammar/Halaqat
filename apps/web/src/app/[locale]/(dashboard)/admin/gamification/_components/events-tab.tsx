@@ -27,15 +27,15 @@ import { useAdminEvents, useCreateEvent, useUpdateEvent, useDeleteEvent, type Se
 import { useToast } from "@/hooks/use-toast";
 
 const eventSchema = z.object({
-  name: z.string().min(2, "Name is required"),
-  nameAr: z.string().min(2, "Arabic Name is required"),
+  name: z.string().min(2, "required"),
+  nameAr: z.string().min(2, "required"),
   description: z.string().optional().nullable(),
   descriptionAr: z.string().optional().nullable(),
-  startsAt: z.string().min(1, "Start date is required"),
-  endsAt: z.string().min(1, "End date is required"),
-  xpMultiplier: z.number().min(1, "Multiplier must be at least 1"),
-  icon: z.string().min(1, "Icon is required"),
-  themeColor: z.string().min(1, "Theme color is required"),
+  startsAt: z.string().min(1, "required"),
+  endsAt: z.string().min(1, "required"),
+  xpMultiplier: z.number().min(1, "minOne"),
+  icon: z.string().min(1, "required"),
+  themeColor: z.string().min(1, "required"),
   isActive: z.boolean(),
 });
 
