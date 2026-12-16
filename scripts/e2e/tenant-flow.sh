@@ -463,6 +463,16 @@ check "platform quest moved to a hand-made id" "$($PSQL "with moved as (update q
 check "mosque D created" "$(cd "$(dirname "$0")/../../apps/api" && node dist/create-mosque.js "Mosque D" | tail -n1 | jq -r .name)" "Mosque D"
 check "hand-made platform quest not duplicated" "$($PSQL "select count(*) from quest where mosque_id is null and title='مراجعة المحفوظ'")" 1
 
+# --- Demo data: four weeks of history and a second demo mosque ---
+M2=00000000-0000-4000-a000-000000000002
+check "demo mosque has four weeks of closed sessions" "$($PSQL "select count(distinct date) >= 20 from session where mosque_id='$MA' and status='CLOSED'")" t
+check "demo totals follow the point log" "$($PSQL "select count(*) from student s where mosque_id='$M2' and total_points <> (select coalesce(sum(amount),0) from point_transaction p where p.student_id=s.id)")" 0
+check "demo students have league weeks" "$($PSQL "select count(distinct week_start) >= 4 from student_league where mosque_id='$M2'")" t
+A2=$(login admin2@halaqat.test)
+check "second demo mosque admin logs in" "$([ -n "$A2" ] && [ "$A2" != null ] && echo ok)" ok
+check "second demo mosque admin sees only its 4 students" "$(curl -s "$API/students?limit=50" -H "$(H $A2)" | jq -r '[.data[].mosqueId]|(unique|length|tostring)+"|"+(length|tostring)')" "1|4"
+check "second demo mosque admin cannot read the first mosque's circle" "$(code $API/circles/$CA -H "$(H $A2)")" 404
+
 echo "RESULT: $pass passed, $fail failed"
 
 exit $(( fail > 0 ))

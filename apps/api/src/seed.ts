@@ -2,7 +2,9 @@
  * Database Seeder
  *
  * Comprehensive seed script that creates test data for development.
- * Includes: Mosque, Users (all roles), Circles, Students, Sessions, Exams.
+ * Includes: Mosque, Users (all roles), Circles, Students, Sessions, Exams,
+ * four weeks of history (attendance, recitations, points, XP, leagues) and a
+ * second mosque (see seed-demo-history.ts).
  *
  * Usage: pnpm run seed
  *
@@ -17,6 +19,7 @@ import { DataSource } from "typeorm";
 
 import { AppModule } from "./app.module";
 import { applyMosqueDefaults, ensurePlatformDefaults } from "./mosques/mosque-defaults";
+import { SECOND_MOSQUE_ID, seedFourWeeksOfHistory, seedSecondMosque } from "./seed-demo-history";
 
 // Test data constants
 const TEST_PASSWORD = "password123";
@@ -308,8 +311,8 @@ async function seed() {
       await dataSource.query(
         `
         INSERT INTO "session" (id, date, status, circle_id, mosque_id, created_at, updated_at)
-        VALUES ($1, $2, $3, $4, $5, NOW(), NOW())
-        ON CONFLICT DO NOTHING
+        SELECT $1, $2, $3, $4, $5, NOW(), NOW()
+        WHERE NOT EXISTS (SELECT 1 FROM "session" WHERE circle_id = $4 AND date = $2 AND deleted_at IS NULL)
       `,
         [sessionId, today, SessionStatus.OPEN, circle.id, MOSQUE_ID],
       );
@@ -459,6 +462,17 @@ async function seed() {
     console.log("   ✓ Mosque starter defaults\n");
 
     // ========================================
+    // 12. Four weeks of history and a second mosque
+    // ========================================
+    console.log("🗓️ Seeding four weeks of history...");
+    await seedSecondMosque(dataSource, hashedPassword);
+    for (const [mosqueId, seedNumber] of [[MOSQUE_ID, 24], [SECOND_MOSQUE_ID, 7]] as const) {
+      const added = await seedFourWeeksOfHistory(dataSource, mosqueId, seedNumber);
+      console.log(`   ${added ? "✓" : "↷ already there for"} ${mosqueId}`);
+    }
+    console.log("");
+
+    // ========================================
     // Summary
     // ========================================
     console.log("═══════════════════════════════════════════");
@@ -470,7 +484,10 @@ async function seed() {
     console.log("   TEACHER 2:  teacher2@halaqat.test");
     console.log("   EXAMINER:   examiner@halaqat.test");
     console.log("   SUPERVISOR: supervisor@halaqat.test");
-    console.log("\n   Mosque Code: NOOR24\n");
+    console.log("\n   Mosque Code: NOOR24");
+    console.log("\n   Second mosque (مسجد الرحمة, code RAHMA2):");
+    console.log("   ADMIN:      admin2@halaqat.test");
+    console.log("   TEACHER:    teacher3@halaqat.test\n");
   } catch (error) {
     console.error("❌ Seeding failed:", error);
     throw error;

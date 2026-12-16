@@ -56,6 +56,9 @@ Nothing goes to `main` directly. No deploy and no server work until the owner de
 - Always keep one complete demo mosque (teachers, students, sessions, recitations, rewards,
   leagues) in the seed, and test on it.
 - Seed logins: admin@, teacher@, teacher2@, examiner@, supervisor@ `halaqat.test`, password `password123`.
+- The seed adds four weeks of history (sessions, attendance, recitations, points, XP, leagues)
+  and a second mosque "مسجد الرحمة" (admin2@, teacher3@); see `apps/api/src/seed-demo-history.ts`.
+  Re-running `pnpm seed` doesn't duplicate it.
 
 ## Commits
 - English, conventional style (`fix(api): ...`), body says what changed for users.
