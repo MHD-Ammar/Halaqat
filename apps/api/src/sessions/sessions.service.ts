@@ -84,23 +84,19 @@ export class SessionsService {
 
     // Find or create under a lock on (circle, day): two screens opening the
     // circle at the same moment get the same session, not one each.
-    const session = await this.sessionRepository.manager.transaction(async (manager) => {
+    const sessionId = await this.sessionRepository.manager.transaction(async (manager) => {
       await manager.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`session:${circleId}:${today}`]);
-      const existing = await manager.findOne(Session, {
-        where: { circleId, mosqueId, date: today },
-        relations: ["attendances", "attendances.student", "circle"],
-      });
-      if (existing) return existing;
-
-      const { id } = await manager.save(
+      const existing = await manager.findOne(Session, { where: { circleId, mosqueId, date: today }, select: ["id"] });
+      if (existing) return existing.id;
+      const created = await manager.save(
         manager.create(Session, { circleId, date: today, status: SessionStatus.OPEN, mosqueId }),
       );
-      // Same relations as an existing session, so the first open looks like any other
-      return manager.findOneOrFail(Session, {
-        where: { id },
-        relations: ["attendances", "attendances.student", "circle"],
-      });
+      return created.id;
     });
+
+    // Loaded like any other session (attendance, circle, recitations, points),
+    // so a screen that caches this answer shows the whole day.
+    const session = await this.findOne(sessionId, mosqueId);
 
     // Ensure attendance records exist
     return this.syncSessionAttendance(session);

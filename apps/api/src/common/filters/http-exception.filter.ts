@@ -57,14 +57,18 @@ function reasonPhrase(status: number): string {
   return STATUS_CODES[status] ?? "Error";
 }
 
-/** Postgres's own text for a database error, kept for the log only. */
+/**
+ * Where a database error happened, for the log only: the code, table, column
+ * and constraint. Postgres's message and detail are left out because they can
+ * hold the values a user sent (an email, a phone number, raw input).
+ */
 function databaseDetail(exception: unknown): string {
   if (!(exception instanceof QueryFailedError)) return "";
   const d = (exception as QueryFailedError & {
-    driverError?: { code?: string; message?: string; detail?: string; constraint?: string; table?: string; column?: string };
+    driverError?: { code?: string; constraint?: string; table?: string; column?: string };
   }).driverError;
   if (!d) return "";
-  const parts = [d.code, d.message, d.detail, d.table && `table=${d.table}`, d.column && `column=${d.column}`, d.constraint && `constraint=${d.constraint}`];
+  const parts = [d.code, d.table && `table=${d.table}`, d.column && `column=${d.column}`, d.constraint && `constraint=${d.constraint}`];
   return ` (db: ${parts.filter(Boolean).join("; ")})`;
 }
 
@@ -113,9 +117,9 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       if (code === "22P02") {
         return { statusCode: HttpStatus.BAD_REQUEST, code: ERROR_CODES.INVALID_ID, message: "Invalid ID format provided", error: "Bad Request" };
       }
-      if (code === "22001") {
-        // Text longer than its column allows; anything else the database refuses
-        // (a missing value, a failed check) is a server bug and stays a 500.
+      if (code === "22001" || code === "23502") {
+        // Text longer than its column allows, or a required field sent as null.
+        // A failed check constraint comes from server code and stays a 500.
         return { statusCode: HttpStatus.BAD_REQUEST, code: ERROR_CODES.VALIDATION_FAILED, message: "Some of the submitted data is invalid", error: "Bad Request" };
       }
       if (code === "40P01" || code === "40001" || code === "55P03") {

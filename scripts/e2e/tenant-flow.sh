@@ -177,9 +177,11 @@ check "admin B cannot read A's today session" "$(code "$API/sessions/today?circl
 check "admin B cannot start A's session" "$(code -X POST "$API/sessions/today?circleId=$CA" -H "$(H $AB)")" 404
 check "admin B cannot read A's history" "$(code "$API/sessions/history?circleId=$CA" -H "$(H $AB)")" 404
 NC=$(curl -s -X POST $API/circles -H "$(H $AA)" -H "$J" -d "{\"name\":\"Race circle\",\"gender\":\"MALE\",\"teacherId\":\"$TCH\"}" | jq -r .id)
+check "a new session comes back with its circle" "$(curl -s -X POST "$API/sessions/today?circleId=$NC" -H "$(H $AA)" | jq -r .circle.name)" "Race circle"
+$PSQL "update session set deleted_at=now() where circle_id='$NC'" >/dev/null
 seq 10 | xargs -P 10 -I{} curl -s -o /dev/null -X POST "$API/sessions/today?circleId=$NC" -H "$(H $AA)"
 check "ten screens starting a new circle's day make one session" "$($PSQL "select count(*) from session where circle_id='$NC' and deleted_at is null")" 1
-check "a new session comes back with its circle" "$(curl -s -X POST "$API/sessions/today?circleId=$NC" -H "$(H $AA)" | jq -r .circle.name)" "Race circle"
+check "starting the day again returns its recitations and points" "$(curl -s -X POST "$API/sessions/today?circleId=$CA" -H "$(H $TA)" | jq -r '(has("recitations") and has("pointTransactions"))')" true
 SID=$(curl -s -X POST "$API/sessions/today?circleId=$CA" -H "$(H $TA)" | jq -r .id)
 check "teacher A starts own session" "$([ -n "$SID" ] && [ "$SID" != null ] && echo ok)" ok
 check "admin B cannot read A's session" "$(code $API/sessions/$SID -H "$(H $AB)")" 404
