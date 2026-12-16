@@ -313,7 +313,8 @@ export class PointsService {
 
       // Increment each student's points one after another: a transaction's
       // connection runs one query at a time.
-      for (const [studentId, points] of studentPointsMap) {
+      // Same order every time (by id), so two bulk awards can't deadlock.
+      for (const [studentId, points] of [...studentPointsMap].sort(([a], [b]) => a.localeCompare(b))) {
         await manager.increment(Student, { id: studentId }, "totalPoints", points);
       }
     }

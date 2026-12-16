@@ -125,38 +125,34 @@ export class SessionsService {
     );
 
     if (missingStudents.length > 0) {
-      // Create attendance records for missing students
-      const attendanceRecords = missingStudents.map((student) =>
-        this.attendanceRepository.create({
-          sessionId: session.id,
-          studentId: student.id,
-          mosqueId: session.mosqueId,
-          status: AttendanceStatus.PRESENT, // Default to PRESENT
-        }),
-      );
+      await this.attendanceRepository.manager.transaction(async (manager) => {
+        // Two screens can open today's session at the same moment: insert what
+        // is missing, skip rows the other one already added, and give the
+        // on-time points only for rows this call really created, together.
+        const result = await manager
+          .createQueryBuilder()
+          .insert()
+          .into(Attendance)
+          .values(
+            missingStudents.map((student) => ({
+              sessionId: session.id,
+              studentId: student.id,
+              mosqueId: session.mosqueId,
+              status: AttendanceStatus.PRESENT, // Default to PRESENT
+            })),
+          )
+          .orIgnore()
+          .returning(["studentId"])
+          .execute();
+        const newIds: string[] = (result.raw as Array<{ student_id: string }>).map((r) => r.student_id);
 
-      await this.attendanceRepository.save(attendanceRecords);
-
-      // Award initial points for the default PRESENT status
-      const mosqueId = session.mosqueId;
-      const bulkAwards: Array<{ studentId: string; ruleKey: string; reason?: string; multiplier?: number }> = [];
-
-      for (const record of attendanceRecords) {
-        if (record.status === AttendanceStatus.PRESENT) {
-          bulkAwards.push({
-            studentId: record.studentId,
-            ruleKey: "ATTENDANCE_ON_TIME",
-          });
-        }
-      }
-
-      if (bulkAwards.length > 0) {
         await this.pointsService.calculateAndAwardPointsBulk(
-          mosqueId,
+          session.mosqueId,
           session.id,
-          bulkAwards
+          newIds.map((studentId) => ({ studentId, ruleKey: "ATTENDANCE_ON_TIME" })),
+          manager,
         );
-      }
+      });
 
       // Reload session with all relations to include new records
       return this.findOne(session.id, session.mosqueId);
@@ -195,20 +191,25 @@ export class SessionsService {
     // Verify session exists and get current state
     const session = await this.findOne(sessionId, mosqueId, teacherId);
 
-    // Map current attendances for easy lookup
-    const attendanceMap = new Map(session.attendances.map((a) => [a.studentId, a]));
+    await this.attendanceRepository.manager.transaction(async (manager) => {
+      // Lock this session's attendance and compare with what is saved now, so
+      // two teachers saving at once can't both take back the same points.
+      const current = await manager.find(Attendance, {
+        where: { sessionId: session.id },
+        lock: { mode: "pessimistic_write" },
+      });
+      const attendanceMap = new Map(current.map((a) => [a.studentId, a]));
 
-    // Process updates
-    const bulkAwards: Array<{ studentId: string; ruleKey: string; reason?: string; multiplier?: number }> = [];
+      const bulkAwards: Array<{ studentId: string; ruleKey: string; reason?: string; multiplier?: number }> = [];
+      const changed: Attendance[] = [];
 
-    for (const update of bulkDto.updates) {
-      const currentRecord = attendanceMap.get(update.studentId);
-
-      // Only perform logic if status is actively changing
-      if (currentRecord && currentRecord.status !== update.status) {
+      for (const update of bulkDto.updates) {
+        const currentRecord = attendanceMap.get(update.studentId);
+        // Only act when the status really changes
+        if (!currentRecord || currentRecord.status === update.status) continue;
         const studentId = update.studentId;
 
-        // 1. Revert points for the OLD status
+        // 1. Take back the points of the old status
         const oldRuleKey = STATUS_TO_RULE_KEY[currentRecord.status];
         if (oldRuleKey) {
           bulkAwards.push({
@@ -219,35 +220,21 @@ export class SessionsService {
           });
         }
 
-        // 2. Award points for the NEW status
+        // 2. Give the points of the new status
         const newRuleKey = STATUS_TO_RULE_KEY[update.status];
         if (newRuleKey) {
-          bulkAwards.push({
-            studentId,
-            ruleKey: newRuleKey,
-          });
+          bulkAwards.push({ studentId, ruleKey: newRuleKey });
         }
 
         currentRecord.status = update.status;
+        changed.push(currentRecord);
       }
-    }
 
-    if (bulkAwards.length > 0) {
-      await this.pointsService.calculateAndAwardPointsBulk(
-        session.mosqueId,
-        sessionId,
-        bulkAwards
-      );
-    }
-
-    // Update the records in DB
-    const recordsToUpdate = bulkDto.updates
-      .map(update => attendanceMap.get(update.studentId))
-      .filter((record): record is Attendance => record !== undefined);
-
-    if (recordsToUpdate.length > 0) {
-      await this.attendanceRepository.save(recordsToUpdate);
-    }
+      if (changed.length > 0) {
+        await manager.save(changed);
+      }
+      await this.pointsService.calculateAndAwardPointsBulk(session.mosqueId, sessionId, bulkAwards, manager);
+    });
 
     // Return updated session
     return this.findOne(sessionId, mosqueId, teacherId);
