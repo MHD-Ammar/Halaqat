@@ -2,6 +2,7 @@ import { useTranslations } from "next-intl";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { type LeaderboardEntry } from "@/hooks/use-student-leaderboard";
+import { useStudentTitle } from "@/hooks/use-student-title";
 import { cn } from "@/lib/utils";
 
 const FRAME_STYLES: Record<string, string> = {
@@ -19,6 +20,7 @@ interface LeaderboardRowProps {
 
 export function LeaderboardRow({ student, isCurrentUser, mode = "default" }: LeaderboardRowProps) {
   const t = useTranslations("StudentPortal");
+  const titleLabel = useStudentTitle();
   const isLeagueMode = mode === "league";
   const isPromotion = !!student.promotionZone;
   const isRelegation = !!student.relegationZone;
@@ -68,7 +70,7 @@ export function LeaderboardRow({ student, isCurrentUser, mode = "default" }: Lea
           </div>
           {student.activeTitle && (
             <span className="text-[10px] font-medium text-amber-600 dark:text-amber-400">
-              👑 {t(`titles.${student.activeTitle}`, { fallback: student.activeTitle })}
+              👑 {titleLabel(student.activeTitle)}
             </span>
           )}
         </div>
