@@ -25,9 +25,8 @@ import { CreatePointRuleDto } from "./dto/create-point-rule.dto";
 import { UpdatePointRuleDto } from "./dto/update-point-rule.dto";
 import { PointRule } from "./entities/point-rule.entity";
 import { PointTransaction } from "./entities/point-transaction.entity";
-import { assertInMosque, findInMosqueOrFail } from "../common/utils/tenant-scope";
 import { Mosque } from "../mosques/entities/mosque.entity";
-import { loadStudentForSession, SessionCaller } from "../sessions/session-access";
+import { assertCanReadStudent, loadStudentForSession, SessionCaller } from "../sessions/session-access";
 import { Student } from "../students/entities/student.entity";
 
 /**
@@ -483,12 +482,11 @@ export class PointsService {
   async getStudentHistory(
     studentId: string,
     mosqueId: string,
+    caller: SessionCaller,
     limit: number = 50,
   ): Promise<PointTransaction[]> {
-    // Another mosque's student is a 404, not an empty list
-    await assertInMosque(this.studentRepository, studentId, mosqueId, "Student", {
-      withDeleted: true,
-    });
+    // Another mosque's student is a 404, another teacher's student a 403
+    await assertCanReadStudent(this.studentRepository.manager, studentId, mosqueId, caller);
     return this.transactionRepository.find({
       where: { studentId, mosqueId },
       relations: ["session"],
@@ -500,8 +498,13 @@ export class PointsService {
   /**
    * Get student's total points
    */
-  async getStudentTotalPoints(studentId: string, mosqueId: string): Promise<number> {
-    const student = await findInMosqueOrFail(this.studentRepository, studentId, mosqueId, "Student");
+  async getStudentTotalPoints(
+    studentId: string,
+    mosqueId: string,
+    caller: SessionCaller,
+  ): Promise<number> {
+    // Another mosque's student is a 404, another teacher's student a 403
+    const student = await assertCanReadStudent(this.studentRepository.manager, studentId, mosqueId, caller);
     return student.totalPoints || 0;
   }
 

@@ -6,3 +6,4 @@
 
 export { CreateExamDto } from "./create-exam.dto";
 export { SubmitExamDto, ExamQuestionDto } from "./submit-exam.dto";
+export { ExamListQueryDto } from "./exam-list-query.dto";

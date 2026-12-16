@@ -28,12 +28,14 @@ import {
 } from "@nestjs/swagger";
 
 import { BulkAttendanceDto } from "./dto/bulk-attendance.dto";
+import { teacherScope } from "./session-access";
 import { SessionsService } from "./sessions.service";
 import { CurrentMosqueId } from "../auth/decorators/current-mosque-id.decorator";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { RolesGuard } from "../auth/guards/roles.guard";
+import { MAX_QUERY_LIMIT, MAX_QUERY_PAGE, queryInt } from "../common/utils/query-int";
 
 @ApiTags("Sessions")
 @ApiBearerAuth("JWT-auth")
@@ -64,7 +66,7 @@ export class SessionsController {
     @CurrentUser() user: { id: string; role: UserRole },
     @CurrentMosqueId() mosqueId: string,
   ) {
-    const teacherId = user.role === UserRole.TEACHER ? user.id : undefined;
+    const teacherId = teacherScope(user);
     return this.sessionsService.findTodaySession(circleId, mosqueId, teacherId);
   }
 
@@ -86,7 +88,7 @@ export class SessionsController {
     @CurrentUser() user: { id: string; role: UserRole },
     @CurrentMosqueId() mosqueId: string,
   ) {
-    const teacherId = user.role === UserRole.TEACHER ? user.id : undefined;
+    const teacherId = teacherScope(user);
     return this.sessionsService.createTodaySession(circleId, mosqueId, teacherId);
   }
 
@@ -119,12 +121,12 @@ export class SessionsController {
     @Query("page") page?: string,
     @Query("limit") limit?: string,
   ) {
-    const teacherId = user.role === UserRole.TEACHER ? user.id : undefined;
+    const teacherId = teacherScope(user);
     return this.sessionsService.getSessionHistory(
       circleId,
       mosqueId,
-      page ? parseInt(page, 10) : 1,
-      limit ? parseInt(limit, 10) : 30,
+      queryInt(page, 1, MAX_QUERY_PAGE),
+      queryInt(limit, 30, MAX_QUERY_LIMIT),
       teacherId,
     );
   }
@@ -147,7 +149,7 @@ export class SessionsController {
     @CurrentUser() user: { id: string; role: UserRole },
     @CurrentMosqueId() mosqueId: string,
   ) {
-    const teacherId = user.role === UserRole.TEACHER ? user.id : undefined;
+    const teacherId = teacherScope(user);
     return this.sessionsService.findOne(id, mosqueId, teacherId);
   }
 
@@ -170,7 +172,7 @@ export class SessionsController {
     @CurrentUser() user: { id: string; role: UserRole },
     @CurrentMosqueId() mosqueId: string,
   ) {
-    const teacherId = user.role === UserRole.TEACHER ? user.id : undefined;
+    const teacherId = teacherScope(user);
     return this.sessionsService.updateBulkAttendance(id, mosqueId, bulkDto, teacherId);
   }
 
@@ -192,7 +194,7 @@ export class SessionsController {
     @CurrentUser() user: { id: string; role: UserRole },
     @CurrentMosqueId() mosqueId: string,
   ) {
-    const teacherId = user.role === UserRole.TEACHER ? user.id : undefined;
+    const teacherId = teacherScope(user);
     return this.sessionsService.closeSession(id, mosqueId, teacherId);
   }
 }

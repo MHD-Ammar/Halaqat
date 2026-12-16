@@ -12,7 +12,7 @@ import { Injectable } from "@nestjs/common";
 import { InjectDataSource, InjectRepository } from "@nestjs/typeorm";
 import { DataSource, EntityManager, Repository } from "typeorm";
 
-import { assertInMosque, findInMosqueOrFail } from "../common/utils/tenant-scope";
+import { findInMosqueOrFail } from "../common/utils/tenant-scope";
 import { CurriculumService } from "../curriculum/curriculum.service";
 import { awardXp } from "../gamification/award-xp";
 import { PointsService } from "../points/points.service";
@@ -22,9 +22,13 @@ import { RecordRecitationDto } from "./dto/record-recitation.dto";
 import { Recitation } from "./entities/recitation.entity";
 import { RecitationMistake } from "../mushaf/entities/recitation-mistake.entity";
 import { PointRule } from "../points/entities/point-rule.entity";
-import { Session } from "../sessions/entities/session.entity";
-import { loadStudentForSession, SessionCaller } from "../sessions/session-access";
-import { Student } from "../students/entities/student.entity";
+import {
+  assertCanReadRecitation,
+  assertCanReadSession,
+  assertCanReadStudent,
+  loadStudentForSession,
+  SessionCaller,
+} from "../sessions/session-access";
 
 /**
  * Mapping from RecitationQuality to PointRule key
@@ -113,7 +117,7 @@ export class ProgressService {
     });
 
     // Load full recitation with relations
-    return this.findOne(recitationId, mosqueId);
+    return this.loadRecitation(recitationId, mosqueId);
   }
 
   /**
@@ -266,7 +270,14 @@ export class ProgressService {
   /**
    * Get a single recitation by ID
    */
-  async findOne(id: string, mosqueId: string): Promise<Recitation> {
+  async findOne(id: string, mosqueId: string, caller: SessionCaller): Promise<Recitation> {
+    const recitation = await this.loadRecitation(id, mosqueId);
+    await assertCanReadRecitation(this.recitationRepository.manager, recitation, mosqueId, caller);
+    return recitation;
+  }
+
+  /** The recitation with its student, session and surah, for a caller already checked. */
+  private loadRecitation(id: string, mosqueId: string): Promise<Recitation> {
     return findInMosqueOrFail(this.recitationRepository, id, mosqueId, "Recitation", {
       student: true,
       session: true,
@@ -280,12 +291,11 @@ export class ProgressService {
   async getStudentRecitations(
     studentId: string,
     mosqueId: string,
+    caller: SessionCaller,
     limit: number = 50,
   ): Promise<Recitation[]> {
-    // Another mosque's student is a 404, not an empty list
-    await assertInMosque(this.recitationRepository.manager.getRepository(Student), studentId, mosqueId, "Student", {
-      withDeleted: true,
-    });
+    // Another mosque's student is a 404, another teacher's student a 403
+    await assertCanReadStudent(this.recitationRepository.manager, studentId, mosqueId, caller);
     return this.recitationRepository.find({
       where: { studentId, mosqueId },
       relations: ["surah", "session"],
@@ -297,11 +307,13 @@ export class ProgressService {
   /**
    * Get all recitations for a session
    */
-  async getSessionRecitations(sessionId: string, mosqueId: string): Promise<Recitation[]> {
-    // Another mosque's session is a 404, not an empty list
-    await assertInMosque(this.recitationRepository.manager.getRepository(Session), sessionId, mosqueId, "Session", {
-      withDeleted: true,
-    });
+  async getSessionRecitations(
+    sessionId: string,
+    mosqueId: string,
+    caller: SessionCaller,
+  ): Promise<Recitation[]> {
+    // Another mosque's session is a 404, another teacher's session a 403
+    await assertCanReadSession(this.recitationRepository.manager, sessionId, mosqueId, caller);
     return this.recitationRepository.find({
       where: { sessionId, mosqueId },
       relations: ["student", "surah"],
@@ -312,11 +324,13 @@ export class ProgressService {
   /**
    * Get total distinct pages memorized by a student
    */
-  async getTotalPagesMemorized(studentId: string, mosqueId: string): Promise<number> {
-    // Another mosque's student is a 404, not 0
-    await assertInMosque(this.recitationRepository.manager.getRepository(Student), studentId, mosqueId, "Student", {
-      withDeleted: true,
-    });
+  async getTotalPagesMemorized(
+    studentId: string,
+    mosqueId: string,
+    caller: SessionCaller,
+  ): Promise<number> {
+    // Another mosque's student is a 404, another teacher's student a 403
+    await assertCanReadStudent(this.recitationRepository.manager, studentId, mosqueId, caller);
     const result = await this.recitationRepository
       .createQueryBuilder("r")
       .select("COUNT(DISTINCT r.pageNumber)", "count")

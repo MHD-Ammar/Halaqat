@@ -196,6 +196,7 @@ check "admin B still gets 404 for A's removed circle" "$(code "$API/students/by-
 check "a removed student's point history still opens" "$(code $API/points/history/$RS -H "$(H $AA)")" 200
 check "a removed student's recitations still open" "$(code $API/progress/students/$RS/recitations -H "$(H $AA)")" 200
 check "admin B still gets 404 for A's removed student" "$(code $API/points/history/$RS -H "$(H $AB)")" 404
+check "opening a removed student's mushaf state adds no row" "$(code $API/mushaf/state/$RS -H "$(H $AA)")_$($PSQL "select count(*) from student_mushaf_state where student_id='$RS'")" 404_0
 SID=$(curl -s -X POST "$API/sessions/today?circleId=$CA" -H "$(H $TA)" | jq -r .id)
 check "teacher A starts own session" "$([ -n "$SID" ] && [ "$SID" != null ] && echo ok)" ok
 check "admin B cannot read A's session" "$(code $API/sessions/$SID -H "$(H $AB)")" 404
@@ -223,7 +224,16 @@ check "admin B exam list hides A's" "$(curl -s $API/exams -H "$(H $AB)" | jq "[.
 check "admin B cannot read A's exam" "$(code $API/exams/$EXID -H "$(H $AB)")" 404
 check "admin B cannot submit A's exam" "$(code -X POST $API/exams/$EXID/submit -H "$(H $AB)" -H "$J" -d '{"questions":[{"type":"CURRENT_PART","mistakesCount":0,"maxScore":10}]}')" 404
 check "admin B cannot read A's exam card" "$(code $API/exams/student/$STA/card -H "$(H $AB)")" 404
-check "admin B student exams for A's student is empty" "$(curl -s $API/exams/student/$STA -H "$(H $AB)" | jq length)" 0
+check "admin B student exams for A's student is 404" "$(code $API/exams/student/$STA -H "$(H $AB)")" 404
+check "teacher A reads own student's exams" "$(code $API/exams/student/$STA -H "$(H $TA)")" 200
+check "teacher A reads own student's exam card" "$(code $API/exams/student/$STA/card -H "$(H $TA)")" 200
+check "teacher2 cannot read teacher A's student's exams" "$(code $API/exams/student/$STA -H "$(H $T2)")" 403
+check "teacher2 cannot read teacher A's student's exam card" "$(code $API/exams/student/$STA/card -H "$(H $T2)")" 403
+check "examiner reads any student's exams" "$(code $API/exams/student/$STA -H "$(H $EXA)")" 200
+check "teacher A reads own student's exam" "$(code $API/exams/$EXID -H "$(H $TA)")" 200
+check "teacher2 cannot read teacher A's student's exam" "$(code $API/exams/$EXID -H "$(H $T2)")" 403
+check "teacher2's exam list leaves out teacher A's student" "$(curl -s "$API/exams?studentId=$STA" -H "$(H $T2)" | jq length)" 0
+check "admin A's exam list for the student matches the student's exams" "$(curl -s "$API/exams?studentId=$STA" -H "$(H $AA)" | jq length)" "$(curl -s $API/exams/student/$STA -H "$(H $AA)" | jq length)"
 check "admin B exam search by A's student id is empty" "$(curl -s "$API/exams/search?q=$STA" -H "$(H $AB)" | jq length)" 0
 
 # --- Progress (recitations) ---
@@ -248,6 +258,35 @@ check "teacher2 cannot record in teacher A's session" "$(code -X POST $API/progr
 check "teacher2 cannot award points in teacher A's session" "$(code -X POST $API/points/manual -H "$(H $T2)" -H "$J" -d "{\"studentId\":\"$STA\",\"amount\":1,\"reason\":\"x\",\"sessionId\":\"$SID\"}")" 403
 check "teacher A cannot record a student from another circle" "$(code -X POST $API/progress/recitations -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$OTH\",\"sessionId\":\"$SID\",\"pageNumber\":3,\"type\":\"NEW_LESSON\",\"quality\":\"GOOD\"}")" 400
 check "admin A cannot attach another circle's student to the session" "$(code -X POST $API/points/manual -H "$(H $AA)" -H "$J" -d "{\"studentId\":\"$OTH\",\"amount\":1,\"reason\":\"x\",\"sessionId\":\"$SID\"}")" 400
+# A teacher reads history only for their own circles; a supervisor reads all
+SUP=$(login supervisor@halaqat.test)
+check "supervisor logs in" "$([ -n "$SUP" ] && [ "$SUP" != null ] && echo ok)" ok
+check "teacher A reads own student's recitations" "$(code $API/progress/students/$STA/recitations -H "$(H $TA)")" 200
+check "teacher A reads own student's point history" "$(code $API/points/history/$STA -H "$(H $TA)")" 200
+check "teacher2 cannot read teacher A's student's recitations" "$(code $API/progress/students/$STA/recitations -H "$(H $T2)")" 403
+check "teacher2 cannot read teacher A's student's point history" "$(code $API/points/history/$STA -H "$(H $T2)")" 403
+check "teacher2 cannot read teacher A's student's total pages" "$(code $API/progress/students/$STA/total-pages -H "$(H $T2)")" 403
+check "teacher2 cannot read teacher A's session recitations" "$(code $API/progress/sessions/$SID/recitations -H "$(H $T2)")" 403
+MV=$(curl -s -X POST $API/students -H "$(H $AA)" -H "$J" -d "{\"name\":\"Moves circle\",\"circleId\":\"$CA\",\"phone\":\"0999000222\"}" | jq -r .id)
+$PSQL "update student set circle_id=(select circle_id from student where id='$OTH') where id='$MV'" >/dev/null
+check "a moved student's records go with them: the old teacher gets 403" "$(code $API/progress/students/$MV/recitations -H "$(H $TA)")" 403
+check "the new teacher reads the moved student" "$(code $API/progress/students/$MV/recitations -H "$(H $T2)")" 200
+check "teacher A's exam list answers without a student filter" "$(code $API/exams -H "$(H $TA)")" 200
+check "exam list refuses a juz outside 1-30" "$(code "$API/exams?juzNumber=31" -H "$(H $AA)")" 400
+check "exam list refuses a student id that isn't a uuid" "$(code "$API/exams?studentId=abc" -H "$(H $AA)")" 400
+check "exam list filters by juz" "$(curl -s "$API/exams?studentId=$STA&juzNumber=30" -H "$(H $AA)" | jq '[.[]|select(.juzNumber!=30)]|length')" 0
+check "supervisor reads any circle's student recitations" "$(code $API/progress/students/$STA/recitations -H "$(H $SUP)")" 200
+check "supervisor reads any circle's session recitations" "$(code $API/progress/sessions/$SID/recitations -H "$(H $SUP)")" 200
+check "supervisor reads any circle's point history" "$(code $API/points/history/$STA -H "$(H $SUP)")" 200
+check "supervisor reads any circle's total pages" "$(code $API/progress/students/$STA/total-pages -H "$(H $SUP)")" 200
+check "teacher A reads own student's total pages" "$(code $API/progress/students/$STA/total-pages -H "$(H $TA)")" 200
+check "teacher A reads own session's recitations" "$(code $API/progress/sessions/$SID/recitations -H "$(H $TA)")" 200
+check "teacher A reads own recitation" "$(code $API/progress/recitations/$RID -H "$(H $TA)")" 200
+check "teacher A reads own student's total points" "$(code $API/points/total/$STA -H "$(H $TA)")" 200
+check "teacher2 cannot read teacher A's recitation" "$(code $API/progress/recitations/$RID -H "$(H $T2)")" 403
+check "teacher2 cannot read teacher A's student's total points" "$(code $API/points/total/$STA -H "$(H $T2)")" 403
+check "a bad history limit still answers" "$(code "$API/points/history/$STA?limit=abc" -H "$(H $TA)")" 200
+check "a huge history limit still answers a list" "$(curl -s "$API/points/history/$STA?limit=1000000" -H "$(H $TA)" | jq 'type == "array" and length <= 200')" true
 
 # --- Points ---
 check "admin B cannot give manual points to A's student" "$(code -X POST $API/points/manual -H "$(H $AB)" -H "$J" -d "{\"studentId\":\"$STA\",\"amount\":1,\"reason\":\"x\",\"sessionId\":\"$SID\"}")" 404
@@ -277,6 +316,14 @@ check "student A reads own mistakes" "$(code $API/mushaf/mistakes/$STA -H "$(H $
 check "student B cannot read A's page history" "$(code "$API/mushaf/history/$STA?pageNumber=1" -H "$(H $SB)")" 403
 check "admin B cannot read A's mushaf state" "$(code $API/mushaf/state/$STA -H "$(H $AB)")" 404
 check "admin B cannot move A's mushaf page" "$(code -X PATCH $API/mushaf/state/$STA -H "$(H $AB)" -H "$J" -d '{"pageNumber":5}')" 404
+check "teacher A reads own student's mushaf state" "$(code $API/mushaf/state/$STA -H "$(H $TA)")" 200
+check "teacher A reads own student's mistakes" "$(code $API/mushaf/mistakes/$STA -H "$(H $TA)")" 200
+check "teacher2 cannot read teacher A's student's mushaf state" "$(code $API/mushaf/state/$STA -H "$(H $T2)")" 403
+check "teacher2 cannot move teacher A's student's mushaf page" "$(code -X PATCH $API/mushaf/state/$STA -H "$(H $T2)" -H "$J" -d '{"pageNumber":5}')" 403
+check "teacher2 cannot read teacher A's student's mistakes" "$(code $API/mushaf/mistakes/$STA -H "$(H $T2)")" 403
+check "teacher2 cannot read teacher A's student's page history" "$(code "$API/mushaf/history/$STA?pageNumber=1" -H "$(H $T2)")" 403
+check "teacher2 cannot add mistakes for teacher A's student" "$(code -X POST $API/mushaf/mistakes/bulk -H "$(H $T2)" -H "$J" -d "$MK")" 403
+check "teacher2 cannot delete teacher A's student's mistake" "$(code -X DELETE $API/mushaf/mistakes/$MKID -H "$(H $T2)")" 403
 check "admin B cannot delete A's mistake" "$(code -X DELETE $API/mushaf/mistakes/$MKID -H "$(H $AB)")" 404
 check "A's mistake still there" "$($PSQL "select deleted_at is null from recitation_mistake where id='$MKID'")" t
 

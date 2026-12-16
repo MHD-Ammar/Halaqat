@@ -41,6 +41,7 @@ import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { RolesGuard } from "../auth/guards/roles.guard";
+import { MAX_QUERY_LIMIT, queryInt } from "../common/utils/query-int";
 import { SessionCaller } from "../sessions/session-access";
 import { UsersService } from "../users/users.service";
 
@@ -275,12 +276,14 @@ export class PointsController {
   getStudentHistory(
     @Param("studentId", ParseUUIDPipe) studentId: string,
     @CurrentMosqueId() mosqueId: string,
+    @CurrentUser() user: SessionCaller,
     @Query("limit") limit?: string,
   ) {
     return this.pointsService.getStudentHistory(
       studentId,
       mosqueId,
-      limit ? parseInt(limit, 10) : 50,
+      user,
+      queryInt(limit, 50, MAX_QUERY_LIMIT),
     );
   }
 
@@ -299,7 +302,8 @@ export class PointsController {
   getStudentTotalPoints(
     @Param("studentId", ParseUUIDPipe) studentId: string,
     @CurrentMosqueId() mosqueId: string,
+    @CurrentUser() user: SessionCaller,
   ) {
-    return this.pointsService.getStudentTotalPoints(studentId, mosqueId);
+    return this.pointsService.getStudentTotalPoints(studentId, mosqueId, user);
   }
 }

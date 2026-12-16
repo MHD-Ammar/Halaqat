@@ -124,8 +124,12 @@ export class ProgressController {
   @ApiParam({ name: "id", description: "Recitation UUID" })
   @ApiResponse({ status: 200, description: "Recitation details" })
   @ApiResponse({ status: 404, description: "Recitation not found" })
-  findOne(@Param("id", ParseUUIDPipe) id: string, @CurrentMosqueId() mosqueId: string) {
-    return this.progressService.findOne(id, mosqueId);
+  findOne(
+    @Param("id", ParseUUIDPipe) id: string,
+    @CurrentMosqueId() mosqueId: string,
+    @CurrentUser() user: SessionCaller,
+  ) {
+    return this.progressService.findOne(id, mosqueId, user);
   }
 
   /**
@@ -143,8 +147,9 @@ export class ProgressController {
   getStudentRecitations(
     @Param("studentId", ParseUUIDPipe) studentId: string,
     @CurrentMosqueId() mosqueId: string,
+    @CurrentUser() user: SessionCaller,
   ) {
-    return this.progressService.getStudentRecitations(studentId, mosqueId);
+    return this.progressService.getStudentRecitations(studentId, mosqueId, user);
   }
 
   /**
@@ -162,8 +167,9 @@ export class ProgressController {
   getSessionRecitations(
     @Param("sessionId", ParseUUIDPipe) sessionId: string,
     @CurrentMosqueId() mosqueId: string,
+    @CurrentUser() user: SessionCaller,
   ) {
-    return this.progressService.getSessionRecitations(sessionId, mosqueId);
+    return this.progressService.getSessionRecitations(sessionId, mosqueId, user);
   }
 
   /**
@@ -181,7 +187,8 @@ export class ProgressController {
   getTotalPages(
     @Param("studentId", ParseUUIDPipe) studentId: string,
     @CurrentMosqueId() mosqueId: string,
+    @CurrentUser() user: SessionCaller,
   ) {
-    return this.progressService.getTotalPagesMemorized(studentId, mosqueId);
+    return this.progressService.getTotalPagesMemorized(studentId, mosqueId, user);
   }
 }

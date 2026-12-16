@@ -25,6 +25,7 @@ import {
 } from "@nestjs/swagger";
 
 import { CreateExamDto } from "./dto/create-exam.dto";
+import { ExamListQueryDto } from "./dto/exam-list-query.dto";
 import { SubmitExamDto } from "./dto/submit-exam.dto";
 import { ExamsService } from "./exams.service";
 import { CurrentMosqueId } from "../auth/decorators/current-mosque-id.decorator";
@@ -32,6 +33,7 @@ import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { RolesGuard } from "../auth/guards/roles.guard";
+import { teacherScope } from "../sessions/session-access";
 
 @ApiTags("exams")
 @ApiBearerAuth()
@@ -66,10 +68,10 @@ export class ExamsController {
   @ApiOperation({ summary: "Get all exams with optional filters" })
   findAll(
     @CurrentMosqueId() mosqueId: string,
-    @Query("studentId") studentId?: string,
-    @Query("juzNumber") juzNumber?: number,
+    @CurrentUser() user: { id: string; role: UserRole },
+    @Query() query: ExamListQueryDto,
   ) {
-    return this.examsService.findAll(mosqueId, studentId, juzNumber);
+    return this.examsService.findAll(mosqueId, teacherScope(user), query.studentId, query.juzNumber);
   }
 
   /**
@@ -104,8 +106,9 @@ export class ExamsController {
   getStudentCard(
     @Param("studentId", ParseUUIDPipe) studentId: string,
     @CurrentMosqueId() mosqueId: string,
+    @CurrentUser() user: { id: string; role: UserRole },
   ) {
-    return this.examsService.getStudentExamCard(studentId, mosqueId);
+    return this.examsService.getStudentExamCard(studentId, mosqueId, user);
   }
 
   /**
@@ -135,8 +138,9 @@ export class ExamsController {
   findOne(
     @Param("id", ParseUUIDPipe) id: string,
     @CurrentMosqueId() mosqueId: string,
+    @CurrentUser() user: { id: string; role: UserRole },
   ) {
-    return this.examsService.findOne(id, mosqueId);
+    return this.examsService.findOne(id, mosqueId, user);
   }
 
   /**
@@ -149,7 +153,8 @@ export class ExamsController {
   findByStudent(
     @Param("studentId", ParseUUIDPipe) studentId: string,
     @CurrentMosqueId() mosqueId: string,
+    @CurrentUser() user: { id: string; role: UserRole },
   ) {
-    return this.examsService.findByStudent(studentId, mosqueId);
+    return this.examsService.findByStudent(studentId, mosqueId, user);
   }
 }

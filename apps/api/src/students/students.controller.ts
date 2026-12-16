@@ -39,6 +39,7 @@ import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { RolesGuard } from "../auth/guards/roles.guard";
+import { teacherScope } from "../sessions/session-access";
 
 @ApiTags("Students")
 @ApiBearerAuth("JWT-auth")
@@ -144,7 +145,7 @@ export class StudentsController {
     @CurrentMosqueId() mosqueId: string,
   ) {
     // If teacher, pass teacherId to filter results
-    const teacherId = user.role === UserRole.TEACHER ? user.id : undefined;
+    const teacherId = teacherScope(user);
     return this.studentsService.findAll(query, mosqueId, teacherId);
   }
 
@@ -231,7 +232,7 @@ export class StudentsController {
         "You do not have permission to view this student",
       );
     }
-    const teacherId = user.role === UserRole.TEACHER ? user.id : undefined;
+    const teacherId = teacherScope(user);
     return this.studentsService.getStudentProfile(id, mosqueId, teacherId);
   }
 
@@ -253,7 +254,7 @@ export class StudentsController {
     @CurrentUser() user: { id: string; role: UserRole },
     @CurrentMosqueId() mosqueId: string,
   ) {
-    const teacherId = user.role === UserRole.TEACHER ? user.id : undefined;
+    const teacherId = teacherScope(user);
     return this.studentsService.findOne(id, mosqueId, teacherId);
   }
 
@@ -276,7 +277,7 @@ export class StudentsController {
     @CurrentUser() user: { id: string; role: UserRole },
     @CurrentMosqueId() mosqueId: string,
   ) {
-    const teacherId = user.role === UserRole.TEACHER ? user.id : undefined;
+    const teacherId = teacherScope(user);
     return this.studentsService.update(id, mosqueId, updateStudentDto, teacherId);
   }
 
@@ -334,7 +335,7 @@ export class StudentsController {
     @CurrentMosqueId() mosqueId: string,
   ) {
     // Teachers may only reset credentials for students in their own circles
-    const teacherId = user.role === UserRole.TEACHER ? user.id : undefined;
+    const teacherId = teacherScope(user);
     return this.studentsService.generateCredentials(id, mosqueId, teacherId);
   }
 }

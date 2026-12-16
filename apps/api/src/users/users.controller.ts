@@ -38,6 +38,7 @@ import { CurrentMosqueId } from "../auth/decorators/current-mosque-id.decorator"
 import { Roles } from "../auth/decorators/roles.decorator";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { RolesGuard } from "../auth/guards/roles.guard";
+import { MAX_QUERY_LIMIT, MAX_QUERY_PAGE, queryInt } from "../common/utils/query-int";
 
 @ApiTags("Users")
 @ApiBearerAuth("JWT-auth")
@@ -73,8 +74,8 @@ export class UsersController {
     @Query("page") page?: string,
     @Query("limit") limit?: string,
   ) {
-    const pageNum = page ? parseInt(page, 10) : 1;
-    const limitNum = limit ? parseInt(limit, 10) : 20;
+    const pageNum = queryInt(page, 1, MAX_QUERY_PAGE);
+    const limitNum = queryInt(limit, 20, MAX_QUERY_LIMIT);
 
     return this.usersService.findAll(pageNum, limitNum, role, mosqueId);
   }

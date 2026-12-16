@@ -103,8 +103,10 @@ export class MushafController {
   async getStudentState(
     @Param("studentId", ParseUUIDPipe) studentId: string,
     @CurrentMosqueId() mosqueId: string,
+    @CurrentUser() user: { id: string; role: UserRole },
   ) {
-    await this.mushafService.assertStudentInMosque(studentId, mosqueId);
+    // getState saves a default row, so a removed student is left out
+    await this.mushafService.assertCanUseStudent(studentId, mosqueId, user, { forWrite: true });
     return this.mushafService.getState(studentId);
   }
 
@@ -124,8 +126,9 @@ export class MushafController {
     @Param("studentId", ParseUUIDPipe) studentId: string,
     @Body() dto: UpdateMushafStateDto,
     @CurrentMosqueId() mosqueId: string,
+    @CurrentUser() user: { id: string; role: UserRole },
   ) {
-    await this.mushafService.assertStudentInMosque(studentId, mosqueId);
+    await this.mushafService.assertCanUseStudent(studentId, mosqueId, user, { forWrite: true });
     return this.mushafService.updateState(studentId, dto);
   }
 
@@ -195,8 +198,9 @@ export class MushafController {
   async bulkCreateMistakes(
     @Body() dto: BulkCreateMistakesDto,
     @CurrentMosqueId() mosqueId: string,
+    @CurrentUser() user: { id: string; role: UserRole },
   ) {
-    return this.mushafService.bulkCreateMistakes(dto, mosqueId);
+    return this.mushafService.bulkCreateMistakes(dto, mosqueId, user);
   }
 
   /**
@@ -215,14 +219,16 @@ export class MushafController {
   async deleteMistake(
     @Param("id", ParseUUIDPipe) id: string,
     @CurrentMosqueId() mosqueId: string,
+    @CurrentUser() user: { id: string; role: UserRole },
   ) {
-    await this.mushafService.deleteMistake(id, mosqueId);
+    await this.mushafService.deleteMistake(id, mosqueId, user);
     return { success: true };
   }
 
   /**
-   * A student may only read their own records; staff may read any student
-   * in their own mosque.
+   * A student may only read their own records; a teacher reads students of
+   * the circles they teach now; admins and supervisors read any student in
+   * their own mosque.
    */
   private async checkStudentAccess(
     user: { id: string; role: UserRole },
@@ -235,6 +241,6 @@ export class MushafController {
       }
       return;
     }
-    await this.mushafService.assertStudentInMosque(studentId, mosqueId);
+    await this.mushafService.assertCanUseStudent(studentId, mosqueId, user);
   }
 }

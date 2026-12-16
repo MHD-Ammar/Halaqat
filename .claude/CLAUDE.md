@@ -19,6 +19,7 @@ Nothing goes to `main` directly. No deploy and no server work until the owner de
 ## Code
 - Clean and reusable. Before writing a helper, search for an existing one and reuse it.
   Shared helpers so far: `common/utils/tenant-scope.ts`, `common/utils/writable-fields.ts`,
+  `common/utils/query-int.ts` (`?page=`/`?limit=`),
   `sessions/session-access.ts`, `gamification/award-xp.ts`, `gamification/milestone-unlocks.ts`,
   `common/constants/student-titles.ts`, `lib/utils.ts` (web: `localizedText`, `surahTitle`).
 - Every new user-facing string goes in both `ar.json` and `en.json`; no hard-coded fallbacks.
@@ -34,6 +35,11 @@ Nothing goes to `main` directly. No deploy and no server work until the owner de
   shared and read-only for mosque admins. Event tables: `mosque_id NOT NULL`.
 - Recording progress or awarding points goes through `loadStudentForSession` (teacher must own
   the circle, student must be in it).
+- Reading a student's records (recitations, points, mushaf, exams) goes through
+  `assertCanReadStudent` (lists use `teacherStudentIdsSql`): a teacher only sees students of the
+  circles they teach now; admins and supervisors see all. A recitation recorded in a teacher's
+  session stays readable to them through `assertCanReadRecitation`; changing it (mushaf
+  mistakes) needs the student in their circle now, like recording.
 - XP changes go through `awardXp` inside a transaction (row lock, level never goes down,
   milestones unlock, a chosen title is kept).
 - Every new endpoint gets a two-mosque check in `scripts/e2e/tenant-flow.sh`.
