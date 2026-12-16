@@ -42,10 +42,11 @@ export class CreateStoreItemDto {
   @IsOptional()
   @Min(1)
   minLevel?: number;
-}
 
-export class UpdateStoreItemDto extends CreateStoreItemDto {
+  /** The admin form sends this on create too; a new item is active by default */
   @IsBoolean()
   @IsOptional()
   isActive?: boolean;
 }
+
+export class UpdateStoreItemDto extends CreateStoreItemDto {}

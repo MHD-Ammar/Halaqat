@@ -87,6 +87,8 @@ check "store title named like a level title refused" "$(code -X POST $API/gamifi
 ITL=$($PSQL "insert into store_item(name,name_ar,type,xp_cost,reward_value,icon,mosque_id) values ('Old','قديم','TITLE',10,'legend','⭐','$MA') returning id" | head -n1)
 check "an older clashing item stays editable" "$(code -X PUT $API/gamification/admin/store-items/$ITL -H "authorization: Bearer $AA" -H "$J" -d '{"name":"Old","nameAr":"قديم","type":"TITLE","xpCost":20,"rewardValue":"legend","icon":"⭐"}')" 200
 $PSQL "delete from store_item where id='$ITL'" >/dev/null # keep later store checks off this test row
+ISA=$(curl -s -X POST $API/gamification/admin/store-items -H "authorization: Bearer $AA" -H "$J" -d '{"name":"Hidden","nameAr":"مخفي","type":"REAL_WORLD","xpCost":10,"rewardValue":"x","icon":"🎁","isActive":false,"maxPerStudent":null,"stock":null,"minLevel":1}' | jq -r .id)
+check "admin form can create an item with isActive" "$($PSQL "select is_active from store_item where id='$ISA'")" f
 check "store title with its own name accepted" "$(code -X POST $API/gamification/admin/store-items -H "authorization: Bearer $AA" -H "$J" -d '{"name":"Knight","nameAr":"فارس","type":"TITLE","xpCost":10,"rewardValue":"فارس الحلقة","icon":"⭐"}')" 201
 MST=$(curl -s -X POST $API/gamification/admin/milestones -H "authorization: Bearer $AA" -H "$J" \
   -d '{"title":"Title box","targetLevel":1,"rewardType":"TITLE","rewardValue":"فارس الحلقة"}' | jq -r .id)
