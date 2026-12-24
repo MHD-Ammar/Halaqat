@@ -295,7 +295,8 @@ export class DailyChallengeService {
     return {
       ...student,
       currentStreak,
-      streakShields: found.streakShields,
+      // The shields that count: none while the streak is paused, like the streak above
+      streakShields: usableShields(found.streakShields),
       lastSubmissionDate: lastSubmission?.submissionDate || null,
       hasSubmittedToday,
     };

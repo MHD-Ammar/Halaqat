@@ -75,17 +75,21 @@ async function bootstrap(): Promise<void> {
   } else if (trustProxy !== undefined) {
     app.set("trust proxy", trustProxy);
   }
-  if (trustProxy !== undefined && process.env.NODE_ENV === "production") {
-    // A proxy that doesn't send X-Forwarded-For makes every user share its
-    // address, so anyone could lock others out of login: refuse its calls until
-    // it is set up, rather than run with that open. (TRUST_PROXY=0 says users
-    // reach the API directly, with their own address.)
+  if (process.env.NODE_ENV === "production") {
+    // A proxy that isn't set up (one that doesn't send X-Forwarded-For, or one
+    // in front of an API told TRUST_PROXY=0) makes every user share its address,
+    // so anyone could lock others out of login: refuse its calls until it is
+    // set up, rather than run with that open.
     let logged = false;
     app.use((req: Request, res: Response, next: NextFunction) => {
-      if (!isLocalNetworkAddress(req.socket.remoteAddress) || !proxyMisconfigured(req.headers)) return next();
+      // With TRUST_PROXY=0 (nothing in front) a local call with X-Forwarded-For
+      // shows a proxy after all
+      const misconfigured =
+        trustProxy === undefined ? Boolean(req.headers["x-forwarded-for"]) : proxyMisconfigured(req.headers);
+      if (!isLocalNetworkAddress(req.socket.remoteAddress) || !misconfigured) return next();
       if (!logged) {
         logged = true;
-        logger.error("Proxied requests are refused: have nginx send X-Forwarded-For (see .env.example)");
+        logger.error("Proxied requests are refused: set TRUST_PROXY=1 and have nginx send X-Forwarded-For (see .env.example)");
       }
       res.status(503).json({
         statusCode: 503,

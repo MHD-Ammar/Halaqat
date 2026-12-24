@@ -61,9 +61,11 @@ export function EventBanner({ event }: EventBannerProps) {
               {t("endsIn")}
             </span>
             <span className="text-lg font-bold">
-              {event.remainingDays > 0
-                ? t("daysHours", { days: event.remainingDays, hours: event.remainingHours % 24 })
-                : t("hours", { hours: event.remainingHours })}
+              {event.remainingDays === 0
+                ? t("hours", { hours: event.remainingHours })
+                : event.remainingHours % 24 === 0
+                  ? t("days", { days: event.remainingDays })
+                  : t("daysHours", { days: event.remainingDays, hours: event.remainingHours % 24 })}
             </span>
           </div>
 

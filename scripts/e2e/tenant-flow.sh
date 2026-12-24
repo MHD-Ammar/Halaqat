@@ -403,7 +403,7 @@ lastday "$(day -3)" 1 1
 check "two missed days with one shield start again and keep the shield" "$(dc "$TODAY" | jq -r '"\(.streak)|\(.shieldsUsed)|\(.streakShields)"')" "1|0|1"
 lastday "$(day -3)" 1 3
 check "while paused three shields are kept and not used" "$(dc "$TODAY" | jq -r '"\(.streak)|\(.shieldsUsed)|\(.streakShields)"')" "1|0|3"
-check "the teacher sees the shields left" "$(curl -s "$API/daily-challenge/student-info/$STA?localDate=$TODAY" -H "$(H $TA)" | jq -r '"\(.streakShields)|\(.hasSubmittedToday)"')" "3|true"
+check "while paused the teacher sees no shields that count" "$(curl -s "$API/daily-challenge/student-info/$STA?localDate=$TODAY" -H "$(H $TA)" | jq -r '"\(.streakShields)|\(.hasSubmittedToday)"')" "0|true"
 check "the same day twice is refused" "$(dccode "$TODAY")" 400
 check "a date that isn't a date is refused" "$(dccode tomorrow)" 400
 check "a day that doesn't exist is refused" "$(dccode 2026-02-30)" 400

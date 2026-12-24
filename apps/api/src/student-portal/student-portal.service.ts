@@ -25,7 +25,6 @@ import {
   dayInTimeZone,
   mosqueTimeZone,
   mosqueToday,
-  standingStreakNow,
   streakShownToStudent,
 } from "../daily-challenge/daily-streak";
 import { Campaign } from "../daily-challenge/entities/campaign.entity";
@@ -133,8 +132,8 @@ export class StudentPortalService {
     if (!student) throw new NotFoundException("Student not found");
 
     // The streak the student stands on (shields included) multiplies the XP,
-    // except while the streak is paused (ADR 0001)
-    const streak = await standingStreakNow(manager, student);
+    // except while the streak is paused (ADR 0001; then 0, with no lookup)
+    const streak = await streakShownToStudent(manager, student);
     const { multiplier: streakMultiplier } = streakBonusFor(streak);
     const activeEvent = await this.eventService.getActiveEvent(student.mosqueId);
     const eventMultiplier = activeEvent?.xpMultiplier ?? 1.0;
@@ -619,8 +618,8 @@ export class StudentPortalService {
       }
 
       // The streak the student stands on (shields included) multiplies the XP,
-      // except while the streak is paused (ADR 0001)
-      const streak = await standingStreakNow(manager, student, today);
+      // except while the streak is paused (ADR 0001; then 0, with no lookup)
+      const streak = await streakShownToStudent(manager, student, today);
       const { multiplier: streakMultiplier } = streakBonusFor(streak);
       const activeEvent = await this.eventService.getActiveEvent(student.mosqueId);
       const eventMultiplier = activeEvent?.xpMultiplier ?? 1.0;

@@ -800,6 +800,7 @@
     "multiStepQuest": "Multi-step",
     "event": {
       "endsIn": "Ends in",
+      "days": "{days} d",
       "daysHours": "{days} d {hours} h",
       "hours": "{hours} h",
       "multiplier": "Points × {value}"
