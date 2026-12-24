@@ -801,7 +801,7 @@
     "event": {
       "endsIn": "باقي على الانتهاء",
       "daysHours": "{days, plural, zero {# يوم} one {يوم واحد} two {يومان} few {# أيام} many {# يوماً} other {# يوم}} و{hours, plural, zero {# ساعة} one {ساعة واحدة} two {ساعتان} few {# ساعات} many {# ساعة} other {# ساعة}}",
-      "hours": "{hours} ساعة",
+      "hours": "{hours, plural, zero {# ساعة} one {ساعة واحدة} two {ساعتان} few {# ساعات} many {# ساعة} other {# ساعة}}",
       "multiplier": "نقاط × {value}"
     }
   },

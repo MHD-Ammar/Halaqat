@@ -209,152 +209,161 @@ export function TeacherDashboard() {
         />
       </div>
 
-      {/* Attendance Trend + Top Students */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Attendance Trend Chart */}
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base font-semibold">
-              {t("attendanceTrend")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {data?.attendanceTrend && data.attendanceTrend.length > 0 ? (
-              <>
-                <div className="flex gap-1 items-end w-full">
-                  {data.attendanceTrend.map((day) => (
-                    <AttendanceBar
-                      key={day.date}
-                      present={day.present}
-                      absent={day.absent}
-                      late={day.late}
-                      total={day.total}
-                      date={day.date}
-                      t={t}
-                    />
+      {/* Charts and lists wait for the chosen circle, so none shows another circle's data */}
+      {statsLoading ? (
+        <div className="flex items-center justify-center py-12">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        </div>
+      ) : (
+        <>
+          {/* Attendance Trend + Top Students */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {/* Attendance Trend Chart */}
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base font-semibold">
+                  {t("attendanceTrend")}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {data?.attendanceTrend && data.attendanceTrend.length > 0 ? (
+                  <>
+                    <div className="flex gap-1 items-end w-full">
+                      {data.attendanceTrend.map((day) => (
+                        <AttendanceBar
+                          key={day.date}
+                          present={day.present}
+                          absent={day.absent}
+                          late={day.late}
+                          total={day.total}
+                          date={day.date}
+                          t={t}
+                        />
+                      ))}
+                    </div>
+                    {/* Legend */}
+                    <div className="flex gap-4 mt-3 text-xs text-muted-foreground">
+                      <div className="flex items-center gap-1">
+                        <div className="h-2.5 w-2.5 rounded-sm bg-emerald-500" />
+                        {t("present")}
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <div className="h-2.5 w-2.5 rounded-sm bg-amber-400" />
+                        {t("late")}
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <div className="h-2.5 w-2.5 rounded-sm bg-red-400" />
+                        {t("absent")}
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-sm text-muted-foreground py-6 text-center">
+                    {t("noData")}
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Top Students */}
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base font-semibold">
+                  {t("topStudents")}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {data?.topStudents && data.topStudents.length > 0 ? (
+                  <div className="space-y-0">
+                    {/* Table Header */}
+                    <div className="grid grid-cols-4 gap-2 text-xs font-medium text-muted-foreground pb-2 border-b">
+                      <span>{t("studentName")}</span>
+                      <span className="text-center">{t("points")}</span>
+                      <span className="text-center">{t("pages")}</span>
+                      <span className="text-center">{t("attendance")}</span>
+                    </div>
+                    {/* Rows */}
+                    {data.topStudents.map((student, i) => (
+                      <div
+                        key={student.studentId}
+                        className="grid grid-cols-4 gap-2 py-2.5 text-sm items-center border-b last:border-b-0"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="flex items-center justify-center h-5 w-5 rounded-full bg-primary/10 text-primary text-xs font-bold shrink-0">
+                            {i + 1}
+                          </span>
+                          <span className="truncate font-medium">
+                            {student.studentName}
+                          </span>
+                        </div>
+                        <span className="text-center font-semibold text-primary">
+                          {student.totalPoints}
+                        </span>
+                        <span className="text-center">
+                          {student.totalPages}
+                        </span>
+                        <span className="text-center">
+                          {student.attendanceRate}%
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground py-6 text-center">
+                    {t("noStudents")}
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Recent Sessions */}
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base font-semibold">
+                {t("recentSessions")}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {data?.recentSessions && data.recentSessions.length > 0 ? (
+                <div className="space-y-0">
+                  {data.recentSessions.map((session) => (
+                    <div
+                      key={session.id}
+                      className="flex items-center justify-between py-3 border-b last:border-b-0"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="flex items-center justify-center h-9 w-9 rounded-lg bg-primary/10">
+                          <Calendar className="h-4 w-4 text-primary" />
+                        </div>
+                        <span className="text-sm font-medium">{session.date}</span>
+                      </div>
+                      <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                        <div className="flex items-center gap-1" title={t("present")}>
+                          <UserCheck className="h-3.5 w-3.5 text-emerald-500" />
+                          <span>{session.presentCount}</span>
+                        </div>
+                        <div className="flex items-center gap-1" title={t("absent")}>
+                          <UserX className="h-3.5 w-3.5 text-red-400" />
+                          <span>{session.absentCount}</span>
+                        </div>
+                        <div className="flex items-center gap-1" title={t("totalRecitations")}>
+                          <BookOpen className="h-3.5 w-3.5 text-blue-500" />
+                          <span>{session.recitationCount}</span>
+                        </div>
+                      </div>
+                    </div>
                   ))}
                 </div>
-                {/* Legend */}
-                <div className="flex gap-4 mt-3 text-xs text-muted-foreground">
-                  <div className="flex items-center gap-1">
-                    <div className="h-2.5 w-2.5 rounded-sm bg-emerald-500" />
-                    {t("present")}
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <div className="h-2.5 w-2.5 rounded-sm bg-amber-400" />
-                    {t("late")}
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <div className="h-2.5 w-2.5 rounded-sm bg-red-400" />
-                    {t("absent")}
-                  </div>
-                </div>
-              </>
-            ) : (
-              <p className="text-sm text-muted-foreground py-6 text-center">
-                {t("noData")}
-              </p>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Top Students */}
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base font-semibold">
-              {t("topStudents")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {data?.topStudents && data.topStudents.length > 0 ? (
-              <div className="space-y-0">
-                {/* Table Header */}
-                <div className="grid grid-cols-4 gap-2 text-xs font-medium text-muted-foreground pb-2 border-b">
-                  <span>{t("studentName")}</span>
-                  <span className="text-center">{t("points")}</span>
-                  <span className="text-center">{t("pages")}</span>
-                  <span className="text-center">{t("attendance")}</span>
-                </div>
-                {/* Rows */}
-                {data.topStudents.map((student, i) => (
-                  <div
-                    key={student.studentId}
-                    className="grid grid-cols-4 gap-2 py-2.5 text-sm items-center border-b last:border-b-0"
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="flex items-center justify-center h-5 w-5 rounded-full bg-primary/10 text-primary text-xs font-bold shrink-0">
-                        {i + 1}
-                      </span>
-                      <span className="truncate font-medium">
-                        {student.studentName}
-                      </span>
-                    </div>
-                    <span className="text-center font-semibold text-primary">
-                      {student.totalPoints}
-                    </span>
-                    <span className="text-center">
-                      {student.totalPages}
-                    </span>
-                    <span className="text-center">
-                      {student.attendanceRate}%
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground py-6 text-center">
-                {t("noStudents")}
-              </p>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Recent Sessions */}
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base font-semibold">
-            {t("recentSessions")}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {data?.recentSessions && data.recentSessions.length > 0 ? (
-            <div className="space-y-0">
-              {data.recentSessions.map((session) => (
-                <div
-                  key={session.id}
-                  className="flex items-center justify-between py-3 border-b last:border-b-0"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="flex items-center justify-center h-9 w-9 rounded-lg bg-primary/10">
-                      <Calendar className="h-4 w-4 text-primary" />
-                    </div>
-                    <span className="text-sm font-medium">{session.date}</span>
-                  </div>
-                  <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                    <div className="flex items-center gap-1" title={t("present")}>
-                      <UserCheck className="h-3.5 w-3.5 text-emerald-500" />
-                      <span>{session.presentCount}</span>
-                    </div>
-                    <div className="flex items-center gap-1" title={t("absent")}>
-                      <UserX className="h-3.5 w-3.5 text-red-400" />
-                      <span>{session.absentCount}</span>
-                    </div>
-                    <div className="flex items-center gap-1" title={t("totalRecitations")}>
-                      <BookOpen className="h-3.5 w-3.5 text-blue-500" />
-                      <span>{session.recitationCount}</span>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="text-sm text-muted-foreground py-6 text-center">
-              {t("noSessions")}
-            </p>
-          )}
-        </CardContent>
-      </Card>
+              ) : (
+                <p className="text-sm text-muted-foreground py-6 text-center">
+                  {t("noSessions")}
+                </p>
+              )}
+            </CardContent>
+          </Card>
+        </>
+      )}
     </div>
   );
 }
