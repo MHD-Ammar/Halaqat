@@ -13,7 +13,6 @@ import {
   ClipboardCheck,
   UserCog,
   Settings,
-  Megaphone,
   Gamepad2,
   type LucideIcon,
 } from "lucide-react";
@@ -108,13 +107,6 @@ export const NAV_ITEMS: NavItem[] = [
     href: "/admin/gamification",
     icon: Gamepad2,
     description: "Manage quests, milestones, and achievements",
-    roles: ["ADMIN"],
-  },
-  {
-    titleKey: "campaigns",
-    href: "/admin/campaigns",
-    icon: Megaphone,
-    description: "Manage campaigns and dynamic forms",
     roles: ["ADMIN"],
   },
 ];

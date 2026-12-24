@@ -6,14 +6,11 @@
  * React Query hook for managing student quests:
  * - Granular quests (useStudentQuests): fetch grouped quests with completion status
  * - Complete individual quest (useCompleteQuest): POST complete, invalidates quests & profile
- * - Legacy: useTodayQuests, useSubmitStudentQuests (campaign form submission)
  */
 
 import type { QuestCategory } from "@halaqat/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useTranslations } from "next-intl";
 
-import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
 
 import { useUserProfile } from "./use-user-profile";
@@ -58,35 +55,6 @@ export interface CompleteQuestResponse {
   }[];
 }
 
-export interface TodayQuestsResponse {
-  hasSubmittedToday: boolean;
-  todayXpEarned?: number;
-  campaignId?: string;
-  config: { questions?: unknown[]; submitted_xp?: number } | null;
-}
-
-export interface SubmitQuestRequest {
-  submissionData: Record<string, unknown>;
-  campaignKey?: string;
-  campaignId?: string;
-  localDate?: string;
-}
-
-export interface SubmitQuestResponse {
-  success: true;
-  earnedXp: number;
-  newTotalXp: number;
-  levelUp: boolean;
-  newLevel: number;
-  currentStreak: number;
-  maxStreak: number;
-  shieldUsed: boolean;
-  shieldsUsed: number;
-  shieldEarned?: boolean;
-  streakShields: number;
-  maxStreakShields: number;
-}
-
 export interface LogProgressResponse {
   currentProgress: number;
   target: number;
@@ -105,9 +73,6 @@ export interface LogProgressResponse {
 export const studentQuestKeys = {
   all: ["student-quests"] as const,
   quests: () => [...studentQuestKeys.all, "grouped"] as const,
-  today: (campaignKey: string = "ramadan") =>
-    [...studentQuestKeys.all, "today", campaignKey] as const,
-  submit: ["student-quests-submit"] as const,
 };
 
 // --- Hooks ---
@@ -179,83 +144,6 @@ export function useLogQuestProgress() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: studentQuestKeys.all });
       queryClient.invalidateQueries({ queryKey: ["user", "profile"] });
-    },
-  });
-}
-
-/**
- * Fetch today's quest status and campaign config (legacy)
- */
-export function useTodayQuests(campaignKey: string = "ramadan") {
-  const { data: userProfile, isLoading: isProfileLoading } = useUserProfile();
-
-  const query = useQuery({
-    queryKey: studentQuestKeys.today(campaignKey),
-    queryFn: async () => {
-      const response = await api.get<TodayQuestsResponse>(
-        "/student-portal/quests/today",
-        {
-          params: { campaignKey },
-        },
-      );
-      return response.data;
-    },
-    enabled: !!userProfile && userProfile.role === "STUDENT",
-    staleTime: 5 * 60 * 1000, // 5 minutes
-  });
-
-  return {
-    ...query,
-    isLoading: isProfileLoading || query.isLoading,
-  };
-}
-
-/**
- * Submit daily quests mutation (the student records the daily challenge
- * themselves). No screen uses it yet: teachers record it on /ramadan.
- */
-export function useSubmitStudentQuests() {
-  const queryClient = useQueryClient();
-  const { toast } = useToast();
-  const t = useTranslations("StudentPortal");
-
-  return useMutation({
-    mutationFn: async (data: SubmitQuestRequest) => {
-      const response = await api.post<SubmitQuestResponse>(
-        "/student-portal/quests/submit",
-        data,
-      );
-      return response.data;
-    },
-    onSuccess: (data) => {
-      // Invalidate quest status
-      queryClient.invalidateQueries({
-        queryKey: studentQuestKeys.all,
-      });
-
-      // Invalidate user profile (HUD) - students get profile from auth
-      queryClient.invalidateQueries({
-        queryKey: ["user", "profile"],
-      });
-
-      // Invalidate daily challenge student info
-      queryClient.invalidateQueries({
-        queryKey: ["daily-challenge"],
-      });
-
-      if (data.shieldsUsed > 0) {
-        toast({
-          title: t("shieldToastTitle"),
-          description: t("shieldsUsedToast", { count: data.shieldsUsed, left: data.streakShields }),
-        });
-      }
-
-      if (data.shieldEarned) {
-        toast({
-          title: t("shieldEarnedToastTitle"),
-          description: t("shieldEarnedToast", { count: data.streakShields, max: data.maxStreakShields }),
-        });
-      }
     },
   });
 }

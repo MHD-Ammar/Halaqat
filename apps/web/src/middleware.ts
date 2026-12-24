@@ -27,7 +27,6 @@ const protectedRoutes = [
   "/student-portal",
   "/exams",
   "/admin",
-  "/ramadan",
 ];
 
 // Auth routes (login/register)
@@ -146,15 +145,6 @@ export function middleware(request: NextRequest) {
       // Only Admin and Supervisor can access /admin routes
       if (pathnameWithoutLocale.startsWith("/admin")) {
         if (userRole !== "ADMIN" && userRole !== "SUPERVISOR") {
-          return NextResponse.redirect(
-            new URL(`/${currentLocale}/overview`, request.url),
-          );
-        }
-      }
-
-      // The daily challenge form is for teachers, admins and supervisors
-      if (pathnameWithoutLocale.startsWith("/ramadan")) {
-        if (!["TEACHER", "ADMIN", "SUPERVISOR"].includes(userRole ?? "")) {
           return NextResponse.redirect(
             new URL(`/${currentLocale}/overview`, request.url),
           );
