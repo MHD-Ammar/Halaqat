@@ -47,7 +47,8 @@ services:
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY}
       # Hardening (see .env.example): behind nginx set TRUST_PROXY=1 and API_BIND=127.0.0.1
       TRUST_PROXY: ${TRUST_PROXY:-}
-      API_BIND: ${API_BIND:-0.0.0.0}
+      # Tells the API where Docker publishes its port, so it knows whether to trust the proxy
+      DOCKER_PUBLISHED_HOST: ${API_BIND:-0.0.0.0}
       LOGIN_THROTTLE_LIMIT: ${LOGIN_THROTTLE_LIMIT:-}
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-}
       RUN_SEED: ${RUN_SEED:-}

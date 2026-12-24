@@ -4,6 +4,8 @@
  * gets, and whether to trust a reverse proxy's client address.
  */
 
+import { normalizeEmail } from "./email";
+
 type Env = Record<string, string | undefined>;
 
 const LOCAL_WEB_ORIGIN = "http://localhost:3000";
@@ -59,20 +61,31 @@ export function loginThrottleLimit(env: Env): number {
 }
 
 /**
+ * Whether trusting the proxy's X-Forwarded-For is safe, so nobody can reach
+ * the API directly and pick their own address. Always outside production; in
+ * production only when the API itself listens on loopback (LISTEN_HOST), or
+ * Docker publishes its port on 127.0.0.1 only (API_BIND, passed in by
+ * docker-compose.prod.yml as DOCKER_PUBLISHED_HOST).
+ */
+export function proxyTrustIsSafe(env: Env): boolean {
+  if (env.NODE_ENV !== "production") return true;
+  return LOOPBACK.has(env.LISTEN_HOST ?? "") || env.DOCKER_PUBLISHED_HOST === "127.0.0.1";
+}
+
+const LOOPBACK = new Set(["127.0.0.1", "::1", "localhost"]);
+
+/** Address the API listens on: LISTEN_HOST when set, otherwise every interface. */
+export function listenHost(env: Env): string | undefined {
+  const host = (env.LISTEN_HOST ?? "").trim();
+  return host || undefined;
+}
+
+/**
  * Express "trust proxy" setting from TRUST_PROXY: the number of proxy hops in
  * front of the API (1 behind one nginx), or undefined (the default) when it is
  * reached directly. "true" is refused: it would trust an X-Forwarded-For that
  * the client writes itself, and anyone could skip the login limit.
  */
-/**
- * Whether trusting the proxy's X-Forwarded-For is safe: in production only when
- * the API listens on 127.0.0.1 (API_BIND), so callers can't reach it directly
- * and pick their own address.
- */
-export function proxyTrustIsSafe(env: NodeJS.ProcessEnv): boolean {
-  return env.NODE_ENV !== "production" || env.API_BIND === "127.0.0.1";
-}
-
 export function trustProxySetting(env: Env): number | undefined {
   const raw = (env.TRUST_PROXY ?? "").trim();
   if (/^\d+$/.test(raw) && Number(raw) >= 1 && Number(raw) <= 10) return Number(raw);
@@ -92,7 +105,8 @@ export function loginTracker(ip: string | undefined, body: unknown): string {
 function loginIdentifier(body: unknown): string {
   const fields = (body ?? {}) as { email?: unknown; username?: unknown };
   const raw = typeof fields.email === "string" ? fields.email : typeof fields.username === "string" ? fields.username : "";
-  return raw.trim().toLowerCase().slice(0, 200);
+  // The same normalizing as the account lookup, so the limit counts one key per account
+  return normalizeEmail(raw).slice(0, 200);
 }
 
 /** Key for a limit on a signed-in route: the account, wherever it calls from. */

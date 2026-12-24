@@ -1,6 +1,7 @@
 import {
   corsOrigins,
   DEFAULT_LOGIN_LIMIT,
+  listenHost,
   loginThrottleLimit,
   loginTracker,
   proxyTrustIsSafe,
@@ -91,10 +92,19 @@ describe("signedInTracker", () => {
 });
 
 describe("proxyTrustIsSafe", () => {
-  it("trusts the proxy in production only when the API listens on 127.0.0.1", () => {
-    expect(proxyTrustIsSafe({ NODE_ENV: "production", API_BIND: "127.0.0.1" })).toBe(true);
-    expect(proxyTrustIsSafe({ NODE_ENV: "production", API_BIND: "0.0.0.0" })).toBe(false);
+  it("trusts the proxy in production only when the API can't be reached directly", () => {
+    expect(proxyTrustIsSafe({ NODE_ENV: "production", LISTEN_HOST: "127.0.0.1" })).toBe(true);
+    expect(proxyTrustIsSafe({ NODE_ENV: "production", DOCKER_PUBLISHED_HOST: "127.0.0.1" })).toBe(true);
+    expect(proxyTrustIsSafe({ NODE_ENV: "production", DOCKER_PUBLISHED_HOST: "0.0.0.0" })).toBe(false);
+    expect(proxyTrustIsSafe({ NODE_ENV: "production", API_BIND: "127.0.0.1" })).toBe(false);
     expect(proxyTrustIsSafe({ NODE_ENV: "production" })).toBe(false);
     expect(proxyTrustIsSafe({ NODE_ENV: "development" })).toBe(true);
+  });
+});
+
+describe("listenHost", () => {
+  it("listens on LISTEN_HOST when set, otherwise everywhere", () => {
+    expect(listenHost({ LISTEN_HOST: " 127.0.0.1 " })).toBe("127.0.0.1");
+    expect(listenHost({})).toBeUndefined();
   });
 });

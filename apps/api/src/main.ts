@@ -14,7 +14,7 @@ import helmet from "helmet";
 
 import { AppModule } from "./app.module";
 import { GlobalExceptionFilter } from "./common/filters";
-import { corsOrigins, proxyTrustIsSafe, swaggerEnabled, trustProxySetting } from "./common/utils/http-config";
+import { corsOrigins, listenHost, proxyTrustIsSafe, swaggerEnabled, trustProxySetting } from "./common/utils/http-config";
 
 /**
  * Bootstrap the NestJS application
@@ -27,7 +27,9 @@ async function bootstrap(): Promise<void> {
   const trustProxy = trustProxySetting(process.env);
   if (trustProxy !== undefined && !proxyTrustIsSafe(process.env)) {
     // Anyone reaching the API directly could then pick their own address and skip the login limit
-    logger.error("TRUST_PROXY is ignored: in production it needs API_BIND=127.0.0.1, so only the proxy reaches the API");
+    logger.error(
+      "TRUST_PROXY is ignored: in production only the proxy may reach the API (LISTEN_HOST=127.0.0.1, or API_BIND=127.0.0.1 with Docker)",
+    );
   } else if (trustProxy !== undefined) {
     app.set("trust proxy", trustProxy);
   } else if (process.env.NODE_ENV === "production") {
@@ -82,7 +84,9 @@ async function bootstrap(): Promise<void> {
   // Swagger/OpenAPI docs: off in production unless SWAGGER_ENABLED=true
   if (docsOn) setupSwagger(app);
 
-  await app.listen(port);
+  const host = listenHost(process.env);
+  if (host) await app.listen(port, host);
+  else await app.listen(port);
   logger.log(`🚀 Halaqat API is running on: http://localhost:${port}/api`);
   if (docsOn) logger.log(`📚 Swagger docs available at: http://localhost:${port}/api/docs`);
 }

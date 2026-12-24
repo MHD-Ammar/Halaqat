@@ -25,7 +25,6 @@ function assertNotLevelTitle(type: string | undefined, rewardValue: string | und
   }
 }
 
-/** A shield pack gives a whole number of shields a student could hold, or it could never be bought. */
 /** No new or reactivated shield while the streak is paused. */
 function assertShieldsOnSale(type: string | undefined) {
   if (type === StoreItemType.STREAK_SHIELD && !shieldsOnSale()) {
@@ -33,6 +32,7 @@ function assertShieldsOnSale(type: string | undefined) {
   }
 }
 
+/** A shield pack gives a whole number of shields a student could hold, or it could never be bought. */
 function assertShieldPack(type: string | undefined, rewardValue: string | undefined) {
   if (type === StoreItemType.STREAK_SHIELD && !isValidShieldPack(rewardValue)) {
     throw new BadRequestException("A shield pack must give between 1 and 3 shields");

@@ -55,7 +55,9 @@ export class StoreService {
       where: { studentId },
     });
 
-    return items.map(item => {
+    // Shields aren't sold while the streak is paused (ADR 0001)
+    const forSale = items.filter(item => item.type !== StoreItemType.STREAK_SHIELD || shieldsOnSale());
+    return forSale.map(item => {
       // A cancelled purchase was refunded, so it no longer counts toward the limit
       const studentPurchaseCount = purchases.filter(
         p => p.itemId === item.id && p.fulfillmentStatus !== 'cancelled',
