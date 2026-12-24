@@ -11,9 +11,14 @@ import { STREAK_BONUS_PAUSED } from "../common/constants/streak-multiplier";
 /** Message when a shield is sold, made or turned on while the streak is paused. */
 export const SHIELDS_PAUSED_MESSAGE = "Shields are paused while the streak is paused";
 
-/** Whether shields can be sold: not while the streak is paused (ADR 0001). */
-export function shieldsOnSale(paused: boolean = STREAK_BONUS_PAUSED): boolean {
+/** Whether shields work (sold, earned or used up): not while the streak is paused (ADR 0001). */
+export function shieldsInUse(paused: boolean = STREAK_BONUS_PAUSED): boolean {
   return !paused;
+}
+
+/** Shields that keep a streak: none while the streak is paused, so nothing is used up. */
+export function usableShields(held: number | null | undefined, inUse: boolean = shieldsInUse()): number {
+  return inUse ? (held ?? 0) : 0;
 }
 
 /** The most shields a student can hold at once. */

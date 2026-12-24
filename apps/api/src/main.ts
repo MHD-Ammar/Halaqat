@@ -13,6 +13,7 @@ import type { NextFunction, Request, Response } from "express";
 import helmet from "helmet";
 
 import { AppModule } from "./app.module";
+import { KNOWN_MESSAGES_AR, PROXY_NOT_SET_UP } from "./common/errors/error-messages";
 import { GlobalExceptionFilter } from "./common/filters";
 import { corsOrigins, listenHost, proxyTrustIsSafe, swaggerEnabled, trustProxySetting } from "./common/utils/http-config";
 
@@ -25,23 +26,27 @@ async function bootstrap(): Promise<void> {
 
   // Behind a reverse proxy, read the client address from it so the login limit counts per user
   const trustProxy = trustProxySetting(process.env);
-  if (trustProxy !== undefined && !proxyTrustIsSafe(process.env)) {
+  const trustOn = trustProxy !== undefined && proxyTrustIsSafe(process.env);
+  if (trustOn) {
+    app.set("trust proxy", trustProxy);
+  } else if (trustProxy !== undefined) {
     // Anyone reaching the API directly could then pick their own address and skip the login limit
     logger.error(
       "TRUST_PROXY is ignored: in production only the proxy may reach the API (LISTEN_HOST=127.0.0.1, or API_BIND=127.0.0.1 with Docker)",
     );
-  } else if (trustProxy !== undefined) {
-    app.set("trust proxy", trustProxy);
-  } else if (process.env.NODE_ENV === "production") {
-    // A proxy in front without TRUST_PROXY makes every user share the proxy's
-    // address, so one login limit would cover everyone: say so once.
-    let warned = false;
-    app.use((req: Request, _res: Response, next: NextFunction) => {
-      if (!warned && req.headers["x-forwarded-for"]) {
-        warned = true;
-        logger.warn("Requests come through a proxy but TRUST_PROXY is not set: set it so login limits count per user");
+  }
+  if (!trustOn && process.env.NODE_ENV === "production") {
+    // Behind a proxy without TRUST_PROXY every user would share the proxy's
+    // address, so anyone could lock others out of login: refuse proxied calls
+    // until it is set up, rather than run with that open.
+    let logged = false;
+    app.use((req: Request, res: Response, next: NextFunction) => {
+      if (!req.headers["x-forwarded-for"]) return next();
+      if (!logged) {
+        logged = true;
+        logger.error("Proxied requests are refused: set TRUST_PROXY and LISTEN_HOST or API_BIND (see .env.example)");
       }
-      next();
+      res.status(503).json({ statusCode: 503, message: PROXY_NOT_SET_UP, messageAr: KNOWN_MESSAGES_AR[PROXY_NOT_SET_UP] });
     });
   }
 

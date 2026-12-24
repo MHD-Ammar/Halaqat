@@ -14,7 +14,7 @@ import * as ExcelJS from "exceljs";
 import { Between, In, Repository } from "typeorm";
 
 import { lastCountedSubmission, mosqueToday, recordDailySubmission, standingStreak } from "./daily-streak";
-import { dayAfter } from "../gamification/streak-shields";
+import { dayAfter, usableShields } from "../gamification/streak-shields";
 import { SubmitDailyChallengeDto } from "./dto/submit-daily-challenge.dto";
 import { Campaign } from "./entities/campaign.entity";
 import { DailySubmission } from "./entities/daily-submission.entity";
@@ -290,7 +290,7 @@ export class DailyChallengeService {
     const counted = campaignId
       ? await lastCountedSubmission(manager, found.id, campaignId, dayAfter(todayStr))
       : null;
-    const currentStreak = standingStreak(found.streakShields, counted, todayStr);
+    const currentStreak = standingStreak(usableShields(found.streakShields), counted, todayStr);
 
     return {
       ...student,

@@ -383,24 +383,24 @@ check "no submission made by that attempt" "$($PSQL "select count(*) from daily_
 check "teacher A submits for own student" "$(code -X POST $API/daily-challenge/submit -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$STA\",\"localDate\":\"$TODAY\",\"submissionData\":{}}")" 201
 check "that submission is in mosque A" "$($PSQL "select mosque_id from daily_submission where student_id='$STA' and submission_date='$TODAY'")" "$MA"
 check "teacher2 cannot submit for teacher A's student" "$(code -X POST $API/daily-challenge/submit -H "$(H $T2)" -H "$J" -d "{\"studentId\":\"$STA\",\"localDate\":\"$TODAY\",\"submissionData\":{}}")" 403
-# --- Daily challenge: points reach the student, one shield per missed day ---
+# --- Daily challenge: points reach the student; shields do nothing while the streak is paused ---
 dc() { curl -s -X POST $API/daily-challenge/submit -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$STA\",\"localDate\":\"$1\",\"submissionData\":{}}"; }
 dccode() { code -X POST $API/daily-challenge/submit -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$STA\",\"localDate\":\"$1\",\"submissionData\":{}}"; }
 lastday "$(day -2)" 1 1
 XP0=$($PSQL "select total_xp from student where id='$STA'")
 WXP0=$($PSQL "select coalesce(sum(weekly_xp),0) from student_league where student_id='$STA'")
 R=$(dc "$TODAY")
-check "one missed day uses one shield and keeps the streak" "$(echo "$R" | jq -r '"\(.streak)|\(.shieldsUsed)|\(.streakShields)"')" "2|1|0"
+check "while paused a missed day uses no shield and the streak starts again" "$(echo "$R" | jq -r '"\(.streak)|\(.shieldsUsed)|\(.streakShields)"')" "1|0|1"
 check "the student gets the challenge's points" "$($PSQL "select total_xp from student where id='$STA'")" "$((XP0 + $(echo "$R" | jq .xpEarned)))"
 check "the points count in the weekly league" "$($PSQL "select coalesce(sum(weekly_xp),0) from student_league where student_id='$STA'")" "$((WXP0 + $(echo "$R" | jq .xpEarned)))"
-check "the student's streak and shields are saved" "$($PSQL "select current_streak||'|'||streak_shields from student where id='$STA'")" "2|0"
+check "the student's streak and shields are saved" "$($PSQL "select current_streak||'|'||streak_shields from student where id='$STA'")" "1|1"
 lastday "$(day -3)" 1 0
 check "two missed days with no shield start the streak again" "$(dc "$TODAY" | jq -r '"\(.streak)|\(.shieldsUsed)"')" "1|0"
 lastday "$(day -3)" 1 1
 check "two missed days with one shield start again and keep the shield" "$(dc "$TODAY" | jq -r '"\(.streak)|\(.shieldsUsed)|\(.streakShields)"')" "1|0|1"
 lastday "$(day -3)" 1 3
-check "two missed days with three shields use two" "$(dc "$TODAY" | jq -r '"\(.streak)|\(.shieldsUsed)|\(.streakShields)"')" "2|2|1"
-check "the teacher sees the shields left" "$(curl -s "$API/daily-challenge/student-info/$STA?localDate=$TODAY" -H "$(H $TA)" | jq -r '"\(.streakShields)|\(.hasSubmittedToday)"')" "1|true"
+check "while paused three shields are kept and not used" "$(dc "$TODAY" | jq -r '"\(.streak)|\(.shieldsUsed)|\(.streakShields)"')" "1|0|3"
+check "the teacher sees the shields left" "$(curl -s "$API/daily-challenge/student-info/$STA?localDate=$TODAY" -H "$(H $TA)" | jq -r '"\(.streakShields)|\(.hasSubmittedToday)"')" "3|true"
 check "the same day twice is refused" "$(dccode "$TODAY")" 400
 check "a date that isn't a date is refused" "$(dccode tomorrow)" 400
 check "a day that doesn't exist is refused" "$(dccode 2026-02-30)" 400
@@ -544,12 +544,12 @@ check "student can buy the mug again" "$(code -X POST $API/student-portal/store/
 lastday "$(day -10)" 1 0
 for i in 1 2; do { dccode "$TODAY"; echo; } & done > $TMP/dsub_codes; wait
 check "double-tap submit: one saved, one told it is done" "$(sort $TMP/dsub_codes | tr '\n' ' ')" "201 400 "
-# A shield used during a daily-challenge submit is spent once and the XP is kept.
+# While paused a submit after a missed day spends no shield, and the XP is kept.
 lastday "$(day -2)" 2 2
 $PSQL "update student set total_xp=500, current_level=50 where id='$STA'" >/dev/null
 SUB=$(dc "$TODAY")
-check "submit after a missed day uses a shield" "$(echo "$SUB" | jq -r .shieldsUsed)" 1
-check "shield spent once, streak kept, XP added" "$($PSQL "select streak_shields||'|'||current_streak||'|'||total_xp from student where id='$STA'")" "1|3|$((500+$(echo "$SUB" | jq -r .xpEarned)))"
+check "while paused a submit after a missed day uses no shield" "$(echo "$SUB" | jq -r .shieldsUsed)" 0
+check "shields kept, streak starts again, XP added" "$($PSQL "select streak_shields||'|'||current_streak||'|'||total_xp from student where id='$STA'")" "2|1|$((500+$(echo "$SUB" | jq -r .xpEarned)))"
 # An admin lowering a submission's XP takes the XP back but never the level
 DSID=$($PSQL "select id from daily_submission where student_id='$STA' and submission_date='$TODAY'")
 $PSQL "update daily_submission set xp_earned=40 where id='$DSID'; update student set total_xp=1000, current_level=50 where id='$STA'" >/dev/null

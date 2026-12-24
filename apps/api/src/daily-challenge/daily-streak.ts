@@ -5,7 +5,7 @@ import { Campaign } from "./entities/campaign.entity";
 import { DailySubmission } from "./entities/daily-submission.entity";
 import { streakBonusFor } from "../common/constants/streak-multiplier";
 import { awardXp, AwardXpResult } from "../gamification/award-xp";
-import { dayAfter, earnsShield, missedDaysBetween, nextStreak, NextStreakResult } from "../gamification/streak-shields";
+import { dayAfter, earnsShield, missedDaysBetween, nextStreak, NextStreakResult, shieldsInUse, usableShields } from "../gamification/streak-shields";
 import { Mosque } from "../mosques/entities/mosque.entity";
 import { Student } from "../students/entities/student.entity";
 
@@ -98,7 +98,7 @@ export async function streakForToday(
   const result = nextStreak({
     last: last ? { date: last.submissionDate, streak: last.streak } : null,
     today,
-    shields: student.streakShields ?? 0,
+    shields: usableShields(student.streakShields),
   });
   if (result.shieldsUsed > 0) {
     student.streakShields -= result.shieldsUsed;
@@ -155,7 +155,7 @@ export async function standingStreakNow(
   today?: string,
 ): Promise<number> {
   const { last, today: day } = await lastInActiveCampaign(manager, student, today);
-  return standingStreak(student.streakShields ?? 0, last, day);
+  return standingStreak(usableShields(student.streakShields), last, day);
 }
 
 export interface RecordDailySubmissionInput {
@@ -221,7 +221,7 @@ export async function recordDailySubmission(
   const { multiplier } = streakBonusFor(streak - 1);
   const earnedXp = Math.round(input.baseXp * multiplier * input.eventMultiplier);
 
-  const shieldEarned = earnsShield(streak, student.streakShields);
+  const shieldEarned = shieldsInUse() && earnsShield(streak, student.streakShields);
   if (shieldEarned) student.streakShields += 1;
   const maxStreak = Math.max(student.maxStreak, streak);
 

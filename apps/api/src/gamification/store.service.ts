@@ -11,7 +11,7 @@ import { Repository, DataSource, IsNull, Not } from 'typeorm';
 import { awardXp } from './award-xp';
 import { StoreItem } from './entities/store-item.entity';
 import { StorePurchase } from './entities/store-purchase.entity';
-import { hasShieldRoom, MAX_STREAK_SHIELDS, SHIELDS_PAUSED_MESSAGE, shieldsInItem, shieldsOnSale } from './streak-shields';
+import { hasShieldRoom, MAX_STREAK_SHIELDS, SHIELDS_PAUSED_MESSAGE, shieldsInItem, shieldsInUse } from './streak-shields';
 import { Student } from '../students/entities/student.entity';
 
 export interface StoreItemWithStatus extends StoreItem {
@@ -56,7 +56,7 @@ export class StoreService {
     });
 
     // Shields aren't sold while the streak is paused (ADR 0001)
-    const forSale = items.filter(item => item.type !== StoreItemType.STREAK_SHIELD || shieldsOnSale());
+    const forSale = items.filter(item => item.type !== StoreItemType.STREAK_SHIELD || shieldsInUse());
     return forSale.map(item => {
       // A cancelled purchase was refunded, so it no longer counts toward the limit
       const studentPurchaseCount = purchases.filter(
@@ -112,7 +112,7 @@ export class StoreService {
       if (student.totalXp < item.xpCost) throw new BadRequestException('Not enough XP');
       if (student.currentLevel < item.minLevel) throw new BadRequestException('Level too low');
       if (item.type === StoreItemType.STREAK_SHIELD) {
-        if (!shieldsOnSale()) throw new BadRequestException(SHIELDS_PAUSED_MESSAGE);
+        if (!shieldsInUse()) throw new BadRequestException(SHIELDS_PAUSED_MESSAGE);
         const shields = student.streakShields ?? 0;
         if (shields >= MAX_STREAK_SHIELDS) throw new BadRequestException('You already have the most shields');
         if (!hasShieldRoom(shields, shieldsInItem(item.rewardValue))) {

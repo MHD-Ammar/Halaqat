@@ -10,7 +10,7 @@ import { MilestoneReward, RewardType } from "./entities/milestone-reward.entity"
 import { SeasonalEvent } from "./entities/seasonal-event.entity";
 import { StoreItem } from "./entities/store-item.entity";
 import { StorePurchase } from "./entities/store-purchase.entity";
-import { isValidShieldPack, SHIELDS_PAUSED_MESSAGE, shieldsOnSale } from "./streak-shields";
+import { isValidShieldPack, SHIELDS_PAUSED_MESSAGE, shieldsInUse } from "./streak-shields";
 import { Circle } from "../circles/entities/circle.entity";
 import { writableFields } from "../common/utils/writable-fields";
 import { Quest } from "../quests/entities/quest.entity";
@@ -27,7 +27,7 @@ function assertNotLevelTitle(type: string | undefined, rewardValue: string | und
 
 /** No new or reactivated shield while the streak is paused. */
 function assertShieldsOnSale(type: string | undefined) {
-  if (type === StoreItemType.STREAK_SHIELD && !shieldsOnSale()) {
+  if (type === StoreItemType.STREAK_SHIELD && !shieldsInUse()) {
     throw new BadRequestException(SHIELDS_PAUSED_MESSAGE);
   }
 }

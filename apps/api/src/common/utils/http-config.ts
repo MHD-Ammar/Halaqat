@@ -69,7 +69,7 @@ export function loginThrottleLimit(env: Env): number {
  */
 export function proxyTrustIsSafe(env: Env): boolean {
   if (env.NODE_ENV !== "production") return true;
-  return LOOPBACK.has(env.LISTEN_HOST ?? "") || env.DOCKER_PUBLISHED_HOST === "127.0.0.1";
+  return LOOPBACK.has(listenHost(env) ?? "") || env.DOCKER_PUBLISHED_HOST === "127.0.0.1";
 }
 
 const LOOPBACK = new Set(["127.0.0.1", "::1", "localhost"]);

@@ -49,8 +49,10 @@ memorization plan.
      multiplier or the "today's challenge" card and countdown, since nothing
      moves them. Shield store items are switched off (a data migration), the
      student store hides them and new mosques get none; shields already bought
-     are kept for when the streak returns. The streak gives no XP bonus while
-     it is paused (`STREAK_BONUS_PAUSED` in common/constants/streak-multiplier.ts).
+     are kept for when the streak returns. While it is paused
+     (`STREAK_BONUS_PAUSED` in common/constants/streak-multiplier.ts) the
+     streak gives no XP bonus, and shields are not sold, earned or used up;
+     a student keeps the shields they had.
    - Students can't record the daily challenge themselves: the student routes
      (`/student-portal/quests/today` and `/quests/submit`) are removed; it was
      staff-only before launch anyway.
