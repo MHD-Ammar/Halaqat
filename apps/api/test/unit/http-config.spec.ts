@@ -2,6 +2,7 @@ import {
   corsOrigins,
   DEFAULT_LOGIN_LIMIT,
   loginThrottleLimit,
+  loginTracker,
   swaggerEnabled,
   trustProxySetting,
 } from "../../src/common/utils/http-config";
@@ -60,5 +61,22 @@ describe("trustProxySetting", () => {
     for (const v of [undefined, "", "0", "false", "yes", "loopback"]) {
       expect(trustProxySetting({ TRUST_PROXY: v })).toBeUndefined();
     }
+  });
+});
+
+describe("loginTracker", () => {
+  it("keys by address and the account tried, ignoring case and spaces", () => {
+    expect(loginTracker("1.2.3.4", { email: " Admin@Halaqat.test " })).toBe("1.2.3.4|admin@halaqat.test");
+    expect(loginTracker("1.2.3.4", { username: "Ali7" })).toBe("1.2.3.4|ali7");
+  });
+
+  it("gives students on one network separate counts", () => {
+    expect(loginTracker("10.0.0.1", { username: "a" })).not.toBe(loginTracker("10.0.0.1", { username: "b" }));
+  });
+
+  it("copes with a missing or odd body and caps the length", () => {
+    expect(loginTracker(undefined, undefined)).toBe("|");
+    expect(loginTracker("1.2.3.4", { email: 42 })).toBe("1.2.3.4|");
+    expect(loginTracker("1.2.3.4", { email: "x".repeat(500) })).toHaveLength("1.2.3.4|".length + 200);
   });
 });

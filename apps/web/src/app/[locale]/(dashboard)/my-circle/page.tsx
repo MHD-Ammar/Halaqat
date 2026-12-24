@@ -68,8 +68,31 @@ export default function DashboardPage() {
   const tSession = useTranslations("DailySession");
   const format = useFormatter();
 
-  // The circle the teacher is working in (they can switch when they teach several)
-  const { circleId, circleName, isLoading: profileLoading } = useSelectedCircle();
+  // Local state for tracking changes
+  const [localChanges, setLocalChanges] = useState<
+    Record<string, AttendanceStatus>
+  >({});
+
+  // Calculate if there are unsaved changes
+  const hasChanges = useMemo(
+    () => Object.keys(localChanges).length > 0,
+    [localChanges],
+  );
+
+  // The circle the teacher is working in (they can switch when they teach several).
+  // While attendance is unsaved the page stays on its circle, even if the choice
+  // changes in another tab; it follows the choice again once saved.
+  const {
+    circles,
+    circleId: selectedCircleId,
+    isLoading: profileLoading,
+  } = useSelectedCircle();
+  const [workingCircleId, setWorkingCircleId] = useState(selectedCircleId);
+  useEffect(() => {
+    if (!hasChanges) setWorkingCircleId(selectedCircleId);
+  }, [selectedCircleId, hasChanges]);
+  const circleId = hasChanges ? workingCircleId : selectedCircleId;
+  const circleName = circles.find((c) => c.id === circleId)?.name;
 
   // Fetch today's session
   const {
@@ -102,22 +125,6 @@ export default function DashboardPage() {
       });
     }
   };
-
-  // Local state for tracking changes
-  const [localChanges, setLocalChanges] = useState<
-    Record<string, AttendanceStatus>
-  >({});
-
-  // Unsaved attendance belongs to the circle it was marked in
-  useEffect(() => {
-    setLocalChanges({});
-  }, [circleId]);
-
-  // Calculate if there are unsaved changes
-  const hasChanges = useMemo(
-    () => Object.keys(localChanges).length > 0,
-    [localChanges],
-  );
 
   /**
    * Status display configuration
@@ -215,7 +222,7 @@ export default function DashboardPage() {
         variant: "destructive",
       });
     }
-  }, [localChanges, updateMutation, toast, tCommon]);
+  }, [localChanges, updateMutation, toast, t, tCommon]);
 
   // Calculate stats
   const stats = useMemo(() => {
@@ -284,8 +291,9 @@ export default function DashboardPage() {
             <p className="text-muted-foreground mb-4">{tCommon("error")}</p>
             <Button onClick={() => refetch()} variant="outline">
               <RefreshCw className="w-4 h-4 me-2" />
-              {tCommon("add")}
+              {tCommon("retry")}
             </Button>
+            <CircleSwitcher className="mt-4" />
           </CardContent>
         </Card>
       </div>
@@ -308,7 +316,7 @@ export default function DashboardPage() {
           </h1>
           <p className="text-muted-foreground">{session?.circle?.name ?? circleName}</p>
         </div>
-        <CircleSwitcher />
+        <CircleSwitcher disabled={hasChanges} />
       </div>
 
       {/* Start Session Card */}

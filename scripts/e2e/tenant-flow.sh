@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Two-mosque isolation check for P0-3 (quests, milestones, achievements) and
-# the admin gamification endpoints. Expects a freshly seeded DB and a running API.
+# the admin gamification endpoints. Expects a freshly seeded DB and a running API
+# started with a LOGIN_THROTTLE_LIMIT above its ~25 logins (run-all.sh uses 30).
 set -u
 API=${API:-http://127.0.0.1:3001/api}
 PSQL="psql -h ${DB_HOST:-127.0.0.1} -p ${DB_PORT:-5432} -U ${DB_USER:-postgres} -d ${DB_NAME:?set DB_NAME} -Atc"
@@ -640,12 +641,18 @@ HDR=$(curl -s -o /dev/null -D - $API/circles/$CA -H "$(H $A2)" | tr -d '\r' | tr
 check "security headers are set (helmet)" "$(echo "$HDR" | grep -c '^x-content-type-options: nosniff')|$(echo "$HDR" | grep -c '^x-powered-by')" "1|0"
 check "CORS allows the web app" "$(curl -s -o /dev/null -D - -X OPTIONS $API/auth/login -H 'Origin: http://localhost:3000' -H 'Access-Control-Request-Method: POST' | tr -d '\r' | awk -F': ' 'tolower($1)=="access-control-allow-origin"{print $2}')" "http://localhost:3000"
 check "CORS refuses another site" "$(curl -s -o /dev/null -D - -X OPTIONS $API/auth/login -H 'Origin: https://evil.example' -H 'Access-Control-Request-Method: POST' | tr -d '\r' | grep -ci '^access-control-allow-origin')" 0
-LIM=${LOGIN_THROTTLE_LIMIT:?set LOGIN_THROTTLE_LIMIT}
-check "login responses carry the rate limit" "$(curl -s -o /dev/null -D - -X POST $API/auth/student/login -H "$J" -d '{"username":"nobody","password":"wrong-pass"}' | tr -d '\r' | awk -F': ' 'tolower($1)=="x-ratelimit-limit"{print $2}')" "$LIM"
-check "other routes have no rate limit" "$(curl -s -o /dev/null -D - $API/circles/$CA -H "$(H $A2)" | tr -d '\r' | grep -ci '^x-ratelimit-limit')" 0
-for _ in $(seq 1 "$LIM"); do curl -s -o /dev/null -X POST $API/auth/login -H "$J" -d '{"email":"nobody@halaqat.test","password":"wrong-pass"}'; done
-TL=$(curl -s -X POST $API/auth/login -H "$J" -d '{"email":"admin@halaqat.test","password":"password123"}')
-check "too many logins from one address -> 429 with an Arabic message" "$(echo "$TL" | jq -r '(.statusCode|tostring)+"|"+.code+"|"+.messageAr')" "429|TOO_MANY_REQUESTS|محاولات دخول كثيرة، انتظر دقيقة ثم حاول مرة أخرى"
+if [ -n "${LOGIN_THROTTLE_LIMIT:-}" ]; then
+  LIM=$LOGIN_THROTTLE_LIMIT
+  LH=$(curl -s -o /dev/null -D - -X POST $API/auth/student/login -H "$J" -d '{"username":"nobody","password":"wrong-pass"}' | tr -d '\r' | tr 'A-Z' 'a-z')
+  check "login responses carry both limits (per account, per address)" "$(echo "$LH" | awk -F': ' '$1=="x-ratelimit-limit"{a=$2} $1=="x-ratelimit-limit-address"{b=$2} END{print a"|"b}')" "$LIM|$((LIM * 10))"
+  check "other routes have no rate limit" "$(curl -s -o /dev/null -D - $API/circles/$CA -H "$(H $A2)" | tr -d '\r' | grep -ci '^x-ratelimit-limit')" 0
+  for _ in $(seq 1 "$LIM"); do curl -s -o /dev/null -X POST $API/auth/login -H "$J" -d '{"email":"nobody@halaqat.test","password":"wrong-pass"}'; done
+  TL=$(curl -s -X POST $API/auth/login -H "$J" -d '{"email":"NoBody@halaqat.test","password":"wrong-pass"}')
+  check "too many tries on one account -> 429 with an Arabic message" "$(echo "$TL" | jq -r '(.statusCode|tostring)+"|"+.code+"|"+.messageAr')" "429|TOO_MANY_REQUESTS|محاولات كثيرة، انتظر دقيقة ثم حاول مرة أخرى"
+  check "another account still logs in from the same address" "$(curl -s -o /dev/null -w '%{http_code}' -X POST $API/auth/login -H "$J" -d '{"email":"admin@halaqat.test","password":"password123"}')" 200
+else
+  echo "SKIP  login limit checks (set LOGIN_THROTTLE_LIMIT, as run-all.sh does)"
+fi
 
 echo "RESULT: $pass passed, $fail failed"
 

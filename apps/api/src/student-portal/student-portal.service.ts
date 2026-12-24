@@ -833,7 +833,9 @@ export class StudentPortalService {
       activeAvatarFrame: student.activeAvatarFrame,
       activeEvent: activeEvent ? {
         id: activeEvent.id,
+        name: activeEvent.name,
         nameAr: activeEvent.nameAr,
+        description: activeEvent.description,
         descriptionAr: activeEvent.descriptionAr,
         icon: activeEvent.icon,
         themeColor: activeEvent.themeColor,

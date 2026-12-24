@@ -111,7 +111,9 @@ export interface DashboardData {
   activeAvatarFrame: string | null;
   activeEvent: {
     id: string;
+    name: string;
     nameAr: string;
+    description: string | null;
     descriptionAr: string | null;
     icon: string;
     themeColor: string;

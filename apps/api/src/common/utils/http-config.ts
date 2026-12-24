@@ -8,8 +8,15 @@ type Env = Record<string, string | undefined>;
 
 const LOCAL_WEB_ORIGIN = "http://localhost:3000";
 
-/** Default number of login tries per address per minute on each login route. */
+/** Default number of login tries per account per address per minute on each login route. */
 export const DEFAULT_LOGIN_LIMIT = 10;
+
+/**
+ * Tries one address may make per minute across all accounts, as a multiple of
+ * the per-account limit: a whole circle logging in on the mosque's Wi-Fi shares
+ * one address, so this is the wider net against trying many accounts.
+ */
+export const LOGIN_ADDRESS_FACTOR = 10;
 
 /** Window, in milliseconds, that the login limit counts over. */
 export const LOGIN_WINDOW_MS = 60_000;
@@ -36,7 +43,7 @@ export function swaggerEnabled(env: Env): boolean {
   return !isProduction(env) || env.SWAGGER_ENABLED === "true";
 }
 
-/** Login tries per address per minute: LOGIN_THROTTLE_LIMIT when it is a whole number of 1 or more. */
+/** Login tries per account per address per minute: LOGIN_THROTTLE_LIMIT when it is a whole number of 1 or more. */
 export function loginThrottleLimit(env: Env): number {
   const raw = env.LOGIN_THROTTLE_LIMIT ?? "";
   if (!/^\d+$/.test(raw)) return DEFAULT_LOGIN_LIMIT;
@@ -54,4 +61,15 @@ export function trustProxySetting(env: Env): number | boolean | undefined {
   if (raw === "true") return true;
   if (/^\d+$/.test(raw) && Number(raw) >= 1) return Number(raw);
   return undefined;
+}
+
+/**
+ * Key for the per-account login limit: the caller's address plus the email or
+ * username it tries, so students logging in together from one network each get
+ * their own count while guessing one account's password stays limited.
+ */
+export function loginTracker(ip: string | undefined, body: unknown): string {
+  const fields = (body ?? {}) as { email?: unknown; username?: unknown };
+  const raw = typeof fields.email === "string" ? fields.email : typeof fields.username === "string" ? fields.username : "";
+  return `${ip ?? ""}|${raw.trim().toLowerCase().slice(0, 200)}`;
 }

@@ -44,6 +44,11 @@ services:
       FRONTEND_URL: ${FRONTEND_URL}
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY}
+      # Hardening (see .env.example): behind nginx set TRUST_PROXY=1
+      TRUST_PROXY: ${TRUST_PROXY:-}
+      LOGIN_THROTTLE_LIMIT: ${LOGIN_THROTTLE_LIMIT:-}
+      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-}
+      RUN_SEED: ${RUN_SEED:-}
       # NEXT_PUBLIC_API_URL is NOT needed here as it's for the frontend build
     depends_on:
       - postgres

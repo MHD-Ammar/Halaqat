@@ -12,12 +12,12 @@ import { ThrottlerModule } from "@nestjs/throttler";
 
 import { AuthController } from "./auth.controller";
 import { AuthService } from "./auth.service";
-import { LOGIN_WINDOW_MS, loginThrottleLimit } from "../common/utils/http-config";
+import { LOGIN_ADDRESS_FACTOR, LOGIN_WINDOW_MS, loginThrottleLimit, loginTracker } from "../common/utils/http-config";
 import { MosquesModule } from "../mosques/mosques.module";
 import { StudentsModule } from "../students/students.module";
 import { UsersModule } from "../users/users.module";
 import { JwtStrategy } from "./strategies/jwt.strategy";
-import { TOO_MANY_LOGINS } from "../common/errors/error-messages";
+import { TOO_MANY_ATTEMPTS } from "../common/errors/error-messages";
 
 @Module({
   imports: [
@@ -25,17 +25,23 @@ import { TOO_MANY_LOGINS } from "../common/errors/error-messages";
     MosquesModule,
     StudentsModule,
     PassportModule.register({ defaultStrategy: "jwt" }),
-    // Login tries per address per minute, used only by the two login routes
+    // Login and sign-up limits, used only by the routes with ThrottlerGuard:
+    // per account per address, and a wider one per address
     ThrottlerModule.forRootAsync({
-      useFactory: (configService: ConfigService) => ({
-        throttlers: [
-          {
-            ttl: LOGIN_WINDOW_MS,
-            limit: loginThrottleLimit({ LOGIN_THROTTLE_LIMIT: configService.get<string>("LOGIN_THROTTLE_LIMIT") }),
-          },
-        ],
-        errorMessage: TOO_MANY_LOGINS,
-      }),
+      useFactory: (configService: ConfigService) => {
+        const limit = loginThrottleLimit({ LOGIN_THROTTLE_LIMIT: configService.get<string>("LOGIN_THROTTLE_LIMIT") });
+        return {
+          throttlers: [
+            {
+              ttl: LOGIN_WINDOW_MS,
+              limit,
+              getTracker: (req: Record<string, any>) => loginTracker(req.ip, req.body),
+            },
+            { name: "address", ttl: LOGIN_WINDOW_MS, limit: limit * LOGIN_ADDRESS_FACTOR },
+          ],
+          errorMessage: TOO_MANY_ATTEMPTS,
+        };
+      },
       inject: [ConfigService],
     }),
     JwtModule.registerAsync({

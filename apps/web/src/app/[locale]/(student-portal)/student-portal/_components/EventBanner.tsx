@@ -1,11 +1,15 @@
 import { motion } from "framer-motion";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import React from "react";
+
+import { localizedText } from "@/lib/utils";
 
 interface EventBannerProps {
   event: {
     id: string;
+    name: string;
     nameAr: string;
+    description: string | null;
     descriptionAr: string | null;
     icon: string;
     themeColor: string;
@@ -27,6 +31,7 @@ const colorMap: Record<string, string> = {
 
 export function EventBanner({ event }: EventBannerProps) {
   const t = useTranslations("StudentPortal.event");
+  const locale = useLocale();
   const bgGradient = colorMap[event.themeColor] || colorMap.amber;
 
   return (
@@ -44,21 +49,21 @@ export function EventBanner({ event }: EventBannerProps) {
           <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white/20 text-4xl shadow-inner backdrop-blur-sm">
             {event.icon}
           </div>
-          <div className="text-right">
-            <h2 className="text-2xl font-bold tracking-tight">{event.nameAr}</h2>
-            <p className="text-white/80 text-sm mt-1">{event.descriptionAr}</p>
+          <div className="text-start">
+            <h2 className="text-2xl font-bold tracking-tight">{localizedText(locale, event.name, event.nameAr)}</h2>
+            <p className="text-white/80 text-sm mt-1">{localizedText(locale, event.description, event.descriptionAr)}</p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-center gap-4">
           <div className="flex flex-col items-center px-4 py-2 bg-white/20 rounded-xl backdrop-blur-md border border-white/20">
             <span className="text-xs uppercase tracking-wider text-white/70">
-              {t("endsIn") || "باقي على الانتهاء"}
+              {t("endsIn")}
             </span>
             <span className="text-lg font-bold">
-              {event.remainingDays > 0 
-                ? `${event.remainingDays} يوم و ${event.remainingHours % 24} ساعة`
-                : `${event.remainingHours} ساعة`}
+              {event.remainingDays > 0
+                ? t("daysHours", { days: event.remainingDays, hours: event.remainingHours % 24 })
+                : t("hours", { hours: event.remainingHours })}
             </span>
           </div>
 
@@ -69,7 +74,7 @@ export function EventBanner({ event }: EventBannerProps) {
           >
             <span className="text-2xl">🔥</span>
             <span className="text-xl">
-              نقاط × {event.xpMultiplier}
+              {t("multiplier", { value: event.xpMultiplier })}
             </span>
           </motion.div>
         </div>

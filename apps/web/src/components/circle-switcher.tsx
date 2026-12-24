@@ -4,7 +4,8 @@
  * CircleSwitcher Component
  *
  * Lets a teacher with more than one circle pick the circle they work in.
- * Shows nothing for a teacher with one circle.
+ * Shows nothing for a teacher with one circle. `disabled` keeps the circle
+ * fixed, for example while attendance is unsaved.
  */
 
 import { useTranslations } from "next-intl";
@@ -19,14 +20,14 @@ import {
 import { useSelectedCircle } from "@/hooks/use-selected-circle";
 import { cn } from "@/lib/utils";
 
-export function CircleSwitcher({ className }: { className?: string }) {
+export function CircleSwitcher({ className, disabled }: { className?: string; disabled?: boolean }) {
   const t = useTranslations("CircleSwitcher");
   const { circles, circleId, setCircleId } = useSelectedCircle();
 
   if (circles.length < 2) return null;
 
   return (
-    <Select value={circleId} onValueChange={setCircleId}>
+    <Select value={circleId} onValueChange={setCircleId} disabled={disabled}>
       <SelectTrigger aria-label={t("label")} className={cn("w-full sm:w-56", className)}>
         <SelectValue placeholder={t("placeholder")} />
       </SelectTrigger>

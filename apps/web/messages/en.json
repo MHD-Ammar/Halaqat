@@ -46,7 +46,8 @@
     "xpAmount": "{xp} XP",
     "levelShort": "Lvl {level}",
     "juz": "Juz",
-    "notification": "Notification"
+    "notification": "Notification",
+    "retry": "Try again"
   },
   "ApiErrors": {
     "generic": "Something went wrong. Please try again.",
@@ -795,7 +796,14 @@
     "shieldToastTitle": "🛡️ Your streak is safe!",
     "shieldsUsedToast": "{count, plural, one {One shield was} other {# shields were}} used for the days you missed, {left} left.",
     "shieldEarnedToastTitle": "🎉 You earned a new shield!",
-    "shieldEarnedToast": "You now have {count} of {max} shields."
+    "shieldEarnedToast": "You now have {count} of {max} shields.",
+    "multiStepQuest": "Multi-step",
+    "event": {
+      "endsIn": "Ends in",
+      "daysHours": "{days} d {hours} h",
+      "hours": "{hours} h",
+      "multiplier": "Points × {value}"
+    }
   },
   "Exams": {
     "title": "Exams",
@@ -875,7 +883,8 @@
     "viewDetails": "View Details",
     "noAttemptsYet": "No attempts yet",
     "unknown": "Unknown",
-    "unknownStudent": "Unknown student"
+    "unknownStudent": "Unknown student",
+    "noRecentActivity": "No recent activity"
   },
   "Admin": {
     "usersManagement": "Users Management",

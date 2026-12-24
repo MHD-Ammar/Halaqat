@@ -46,7 +46,8 @@
     "xpAmount": "{xp} نقطة خبرة",
     "levelShort": "مستوى {level}",
     "juz": "الجزء",
-    "notification": "إشعار"
+    "notification": "إشعار",
+    "retry": "إعادة المحاولة"
   },
   "ApiErrors": {
     "generic": "حدث خطأ ما. حاول مرة أخرى.",
@@ -795,7 +796,14 @@
     "shieldToastTitle": "🛡️ سلسلتك محمية!",
     "shieldsUsedToast": "{count, plural, one {استُخدم درع واحد} two {استُخدم درعان} other {استُخدم # دروع}} عن الأيام التي غبت فيها، وبقي معك {left}.",
     "shieldEarnedToastTitle": "🎉 حصلت على درع جديد!",
-    "shieldEarnedToast": "معك الآن {count} من {max} دروع."
+    "shieldEarnedToast": "معك الآن {count} من {max} دروع.",
+    "multiStepQuest": "على عدة مراحل",
+    "event": {
+      "endsIn": "باقي على الانتهاء",
+      "daysHours": "{days} يوم و{hours} ساعة",
+      "hours": "{hours} ساعة",
+      "multiplier": "نقاط × {value}"
+    }
   },
   "Exams": {
     "title": "الاختبارات",
@@ -875,7 +883,8 @@
     "viewDetails": "عرض التفاصيل",
     "noAttemptsYet": "لا توجد محاولات بعد",
     "unknown": "غير معروف",
-    "unknownStudent": "طالب غير معروف"
+    "unknownStudent": "طالب غير معروف",
+    "noRecentActivity": "لا يوجد نشاط حديث"
   },
   "Admin": {
     "usersManagement": "إدارة المستخدمين",
