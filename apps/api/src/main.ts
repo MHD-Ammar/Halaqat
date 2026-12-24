@@ -82,10 +82,12 @@ async function bootstrap(): Promise<void> {
     // set up, rather than run with that open.
     let logged = false;
     app.use((req: Request, res: Response, next: NextFunction) => {
-      // With TRUST_PROXY=0 (nothing in front) a local call with X-Forwarded-For
-      // shows a proxy after all
-      const misconfigured =
-        trustProxy === undefined ? Boolean(req.headers["x-forwarded-for"]) : proxyMisconfigured(req.headers);
+      // A local call whose X-Forwarded-For wasn't trusted (req.ip is still the
+      // proxy's own address) comes from a proxy the API isn't set up for, as
+      // does one that sends no address while TRUST_PROXY is set
+      const misconfigured = req.headers["x-forwarded-for"]
+        ? req.ip === req.socket.remoteAddress
+        : trustProxy !== undefined && proxyMisconfigured(req.headers);
       if (!isLocalNetworkAddress(req.socket.remoteAddress) || !misconfigured) return next();
       if (!logged) {
         logged = true;

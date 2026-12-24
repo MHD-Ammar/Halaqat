@@ -1114,7 +1114,8 @@
     "noStudents": "No students found",
     "noData": "No data for the selected period",
     "loading": "Loading dashboard...",
-    "dailySummaryDesc": "View today's session summary"
+    "dailySummaryDesc": "View today's session summary",
+    "loadError": "Couldn't load the stats, please try again"
   },
   "Gamification": {
     "level": "Level",

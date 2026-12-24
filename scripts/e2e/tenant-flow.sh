@@ -393,16 +393,16 @@ lastday "$(day -2)" 1 1
 XP0=$($PSQL "select total_xp from student where id='$STA'")
 WXP0=$($PSQL "select coalesce(sum(weekly_xp),0) from student_league where student_id='$STA'")
 R=$(dc "$TODAY")
-check "while paused a missed day uses no shield and the streak starts again" "$(echo "$R" | jq -r '"\(.streak)|\(.shieldsUsed)|\(.streakShields)"')" "1|0|1"
+check "while paused a missed day uses no shield and the streak starts again" "$(echo "$R" | jq -r '"\(.streak)|\(.shieldsUsed)|\(.streakShields)"')" "1|0|0"
 check "the student gets the challenge's points" "$($PSQL "select total_xp from student where id='$STA'")" "$((XP0 + $(echo "$R" | jq .xpEarned)))"
 check "the points count in the weekly league" "$($PSQL "select coalesce(sum(weekly_xp),0) from student_league where student_id='$STA'")" "$((WXP0 + $(echo "$R" | jq .xpEarned)))"
 check "the student's streak and shields are saved" "$($PSQL "select current_streak||'|'||streak_shields from student where id='$STA'")" "1|1"
 lastday "$(day -3)" 1 0
 check "two missed days with no shield start the streak again" "$(dc "$TODAY" | jq -r '"\(.streak)|\(.shieldsUsed)"')" "1|0"
 lastday "$(day -3)" 1 1
-check "two missed days with one shield start again and keep the shield" "$(dc "$TODAY" | jq -r '"\(.streak)|\(.shieldsUsed)|\(.streakShields)"')" "1|0|1"
+check "two missed days with one shield start again and keep the shield" "$(dc "$TODAY" | jq -r '"\(.streak)|\(.shieldsUsed)"')|$($PSQL "select streak_shields from student where id='$STA'")" "1|0|1"
 lastday "$(day -3)" 1 3
-check "while paused three shields are kept and not used" "$(dc "$TODAY" | jq -r '"\(.streak)|\(.shieldsUsed)|\(.streakShields)"')" "1|0|3"
+check "while paused three shields are kept and not used" "$(dc "$TODAY" | jq -r '"\(.streak)|\(.shieldsUsed)|\(.streakShields)"')|$($PSQL "select streak_shields from student where id='$STA'")" "1|0|0|3"
 check "while paused the teacher sees no shields that count" "$(curl -s "$API/daily-challenge/student-info/$STA?localDate=$TODAY" -H "$(H $TA)" | jq -r '"\(.streakShields)|\(.hasSubmittedToday)"')" "0|true"
 check "the same day twice is refused" "$(dccode "$TODAY")" 400
 check "a date that isn't a date is refused" "$(dccode tomorrow)" 400

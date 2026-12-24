@@ -132,7 +132,7 @@ export class DailyChallengeService {
       ...result.submission,
       shieldsUsed: result.shieldsUsed,
       shieldEarned: result.shieldEarned,
-      streakShields: result.streakShields,
+      streakShields: usableShields(result.streakShields),
     };
   }
 

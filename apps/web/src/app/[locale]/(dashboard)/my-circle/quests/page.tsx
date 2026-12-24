@@ -203,7 +203,7 @@ export default function CircleQuestsPage() {
         <h1 className="text-2xl font-bold tracking-tight">{t("title")}</h1>
         <div className="flex flex-wrap items-center gap-2">
           <CircleSwitcher />
-          <Button onClick={handleOpenCreate} className="flex items-center gap-2">
+          <Button onClick={handleOpenCreate} disabled={circleLoading} className="flex items-center gap-2">
             <Plus className="h-4 w-4" /> {t("createBtn")}
           </Button>
         </div>

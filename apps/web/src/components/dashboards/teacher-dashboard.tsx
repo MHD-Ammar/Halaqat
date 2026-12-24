@@ -26,6 +26,7 @@ import { type DateRange } from "react-day-picker";
 import { CircleSwitcher } from "@/components/circle-switcher";
 import { CircleSessionSummaryButton } from "@/components/dashboards/circle-session-summary-button";
 import { StatsCard } from "@/components/stats-card";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -98,6 +99,7 @@ function AttendanceBar({
 
 export function TeacherDashboard() {
   const t = useTranslations("TeacherDashboard");
+  const tCommon = useTranslations("Common");
 
   // The circle the teacher is working in (they can switch when they teach several)
   const { circleId, circleName, isLoading: circleLoading } = useSelectedCircle();
@@ -120,7 +122,7 @@ export function TeacherDashboard() {
 
   // Stats follow the circle chosen in the switcher, or total every circle
   const [allCircles, setAllCircles] = useState(false);
-  const { data, isLoading, isPlaceholderData } = useTeacherDashboard(
+  const { data, isLoading, isPlaceholderData, isError, refetch } = useTeacherDashboard(
     fromStr,
     toStr,
     allCircles ? undefined : circleId,
@@ -169,48 +171,62 @@ export function TeacherDashboard() {
         </div>
       )}
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-        <StatsCard
-          title={t("totalStudents")}
-          value={data?.totalStudents ?? 0}
-          icon={Users}
-          isLoading={statsLoading}
-        />
-        <StatsCard
-          title={t("totalSessions")}
-          value={data?.totalSessions ?? 0}
-          icon={Calendar}
-          isLoading={statsLoading}
-        />
-        <StatsCard
-          title={t("averageAttendance")}
-          value={`${data?.averageAttendanceRate ?? 0}%`}
-          icon={TrendingUp}
-          isLoading={statsLoading}
-        />
-        <StatsCard
-          title={t("totalRecitations")}
-          value={data?.totalRecitations ?? 0}
-          icon={BookOpen}
-          isLoading={statsLoading}
-        />
-        <StatsCard
-          title={t("pagesRecited")}
-          value={data?.totalPagesRecited ?? 0}
-          icon={FileText}
-          isLoading={statsLoading}
-        />
-        <StatsCard
-          title={t("pointsAwarded")}
-          value={data?.totalPointsAwarded ?? 0}
-          icon={Star}
-          isLoading={statsLoading}
-        />
-      </div>
+      {/* A failed load says so, rather than showing zeros as if the circle were empty */}
+      {isError && !isPlaceholderData ? (
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
+            <p className="text-muted-foreground">{t("loadError")}</p>
+            <Button onClick={() => refetch()} variant="outline">
+              {tCommon("retry")}
+            </Button>
+          </CardContent>
+        </Card>
+      ) : (
+        <>
+          {/* Stats Cards */}
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+            <StatsCard
+              title={t("totalStudents")}
+              value={data?.totalStudents ?? 0}
+              icon={Users}
+              isLoading={statsLoading}
+            />
+            <StatsCard
+              title={t("totalSessions")}
+              value={data?.totalSessions ?? 0}
+              icon={Calendar}
+              isLoading={statsLoading}
+            />
+            <StatsCard
+              title={t("averageAttendance")}
+              value={`${data?.averageAttendanceRate ?? 0}%`}
+              icon={TrendingUp}
+              isLoading={statsLoading}
+            />
+            <StatsCard
+              title={t("totalRecitations")}
+              value={data?.totalRecitations ?? 0}
+              icon={BookOpen}
+              isLoading={statsLoading}
+            />
+            <StatsCard
+              title={t("pagesRecited")}
+              value={data?.totalPagesRecited ?? 0}
+              icon={FileText}
+              isLoading={statsLoading}
+            />
+            <StatsCard
+              title={t("pointsAwarded")}
+              value={data?.totalPointsAwarded ?? 0}
+              icon={Star}
+              isLoading={statsLoading}
+            />
+          </div>
+        </>
+      )}
 
       {/* Charts and lists wait for the chosen circle, so none shows another circle's data */}
-      {statsLoading ? (
+      {isError && !isPlaceholderData ? null : statsLoading ? (
         <div className="flex items-center justify-center py-12">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
         </div>
