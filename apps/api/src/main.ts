@@ -13,6 +13,7 @@ import type { NextFunction, Request, Response } from "express";
 import helmet from "helmet";
 
 import { AppModule } from "./app.module";
+import { ERROR_CODES } from "./common/errors/error-codes";
 import { KNOWN_MESSAGES_AR, PROXY_NOT_SET_UP } from "./common/errors/error-messages";
 import { GlobalExceptionFilter } from "./common/filters";
 import { corsOrigins, listenHost, proxyTrustIsSafe, swaggerEnabled, trustProxySetting } from "./common/utils/http-config";
@@ -23,6 +24,13 @@ import { corsOrigins, listenHost, proxyTrustIsSafe, swaggerEnabled, trustProxySe
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const logger = new Logger("Bootstrap");
+
+  // CORS: FRONTEND_URL (comma-separated), plus localhost:3000 outside production.
+  // First, so every answer below (the proxy guard too) can reach the web app
+  app.enableCors({
+    origin: corsOrigins(process.env),
+    credentials: true,
+  });
 
   // Behind a reverse proxy, read the client address from it so the login limit counts per user
   const trustProxy = trustProxySetting(process.env);
@@ -46,7 +54,12 @@ async function bootstrap(): Promise<void> {
         logged = true;
         logger.error("Proxied requests are refused: set TRUST_PROXY and LISTEN_HOST or API_BIND (see .env.example)");
       }
-      res.status(503).json({ statusCode: 503, message: PROXY_NOT_SET_UP, messageAr: KNOWN_MESSAGES_AR[PROXY_NOT_SET_UP] });
+      res.status(503).json({
+        statusCode: 503,
+        code: ERROR_CODES.INTERNAL_ERROR,
+        message: PROXY_NOT_SET_UP,
+        messageAr: KNOWN_MESSAGES_AR[PROXY_NOT_SET_UP],
+      });
     });
   }
 
@@ -76,12 +89,6 @@ async function bootstrap(): Promise<void> {
       validationError: { target: false, value: false }, // Never echo input back
     }),
   );
-
-  // CORS: FRONTEND_URL (comma-separated), plus localhost:3000 outside production
-  app.enableCors({
-    origin: corsOrigins(process.env),
-    credentials: true,
-  });
 
   // Global prefix for all routes
   app.setGlobalPrefix("api");

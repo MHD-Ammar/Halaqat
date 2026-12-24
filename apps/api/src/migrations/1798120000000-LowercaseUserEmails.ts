@@ -4,49 +4,40 @@ import { MigrationInterface, QueryRunner } from "typeorm";
  * Data cleanup: staff emails are now stored in lower case (see
  * common/utils/email.ts), so login and the duplicate check match them exactly.
  *
+ * Lowercasing is done here in JavaScript, the same way as normalizeEmail
+ * (trim, then toLowerCase), so non-ASCII letters match what login looks up.
  * Where several accounts have one email in different letter case, the oldest
- * live account keeps it (lowercased) and every other one gets it with a
- * "duplicate-<id>-" prefix, printed here for an admin to sort out (that
- * account logs in again once an admin gives it its own email). Every other
- * email is lowercased.
- *
- * Only plain ASCII emails are changed, because the database may lowercase
- * other letters differently from the app; any other email that isn't already
- * lower case is printed for an admin to fix by hand.
+ * live account keeps it and every other one gets it with a "duplicate-<id>-"
+ * prefix, printed here for an admin to sort out (that account logs in again
+ * once an admin gives it its own email).
  */
 export class LowercaseUserEmails1798120000000 implements MigrationInterface {
     name = 'LowercaseUserEmails1798120000000'
 
     public async up(queryRunner: QueryRunner): Promise<void> {
         await queryRunner.query(`SET LOCAL lock_timeout = '5s'`);
-        const renamed: { id: string }[] = await queryRunner.query(`
-            WITH ranked AS (
-                SELECT id, row_number() OVER (
-                    PARTITION BY lower(btrim(email))
-                    ORDER BY (deleted_at IS NOT NULL), created_at, id
-                ) AS n
-                FROM "user"
-                WHERE email ~ '^[ -~]*$'
-            )
-            UPDATE "user" u SET email = 'duplicate-' || u.id || '-' || lower(btrim(u.email))
-            FROM ranked r
-            WHERE r.id = u.id AND r.n > 1
-            RETURNING u.id
+        const users: { id: string; email: string; deleted: boolean }[] = await queryRunner.query(`
+            SELECT id, email, deleted_at IS NOT NULL AS deleted FROM "user" ORDER BY created_at, id
         `);
-        await queryRunner.query(`
-            UPDATE "user" SET email = lower(btrim(email))
-            WHERE email ~ '^[ -~]*$' AND email <> lower(btrim(email))
-        `);
-        const leftAlone: { id: string }[] = await queryRunner.query(`
-            SELECT id FROM "user" WHERE email !~ '^[ -~]*$' AND email <> lower(email)
-        `);
-        for (const row of renamed) {
-            // eslint-disable-next-line no-console -- a note for whoever runs the migration
-            console.warn(`LowercaseUserEmails: account ${row.id} shared its email with another in different letter case; it was given a "duplicate-" email`);
+        // Live accounts first, then the oldest, keep the email
+        const ordered = [...users.filter((u) => !u.deleted), ...users.filter((u) => u.deleted)];
+        const taken = new Set<string>();
+        const changes: { id: string; email: string; duplicate: boolean }[] = [];
+        for (const user of ordered) {
+            const email = user.email.trim().toLowerCase();
+            const duplicate = taken.has(email);
+            taken.add(email);
+            const next = duplicate ? `duplicate-${user.id}-${email}` : email;
+            if (next !== user.email) changes.push({ id: user.id, email: next, duplicate });
         }
-        for (const row of leftAlone) {
-            // eslint-disable-next-line no-console -- a note for whoever runs the migration
-            console.warn(`LowercaseUserEmails: account ${row.id} has non-ASCII capital letters in its email; lowercase it by hand so it can log in`);
+        // Rename the duplicates first, so a lowercased email never clashes with one still stored
+        changes.sort((a, b) => Number(b.duplicate) - Number(a.duplicate));
+        for (const change of changes) {
+            await queryRunner.query(`UPDATE "user" SET email = $1 WHERE id = $2`, [change.email, change.id]);
+            if (change.duplicate) {
+                // eslint-disable-next-line no-console -- a note for whoever runs the migration
+                console.warn(`LowercaseUserEmails: account ${change.id} shared its email with another in different letter case; it was given a "duplicate-" email`);
+            }
         }
     }
 

@@ -33,13 +33,8 @@ export class UsersService {
    * Find a user by email address
    */
   async findByEmail(email: string): Promise<User | null> {
-    // Stored emails are normalized, so "Admin@X.com" finds admin@x.com. An
-    // email with non-ASCII capitals the migration had to leave is still found
-    // when typed exactly as stored.
-    const normalized = normalizeEmail(email);
-    const found = await this.userRepository.findOne({ where: { email: normalized } });
-    if (found || email.trim() === normalized) return found;
-    return this.userRepository.findOne({ where: { email: email.trim() } });
+    // Stored emails are normalized, so "Admin@X.com" finds admin@x.com
+    return this.userRepository.findOne({ where: { email: normalizeEmail(email) } });
   }
 
   /**

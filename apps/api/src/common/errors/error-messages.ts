@@ -15,10 +15,10 @@ export const ERROR_MESSAGES_AR: Record<ErrorCode, string> = {
   [ERROR_CODES.INTERNAL_ERROR]: "حدث خطأ غير متوقع، حاول مرة أخرى",
 };
 
-/** Message when the login or sign-up limit is reached for a minute. */
 /** Sent while the server is behind a proxy it isn't set up for (see main.ts). */
 export const PROXY_NOT_SET_UP = "The server isn't set up yet, please try again later";
 
+/** Message when the login or sign-up limit is reached for a minute. */
 export const TOO_MANY_ATTEMPTS = "Too many attempts, please wait a minute and try again";
 
 /**
