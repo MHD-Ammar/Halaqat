@@ -668,7 +668,6 @@ if [ -n "${LOGIN_THROTTLE_LIMIT:-}" ]; then
   LIM=$LOGIN_THROTTLE_LIMIT
   LH=$(curl -s -o /dev/null -D - -X POST $API/auth/student/login -H "$J" -d '{"username":"nobody","password":"wrong-pass"}' | tr -d '\r' | tr 'A-Z' 'a-z')
   check "student login carries both limits (per account, per address)" "$(echo "$LH" | awk -F': ' '$1=="x-ratelimit-limit"{a=$2} $1=="x-ratelimit-limit-address"{b=$2} END{print a"|"b}')" "$LIM|$((LIM * 50))"
-  check "one account has a limit from all addresses together (15 minutes)" "$(echo "$LH" | awk -F': ' '$1=="x-ratelimit-limit-account"{print $2}')" "$((LIM * 10))"
   check "staff login allows fewer tries per address" "$(curl -s -o /dev/null -D - -X POST $API/auth/login -H "$J" -d '{"email":"nobody2@halaqat.test","password":"wrong-pass"}' | tr -d '\r' | awk -F': ' 'tolower($1)=="x-ratelimit-limit-address"{print $2}')" "$((LIM * 10))"
   check "other routes have no rate limit" "$(curl -s -o /dev/null -D - $API/circles/$CA -H "$(H $A2)" | tr -d '\r' | grep -ci '^x-ratelimit-limit')" 0
   for _ in $(seq 1 "$LIM"); do curl -s -o /dev/null -X POST $API/auth/login -H "$J" -d '{"email":"nobody@halaqat.test","password":"wrong-pass"}'; done

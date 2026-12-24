@@ -4,11 +4,12 @@
  *   pnpm mosque:create "مسجد الرحمن"                 (local)
  *   node dist/create-mosque.js "مسجد الرحمن"          (in the API container)
  *
- * To also create the mosque's first admin, set these first (the password stays
- * out of the shell history and the process list):
+ * To also create the mosque's first admin, export these first (all four are
+ * required). Type the password with `read -s` so it stays out of the shell
+ * history:
  *
- *   ADMIN_EMAIL=admin@example.com ADMIN_NAME="أبو محمد" ADMIN_PHONE=0999999999
- *   ADMIN_PASSWORD=...   (at least 8 characters; all four are required)
+ *   export ADMIN_EMAIL=admin@example.com ADMIN_NAME="أبو محمد" ADMIN_PHONE=0999999999
+ *   read -s ADMIN_PASSWORD && export ADMIN_PASSWORD   (at least 8 characters)
  *
  * Other staff then register with the invite code.
  */

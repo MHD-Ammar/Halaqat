@@ -20,7 +20,7 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { DataSource, EntityManager, In, Repository, MoreThan } from "typeorm";
 
 import { XP_LEVEL_CURVE } from "../common/constants/leveling-curve";
-import { getNextMultiplierTier, streakBonusFor } from "../common/constants/streak-multiplier";
+import { getNextMultiplierTier, STREAK_BONUS_PAUSED, streakBonusFor } from "../common/constants/streak-multiplier";
 import {
   dayInTimeZone,
   mosqueTimeZone,
@@ -755,7 +755,8 @@ export class StudentPortalService {
     }
 
     const streakMultiplier = streakBonusFor(currentStreak);
-    const nextTier = getNextMultiplierTier(currentStreak);
+    // No next bonus to aim for while the streak is paused (ADR 0001)
+    const nextTier = STREAK_BONUS_PAUSED ? null : getNextMultiplierTier(currentStreak);
 
     const activeEvent = await this.eventService.getActiveEventWithCountdown(student.mosqueId);
 

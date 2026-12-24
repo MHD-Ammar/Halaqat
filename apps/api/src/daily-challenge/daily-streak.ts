@@ -3,7 +3,7 @@ import { EntityManager, LessThan, Raw } from "typeorm";
 
 import { Campaign } from "./entities/campaign.entity";
 import { DailySubmission } from "./entities/daily-submission.entity";
-import { getStreakMultiplier } from "../common/constants/streak-multiplier";
+import { streakBonusFor } from "../common/constants/streak-multiplier";
 import { awardXp, AwardXpResult } from "../gamification/award-xp";
 import { dayAfter, earnsShield, missedDaysBetween, nextStreak, NextStreakResult } from "../gamification/streak-shields";
 import { Mosque } from "../mosques/entities/mosque.entity";
@@ -216,8 +216,9 @@ export async function recordDailySubmission(
   }
 
   // The multiplier comes from the streak the student brings into today
+  // (none while the streak is paused, ADR 0001)
   const { streak, shieldsUsed } = await streakForToday(manager, student, today, campaignId);
-  const { multiplier } = getStreakMultiplier(streak - 1);
+  const { multiplier } = streakBonusFor(streak - 1);
   const earnedXp = Math.round(input.baseXp * multiplier * input.eventMultiplier);
 
   const shieldEarned = earnsShield(streak, student.streakShields);

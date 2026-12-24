@@ -75,9 +75,9 @@ export function StoreTab() {
       nameAr: "",
       description: "",
       descriptionAr: "",
-      type: StoreItemType.STREAK_SHIELD,
+      type: StoreItemType.REAL_WORLD,
       xpCost: 100,
-      rewardValue: "1",
+      rewardValue: "",
       icon: "🎁",
       isActive: true,
       minLevel: 1,
@@ -93,9 +93,9 @@ export function StoreTab() {
       nameAr: "",
       description: "",
       descriptionAr: "",
-      type: StoreItemType.STREAK_SHIELD,
+      type: StoreItemType.REAL_WORLD,
       xpCost: 100,
-      rewardValue: "1",
+      rewardValue: "",
       icon: "🎁",
       isActive: true,
       minLevel: 1,
@@ -328,11 +328,15 @@ export function StoreTab() {
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {Object.values(StoreItemType).map((type) => (
-                          <SelectItem key={type} value={type}>
-                            {t(`types.${type}`)}
-                          </SelectItem>
-                        ))}
+                        {Object.values(StoreItemType)
+                          // Shields aren't sold while the streak is paused (ADR 0001);
+                          // an existing shield item keeps its type when edited
+                          .filter((type) => type !== StoreItemType.STREAK_SHIELD || field.value === type)
+                          .map((type) => (
+                            <SelectItem key={type} value={type}>
+                              {t(`types.${type}`)}
+                            </SelectItem>
+                          ))}
                       </SelectContent>
                     </Select>
                     <FormMessage />

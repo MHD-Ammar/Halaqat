@@ -2,42 +2,38 @@ import { MigrationInterface, QueryRunner } from "typeorm";
 
 /**
  * Data cleanup: staff emails are now stored in lower case (see
- * common/utils/email.ts), so login and the duplicate check can match them
- * exactly.
+ * common/utils/email.ts), so login and the duplicate check match them exactly.
  *
- * 1. A removed (soft-deleted) account whose email clashes in letter case with
- *    another account gets a "removed-<id>-" prefix, so the email belongs to
- *    the other account.
- * 2. Every other email is lowercased, except where two live accounts differ
- *    only in letter case. Those are printed for an admin to sort out; they
- *    still log in, since login falls back to the one account that matches.
+ * Where several accounts have one email in different letter case, the oldest
+ * live account keeps it (lowercased) and every other one gets it with a
+ * "duplicate-<id>-" prefix, printed here for an admin to sort out (that
+ * account logs in again once an admin gives it its own email). Every other
+ * email is lowercased.
  */
 export class LowercaseUserEmails1798120000000 implements MigrationInterface {
     name = 'LowercaseUserEmails1798120000000'
 
     public async up(queryRunner: QueryRunner): Promise<void> {
         await queryRunner.query(`SET LOCAL lock_timeout = '5s'`);
-        await queryRunner.query(`
-            UPDATE "user" d SET email = 'removed-' || d.id || '-' || d.email
-            WHERE d.deleted_at IS NOT NULL
-              AND EXISTS (
-                SELECT 1 FROM "user" o WHERE o.id <> d.id AND lower(btrim(o.email)) = lower(btrim(d.email))
-              )
+        const renamed: { id: string }[] = await queryRunner.query(`
+            WITH ranked AS (
+                SELECT id, row_number() OVER (
+                    PARTITION BY lower(btrim(email))
+                    ORDER BY (deleted_at IS NOT NULL), created_at, id
+                ) AS n
+                FROM "user"
+            )
+            UPDATE "user" u SET email = 'duplicate-' || u.id || '-' || lower(btrim(u.email))
+            FROM ranked r
+            WHERE r.id = u.id AND r.n > 1
+            RETURNING u.id
         `);
         await queryRunner.query(`
-            UPDATE "user" u SET email = lower(btrim(u.email))
-            WHERE u.email <> lower(btrim(u.email))
-              AND NOT EXISTS (
-                SELECT 1 FROM "user" o WHERE o.id <> u.id AND lower(btrim(o.email)) = lower(btrim(u.email))
-              )
+            UPDATE "user" SET email = lower(btrim(email)) WHERE email <> lower(btrim(email))
         `);
-        const left: { id: string; email: string }[] = await queryRunner.query(`
-            SELECT id, email FROM "user" u
-            WHERE u.email <> lower(btrim(u.email)) AND u.deleted_at IS NULL
-        `);
-        for (const row of left) {
+        for (const row of renamed) {
             // eslint-disable-next-line no-console -- a note for whoever runs the migration
-            console.warn(`LowercaseUserEmails: left as it was (another account has it in another letter case): ${row.id}`);
+            console.warn(`LowercaseUserEmails: account ${row.id} shared its email with another in different letter case; it was given a "duplicate-" email`);
         }
     }
 

@@ -28,15 +28,6 @@ export const STUDENT_LOGIN_ADDRESS_FACTOR = 50;
 /** Window, in milliseconds, that the login limit counts over. */
 export const LOGIN_WINDOW_MS = 60_000;
 
-/**
- * Tries at one account from all addresses together, per ACCOUNT_WINDOW_MS, as
- * a multiple of the per-account limit.
- */
-export const ACCOUNT_FACTOR = 10;
-
-/** Window of the all-addresses account limit: 15 minutes. */
-export const ACCOUNT_WINDOW_MS = 15 * 60_000;
-
 function isProduction(env: Env): boolean {
   return env.NODE_ENV === "production";
 }
@@ -86,14 +77,6 @@ export function trustProxySetting(env: Env): number | undefined {
  */
 export function loginTracker(ip: string | undefined, body: unknown): string {
   return `${ip ?? ""}|${loginIdentifier(body)}`;
-}
-
-/**
- * Key for the per-account limit from every address together, so spreading
- * guesses at one account over many addresses doesn't help.
- */
-export function accountTracker(body: unknown): string {
-  return `account|${loginIdentifier(body)}`;
 }
 
 /** The email or username a login or sign-up body tries, trimmed, lowercased and capped. */
