@@ -95,13 +95,16 @@ export function isLocalNetworkAddress(address: string | undefined): boolean {
 /**
  * Whether a call from a local proxy shows the proxy isn't set up for the login
  * limit: without trust any proxy header means every user shares the proxy's
- * address; with trust, a proxy that sends only X-Real-IP or Forwarded (Express
- * reads X-Forwarded-For) does the same.
+ * address; with trust, a proxy that sends only X-Real-IP or Forwarded, or no
+ * address at all (Express reads X-Forwarded-For), does the same.
  */
 export function proxyMisconfigured(headers: Record<string, unknown>, trustOn: boolean): boolean {
   const forwardedFor = Boolean(headers["x-forwarded-for"]);
   const otherProxyHeader = Boolean(headers["x-real-ip"] || headers.forwarded);
-  return trustOn ? !forwardedFor && otherProxyHeader : forwardedFor || otherProxyHeader;
+  // With trust on, a browser call (it has an Origin) from the local proxy
+  // without X-Forwarded-For means a plain proxy_pass that sends no address
+  const fromBrowser = Boolean(headers.origin);
+  return trustOn ? !forwardedFor && (otherProxyHeader || fromBrowser) : forwardedFor || otherProxyHeader;
 }
 
 /** Address the API listens on: LISTEN_HOST when set, otherwise every interface. */
@@ -116,6 +119,15 @@ export function listenHost(env: Env): string | undefined {
  * reached directly. "true" is refused: it would trust an X-Forwarded-For that
  * the client writes itself, and anyone could skip the login limit.
  */
+/**
+ * Whether TRUST_PROXY says how the API is reached: a number of proxy hops, or
+ * 0 when nothing sits in front of it. A production API needs this said, since
+ * a proxy nobody declared makes every user share its address for the login limit.
+ */
+export function proxySetupDeclared(env: Env): boolean {
+  return (env.TRUST_PROXY ?? "").trim() === "0" || trustProxySetting(env) !== undefined;
+}
+
 export function trustProxySetting(env: Env): number | undefined {
   const raw = (env.TRUST_PROXY ?? "").trim();
   if (/^\d+$/.test(raw) && Number(raw) >= 1 && Number(raw) <= 10) return Number(raw);

@@ -67,8 +67,8 @@ export default function StudentStorePage() {
     return <StorePageSkeleton />;
   }
 
-  // Streak shields are hidden while the streak is out of the app (docs/adr/0001)
-  const items = (storeItems || []).filter((i) => i.type !== "STREAK_SHIELD");
+  // The API leaves shields out while the streak is paused
+  const items = storeItems || [];
   const xpBalance = dashboardData?.totalXp || 0;
 
   const categories = [

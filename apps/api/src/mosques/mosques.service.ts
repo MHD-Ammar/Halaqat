@@ -8,10 +8,12 @@ import { randomInt } from "crypto";
 
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { EntityManager, QueryFailedError, Repository } from "typeorm";
+import { EntityManager, Repository } from "typeorm";
+
 
 import { Mosque } from "./entities/mosque.entity";
 import { applyMosqueDefaults, ensurePlatformDefaults } from "./mosque-defaults";
+import { isUniqueViolation } from "../common/utils/unique-violation";
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O, 1/I
 
@@ -115,7 +117,5 @@ function randomMosqueCode(): string {
 }
 
 function isMosqueCodeClash(error: unknown): boolean {
-  if (!(error instanceof QueryFailedError)) return false;
-  const driverError = error.driverError as { code?: string; table?: string; detail?: string };
-  return driverError.code === "23505" && driverError.table === "mosque" && /\(code\)/.test(driverError.detail ?? "");
+  return isUniqueViolation(error, "mosque", "code");
 }

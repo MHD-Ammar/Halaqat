@@ -19,6 +19,7 @@ import { CreateUserDto } from "./dto/create-user.dto";
 import { UpdateUserDto } from "./dto/update-user.dto";
 import { User } from "./entities/user.entity";
 import { normalizeEmail } from "../common/utils/email";
+import { isUniqueViolation } from "../common/utils/unique-violation";
 
 const SALT_ROUNDS = 10;
 
@@ -80,7 +81,10 @@ export class UsersService {
       mosqueId: dto.mosqueId ?? null,
     });
 
-    return manager.save(user);
+    // Two sign-ups at once can both pass the check: the unique index decides
+    return manager.save(user).catch((err: unknown) => {
+      throw isUniqueViolation(err, "user", "email") ? new ConflictException("Email already registered") : err;
+    });
   }
 
   /**
@@ -253,7 +257,9 @@ export class UsersService {
     if (dto.phoneNumber) user.phoneNumber = dto.phoneNumber;
     if (dto.role) user.role = dto.role;
 
-    return this.userRepository.save(user);
+    return this.userRepository.save(user).catch((err: unknown) => {
+      throw isUniqueViolation(err, "user", "email") ? new ConflictException("Email already in use") : err;
+    });
   }
 
   /**

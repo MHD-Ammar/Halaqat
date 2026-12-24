@@ -47,8 +47,8 @@ Rules for contributors, including the checks to run before every push, are in
 
 ## Before merging to main
 
-`.github/workflows/ci.yml` deploys to the server on every push to `main`. The API
-now refuses requests through nginx until the server is set up for it, so before
-the first merge either turn that deploy off or set `TRUST_PROXY=1` and
-`API_BIND=127.0.0.1` in the server's `.env` and have nginx send
-`X-Forwarded-For` (see `.env.example`).
+`.github/workflows/ci.yml` deploys to the server on every push to `main`. A
+production API now won't start without `TRUST_PROXY`, and refuses requests
+through nginx until the server is set up for it. So before the first merge
+either turn that deploy off, or set `TRUST_PROXY=1` and `API_BIND=127.0.0.1` in
+the server's `.env` and have nginx send `X-Forwarded-For` (see `.env.example`).

@@ -6,6 +6,7 @@ import {
   loginThrottleLimit,
   loginTracker,
   proxyMisconfigured,
+  proxySetupDeclared,
   proxyTrustIsSafe,
   signedInTracker,
   swaggerEnabled,
@@ -146,6 +147,8 @@ describe("proxyMisconfigured", () => {
     expect(proxyMisconfigured({ "x-forwarded-for": "1.2.3.4", "x-real-ip": "1.2.3.4" }, true)).toBe(false);
     expect(proxyMisconfigured({ "x-real-ip": "1.2.3.4" }, true)).toBe(true);
     expect(proxyMisconfigured({}, true)).toBe(false);
+    expect(proxyMisconfigured({ origin: "https://app.example" }, true)).toBe(true);
+    expect(proxyMisconfigured({ origin: "https://app.example", "x-forwarded-for": "1.2.3.4" }, true)).toBe(false);
   });
 });
 
@@ -153,5 +156,14 @@ describe("loginTracker for students", () => {
   it("keeps the username's letter case, as student login does", () => {
     expect(loginTracker("1.1.1.1", { username: " Ali " })).toBe("1.1.1.1|Ali");
     expect(loginTracker("1.1.1.1", { username: "Ali" })).not.toBe(loginTracker("1.1.1.1", { username: "ali" }));
+  });
+});
+
+describe("proxySetupDeclared", () => {
+  it("needs TRUST_PROXY as hops or 0", () => {
+    expect(proxySetupDeclared({ TRUST_PROXY: "1" })).toBe(true);
+    expect(proxySetupDeclared({ TRUST_PROXY: "0" })).toBe(true);
+    expect(proxySetupDeclared({ TRUST_PROXY: "true" })).toBe(false);
+    expect(proxySetupDeclared({})).toBe(false);
   });
 });

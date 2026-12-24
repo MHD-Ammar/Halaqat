@@ -44,11 +44,12 @@ function firstAdminFromEnv(env: NodeJS.ProcessEnv): FirstAdmin | null | string {
   const password = env.ADMIN_PASSWORD ?? "";
   const fullName = env.ADMIN_NAME?.trim() ?? "";
   const phoneNumber = env.ADMIN_PHONE?.trim() ?? "";
+  // A first admin needs a longer password than the usual minimum
+  if (password.length < 8) return "ADMIN_PASSWORD must be at least 8 characters";
   // The same rules as a user an admin adds, so login accepts this email too
   const errors = validateSync(plainToInstance(CreateUserDto, { email, password, fullName, phoneNumber }));
   const first = errors[0]?.constraints && Object.values(errors[0].constraints)[0];
   if (first) return `ADMIN_* is not valid: ${first}`;
-  if (password.length < 8) return "ADMIN_PASSWORD must be at least 8 characters";
   if (phoneNumber.length > 20) return "ADMIN_PHONE must be at most 20 characters";
   return { email, password, fullName, phoneNumber };
 }

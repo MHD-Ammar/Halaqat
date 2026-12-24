@@ -1,6 +1,6 @@
 "use client";
 
-import { StoreItemType, clashesWithLevelTitle } from "@halaqat/types";
+import { STREAK_BONUS_PAUSED, StoreItemType, clashesWithLevelTitle } from "@halaqat/types";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -331,7 +331,12 @@ export function StoreTab() {
                         {Object.values(StoreItemType)
                           // Shields aren't sold while the streak is paused (ADR 0001);
                           // an existing shield item keeps its type when edited
-                          .filter((type) => type !== StoreItemType.STREAK_SHIELD || editingItem?.type === type)
+                          .filter(
+                            (type) =>
+                              !STREAK_BONUS_PAUSED ||
+                              type !== StoreItemType.STREAK_SHIELD ||
+                              editingItem?.type === type,
+                          )
                           .map((type) => (
                             <SelectItem key={type} value={type}>
                               {t(`types.${type}`)}
