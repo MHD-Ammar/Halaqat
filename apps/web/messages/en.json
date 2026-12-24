@@ -1281,5 +1281,9 @@
     "DAILY": "Daily",
     "WEEKLY": "Weekly",
     "ONETIME": "One time"
+  },
+  "CircleSwitcher": {
+    "label": "Circle",
+    "placeholder": "Choose a circle"
   }
 }

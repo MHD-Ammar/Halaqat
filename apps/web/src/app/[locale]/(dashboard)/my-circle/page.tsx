@@ -18,8 +18,9 @@ import {
   PlayCircle,
 } from "lucide-react";
 import { useTranslations, useFormatter } from "next-intl";
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useEffect } from "react";
 
+import { CircleSwitcher } from "@/components/circle-switcher";
 import { StudentActionSheet } from "@/components/student-action-sheet";
 import { Button } from "@/components/ui/button";
 import {
@@ -31,12 +32,12 @@ import {
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useStartSession } from "@/hooks";
+import { useSelectedCircle } from "@/hooks/use-selected-circle";
 import { useToast } from "@/hooks/use-toast";
 import {
   useTodaySession,
   useUpdateAttendance,
 } from "@/hooks/use-today-session";
-import { useUserProfile } from "@/hooks/use-user-profile";
 
 /**
  * Status cycle order for toggling
@@ -67,12 +68,8 @@ export default function DashboardPage() {
   const tSession = useTranslations("DailySession");
   const format = useFormatter();
 
-  // Get user profile to find their circle
-  const { data: profile, isLoading: profileLoading } = useUserProfile();
-
-  // For demo purposes, use first circle if available
-  // In production, you might let the teacher select their circle
-  const circleId = profile?.circles?.[0]?.id;
+  // The circle the teacher is working in (they can switch when they teach several)
+  const { circleId, circleName, isLoading: profileLoading } = useSelectedCircle();
 
   // Fetch today's session
   const {
@@ -110,6 +107,11 @@ export default function DashboardPage() {
   const [localChanges, setLocalChanges] = useState<
     Record<string, AttendanceStatus>
   >({});
+
+  // Unsaved attendance belongs to the circle it was marked in
+  useEffect(() => {
+    setLocalChanges({});
+  }, [circleId]);
 
   // Calculate if there are unsaved changes
   const hasChanges = useMemo(
@@ -293,7 +295,7 @@ export default function DashboardPage() {
   return (
     <div className="p-4 md:p-6 pb-24">
       {/* Header */}
-      <div className="mb-6">
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-foreground">
             {session
@@ -304,8 +306,9 @@ export default function DashboardPage() {
                 })
               : t("todaySession")}
           </h1>
-          <p className="text-muted-foreground">{session?.circle?.name}</p>
+          <p className="text-muted-foreground">{session?.circle?.name ?? circleName}</p>
         </div>
+        <CircleSwitcher />
       </div>
 
       {/* Start Session Card */}

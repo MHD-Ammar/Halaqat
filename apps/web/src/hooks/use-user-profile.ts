@@ -10,7 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { api } from "@/lib/api";
 
-interface Circle {
+export interface ProfileCircle {
   id: string;
   name: string;
 }
@@ -26,7 +26,7 @@ interface UserProfile {
     name: string;
     code: string;
   };
-  circles?: Circle[];
+  circles?: ProfileCircle[];
 }
 
 interface ProfileResponse {

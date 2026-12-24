@@ -1281,5 +1281,9 @@
     "DAILY": "يومي",
     "WEEKLY": "أسبوعي",
     "ONETIME": "مرة واحدة"
+  },
+  "CircleSwitcher": {
+    "label": "الحلقة",
+    "placeholder": "اختر الحلقة"
   }
 }

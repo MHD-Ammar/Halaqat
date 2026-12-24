@@ -23,6 +23,7 @@ import { useTranslations } from "next-intl";
 import { useState, useMemo } from "react";
 import { type DateRange } from "react-day-picker";
 
+import { CircleSwitcher } from "@/components/circle-switcher";
 import { CircleSessionSummaryButton } from "@/components/dashboards/circle-session-summary-button";
 import { StatsCard } from "@/components/stats-card";
 import {
@@ -32,8 +33,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
+import { useSelectedCircle } from "@/hooks/use-selected-circle";
 import { useTeacherDashboard } from "@/hooks/use-teacher-dashboard";
-import { useUserProfile } from "@/hooks/use-user-profile";
 
 /**
  * Format date to YYYY-MM-DD for the API
@@ -98,10 +99,8 @@ function AttendanceBar({
 export function TeacherDashboard() {
   const t = useTranslations("TeacherDashboard");
 
-  // Get user profile to find their circle
-  const { data: profile } = useUserProfile();
-  const circleId = profile?.circles?.[0]?.id;
-  const circleName = profile?.circles?.[0]?.name;
+  // The circle the teacher is working in (they can switch when they teach several)
+  const { circleId, circleName } = useSelectedCircle();
 
   // Default date range: last 7 days
   const [dateRange, setDateRange] = useState<DateRange | undefined>(() => {
@@ -150,6 +149,7 @@ export function TeacherDashboard() {
       {/* Quick Actions */}
       {circleId && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <CircleSwitcher className="sm:w-full" />
           {circleName && (
             <CircleSessionSummaryButton
               circleId={circleId}

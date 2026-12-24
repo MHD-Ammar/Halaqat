@@ -5,7 +5,7 @@
  * - Handles locale routing with next-intl
  * - Protected routes: /overview, /my-circle, /circles, /students, /profile
  * - Public routes: /, /login, /register
- * - Logged-in users on / or auth routes → redirect to /overview
+ * - Logged-in users on / or auth routes → their role's start page (lib/role-home)
  */
 
 import { NextResponse } from "next/server";
@@ -13,6 +13,7 @@ import type { NextRequest } from "next/server";
 import createMiddleware from "next-intl/middleware";
 
 import { routing } from "./i18n/routing";
+import { homePathForRole } from "./lib/role-home";
 
 // Create the next-intl middleware
 const intlMiddleware = createMiddleware(routing);
@@ -113,15 +114,10 @@ export function middleware(request: NextRequest) {
     }
   }
 
-  // Logged-in user on auth routes → redirect based on role from token
+  // Logged-in user on auth routes → their role's start page
   if (isAuthRoute && token) {
-    if (userRole === "STUDENT") {
-      return NextResponse.redirect(
-        new URL(`/${currentLocale}/student-portal`, request.url),
-      );
-    }
     return NextResponse.redirect(
-      new URL(`/${currentLocale}/overview`, request.url),
+      new URL(`/${currentLocale}${homePathForRole(userRole)}`, request.url),
     );
   }
 
@@ -153,15 +149,10 @@ export function middleware(request: NextRequest) {
     }
   }
 
-  // Logged-in user on landing page (root) → redirect appropriately
+  // Logged-in user on landing page (root) → their role's start page
   if (pathnameWithoutLocale === "/" && token) {
-    if (userRole === "STUDENT") {
-      return NextResponse.redirect(
-        new URL(`/${currentLocale}/student-portal`, request.url),
-      );
-    }
     return NextResponse.redirect(
-      new URL(`/${currentLocale}/overview`, request.url),
+      new URL(`/${currentLocale}${homePathForRole(userRole)}`, request.url),
     );
   }
 

@@ -27,6 +27,7 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter, Link } from "@/i18n/routing";
 import { TOKEN_COOKIE_NAME } from "@/lib/api";
+import { homePathForRole } from "@/lib/role-home";
 import { authService } from "@/services/auth.service";
 
 export default function LoginPage() {
@@ -78,23 +79,8 @@ export default function LoginPage() {
       const tokenPayload = JSON.parse(atob(tokenParts[1] as string));
       const userRole = tokenPayload.role;
 
-      // Smart redirect based on role
-      let redirectPath = "/overview";
-      switch (userRole) {
-        case "ADMIN":
-        case "SUPERVISOR":
-          redirectPath = "/overview";
-          break;
-        case "TEACHER":
-          redirectPath = "/my-circle";
-          break;
-        case "EXAMINER":
-          redirectPath = "/exams";
-          break;
-        case "STUDENT":
-          redirectPath = "/student-portal";
-          break;
-      }
+      // Each role starts on its own page
+      const redirectPath = homePathForRole(userRole);
 
       router.push(redirectPath);
       router.refresh();
