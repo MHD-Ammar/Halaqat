@@ -3,6 +3,7 @@ import {
   DEFAULT_LOGIN_LIMIT,
   loginThrottleLimit,
   loginTracker,
+  proxyTrustIsSafe,
   signedInTracker,
   swaggerEnabled,
   trustProxySetting,
@@ -86,5 +87,14 @@ describe("signedInTracker", () => {
   it("keys by the signed-in account", () => {
     expect(signedInTracker({ id: "u1" })).toBe("user:u1");
     expect(signedInTracker(undefined)).toBe("user:");
+  });
+});
+
+describe("proxyTrustIsSafe", () => {
+  it("trusts the proxy in production only when the API listens on 127.0.0.1", () => {
+    expect(proxyTrustIsSafe({ NODE_ENV: "production", API_BIND: "127.0.0.1" })).toBe(true);
+    expect(proxyTrustIsSafe({ NODE_ENV: "production", API_BIND: "0.0.0.0" })).toBe(false);
+    expect(proxyTrustIsSafe({ NODE_ENV: "production" })).toBe(false);
+    expect(proxyTrustIsSafe({ NODE_ENV: "development" })).toBe(true);
   });
 });

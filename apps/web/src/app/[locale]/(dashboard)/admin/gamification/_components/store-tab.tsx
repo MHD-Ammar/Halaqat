@@ -331,7 +331,7 @@ export function StoreTab() {
                         {Object.values(StoreItemType)
                           // Shields aren't sold while the streak is paused (ADR 0001);
                           // an existing shield item keeps its type when edited
-                          .filter((type) => type !== StoreItemType.STREAK_SHIELD || field.value === type)
+                          .filter((type) => type !== StoreItemType.STREAK_SHIELD || editingItem?.type === type)
                           .map((type) => (
                             <SelectItem key={type} value={type}>
                               {t(`types.${type}`)}

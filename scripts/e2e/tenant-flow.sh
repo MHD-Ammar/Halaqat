@@ -421,20 +421,14 @@ check "a campaign that isn't running takes no new days" "$(code -X POST $API/dai
 check "students can't record the daily challenge themselves (staff only)" "$(code -X POST $API/student-portal/quests/submit -H "$(H $SA)" -H "$J" -d "{\"submissionData\":{}}")|$(code $API/student-portal/quests/today -H "$(H $SA)")" "404|404"
 check "a campaign that isn't running shows no streak to the teacher" "$(curl -s "$API/daily-challenge/student-info/$STA?campaign=$CAMPA0" -H "$(H $TA)" | jq -r '"\(.currentStreak)|\(.hasSubmittedToday)"')" "0|false"
 $PSQL "update campaign set is_active=true where id='$CAMPA0'" >/dev/null
-ITSH=$(curl -s -X POST $API/gamification/admin/store-items -H "$(H $AA)" -H "$J" -d '{"name":"Shield","nameAr":"درع","type":"STREAK_SHIELD","xpCost":10,"rewardValue":"1","icon":"🛡️"}' | jq -r .id)
-$PSQL "update student set streak_shields=3, total_xp=total_xp+100 where id='$STA'" >/dev/null
-check "a student with the most shields can't buy another" "$(code -X POST $API/student-portal/store/$ITSH/purchase -H "$(H $SA)")" 400
-check "the store shows the shield as not buyable" "$(curl -s $API/student-portal/store -H "$(H $SA)" | jq -r --arg id "$ITSH" '.[]|select(.id==$id)|.canPurchase')" false
-check "the store says the shields are full, not sold out" "$(curl -s $API/student-portal/store -H "$(H $SA)" | jq -r --arg id "$ITSH" '.[]|select(.id==$id)|"\(.hasShieldRoom)|\(.inStock)|\(.meetsLevelReq)|\(.withinLimit)"')" "false|true|true|true"
-$PSQL "update student set streak_shields=2 where id='$STA'" >/dev/null
-check "a student with room buys a shield" "$(code -X POST $API/student-portal/store/$ITSH/purchase -H "$(H $SA)")" 201
-check "the bought shield is added" "$($PSQL "select streak_shields from student where id='$STA'")" 3
-ITSH2=$(curl -s -X POST $API/gamification/admin/store-items -H "$(H $AA)" -H "$J" -d '{"name":"Two shields","nameAr":"درعان","type":"STREAK_SHIELD","xpCost":10,"rewardValue":"2","icon":"🛡️"}' | jq -r .id)
-$PSQL "update student set streak_shields=2 where id='$STA'" >/dev/null
-check "a two-shield pack doesn't fit with one shield of room" "$(code -X POST $API/student-portal/store/$ITSH2/purchase -H "$(H $SA)")" 400
-check "the two-shield pack shows as not buyable" "$(curl -s $API/student-portal/store -H "$(H $SA)" | jq -r --arg id "$ITSH2" '.[]|select(.id==$id)|.canPurchase')" false
-check "the shields stay as they were" "$($PSQL "select streak_shields from student where id='$STA'")" 2
-check "a shield pack must give 1 to 3 shields" "$(code -X POST $API/gamification/admin/store-items -H "$(H $AA)" -H "$J" -d '{"name":"Five","nameAr":"خمسة","type":"STREAK_SHIELD","xpCost":10,"rewardValue":"5","icon":"🛡️"}')" 400
+# Shields are paused with the streak (ADR 0001); the shield rules stay in the unit tests
+check "no new shield item while the streak is paused" "$(code -X POST $API/gamification/admin/store-items -H "$(H $AA)" -H "$J" -d '{"name":"Shield","nameAr":"درع","type":"STREAK_SHIELD","xpCost":10,"rewardValue":"1","icon":"🛡️"}')" 400
+ITSH=$($PSQL "insert into store_item(mosque_id,name,name_ar,type,xp_cost,reward_value,icon,is_active) values ('$MA','Old shield','درع قديم','STREAK_SHIELD',10,'1','🛡️',true) returning id" | head -1)
+$PSQL "update student set streak_shields=1, total_xp=total_xp+100 where id='$STA'" >/dev/null
+check "an old shield item can't be bought while the streak is paused" "$(code -X POST $API/student-portal/store/$ITSH/purchase -H "$(H $SA)")|$($PSQL "select streak_shields from student where id='$STA'")" "400|1"
+check "an old shield item can still be edited" "$(code -X PUT $API/gamification/admin/store-items/$ITSH -H "$(H $AA)" -H "$J" -d '{"name":"Old shield 2","nameAr":"درع قديم","type":"STREAK_SHIELD","xpCost":10,"rewardValue":"1"}')" 200
+$PSQL "update store_item set is_active=false where id='$ITSH'" >/dev/null
+check "an old shield item can't be turned back on" "$(code -X POST $API/gamification/admin/store-items/$ITSH/toggle -H "$(H $AA)")|$(code -X PUT $API/gamification/admin/store-items/$ITSH -H "$(H $AA)" -H "$J" -d '{"name":"Old shield 2","nameAr":"درع قديم","type":"STREAK_SHIELD","xpCost":10,"rewardValue":"1","isActive":true}')" "400|400"
 check "the student dashboard shows the streak the shields keep" "$(curl -s "$API/student-portal/dashboard?localDate=$TODAY" -H "$(H $SA)" | jq -r '"\(.currentStreak)|\(.hasSubmittedToday)"')" "1|true"
 # A row dated after today (saved by an older app) doesn't hold the shown streak up
 lastday "$(day -1)" 3 0

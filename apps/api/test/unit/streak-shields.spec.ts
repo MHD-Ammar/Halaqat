@@ -9,6 +9,7 @@ import {
   missedDaysBetween,
   nextStreak,
   shieldsInItem,
+  shieldsOnSale,
 } from "../../src/gamification/streak-shields";
 
 describe("dayAfter", () => {
@@ -143,5 +144,13 @@ describe("streakBonusFor", () => {
 
   it("would follow the streak tiers once the streak returns", () => {
     expect(getStreakMultiplier(30).multiplier).toBe(2);
+  });
+});
+
+describe("shieldsOnSale", () => {
+  it("sells no shields while the streak is paused", () => {
+    expect(shieldsOnSale(true)).toBe(false);
+    expect(shieldsOnSale(false)).toBe(true);
+    expect(shieldsOnSale()).toBe(false);
   });
 });

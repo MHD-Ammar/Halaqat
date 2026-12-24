@@ -14,7 +14,7 @@ import helmet from "helmet";
 
 import { AppModule } from "./app.module";
 import { GlobalExceptionFilter } from "./common/filters";
-import { corsOrigins, swaggerEnabled, trustProxySetting } from "./common/utils/http-config";
+import { corsOrigins, proxyTrustIsSafe, swaggerEnabled, trustProxySetting } from "./common/utils/http-config";
 
 /**
  * Bootstrap the NestJS application
@@ -25,13 +25,11 @@ async function bootstrap(): Promise<void> {
 
   // Behind a reverse proxy, read the client address from it so the login limit counts per user
   const trustProxy = trustProxySetting(process.env);
-  if (trustProxy !== undefined) {
+  if (trustProxy !== undefined && !proxyTrustIsSafe(process.env)) {
+    // Anyone reaching the API directly could then pick their own address and skip the login limit
+    logger.error("TRUST_PROXY is ignored: in production it needs API_BIND=127.0.0.1, so only the proxy reaches the API");
+  } else if (trustProxy !== undefined) {
     app.set("trust proxy", trustProxy);
-    if (process.env.NODE_ENV === "production" && process.env.API_BIND && process.env.API_BIND !== "127.0.0.1") {
-      logger.warn(
-        "TRUST_PROXY is set but the API listens on all addresses (API_BIND): direct callers could skip the login limit. Set API_BIND=127.0.0.1",
-      );
-    }
   } else if (process.env.NODE_ENV === "production") {
     // A proxy in front without TRUST_PROXY makes every user share the proxy's
     // address, so one login limit would cover everyone: say so once.

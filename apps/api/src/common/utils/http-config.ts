@@ -64,6 +64,15 @@ export function loginThrottleLimit(env: Env): number {
  * reached directly. "true" is refused: it would trust an X-Forwarded-For that
  * the client writes itself, and anyone could skip the login limit.
  */
+/**
+ * Whether trusting the proxy's X-Forwarded-For is safe: in production only when
+ * the API listens on 127.0.0.1 (API_BIND), so callers can't reach it directly
+ * and pick their own address.
+ */
+export function proxyTrustIsSafe(env: NodeJS.ProcessEnv): boolean {
+  return env.NODE_ENV !== "production" || env.API_BIND === "127.0.0.1";
+}
+
 export function trustProxySetting(env: Env): number | undefined {
   const raw = (env.TRUST_PROXY ?? "").trim();
   if (/^\d+$/.test(raw) && Number(raw) >= 1 && Number(raw) <= 10) return Number(raw);

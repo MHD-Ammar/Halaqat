@@ -6,6 +6,16 @@
  * again at 1 and no shield is used.
  */
 
+import { STREAK_BONUS_PAUSED } from "../common/constants/streak-multiplier";
+
+/** Message when a shield is sold, made or turned on while the streak is paused. */
+export const SHIELDS_PAUSED_MESSAGE = "Shields are paused while the streak is paused";
+
+/** Whether shields can be sold: not while the streak is paused (ADR 0001). */
+export function shieldsOnSale(paused: boolean = STREAK_BONUS_PAUSED): boolean {
+  return !paused;
+}
+
 /** The most shields a student can hold at once. */
 export const MAX_STREAK_SHIELDS = 3;
 

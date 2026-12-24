@@ -56,6 +56,7 @@ export const KNOWN_MESSAGES_AR: Readonly<Record<string, string>> = {
   "Not enough XP": "نقاط الخبرة غير كافية",
   "Level too low": "مستواك أقل من المطلوب لهذا الغرض",
   "Item is not available": "هذا الغرض غير متاح حالياً",
+  "Shields are paused while the streak is paused": "الدروع متوقفة مؤقتاً مع توقف سلسلة الأيام",
   "This title is already a level title; choose another name": "هذا اللقب مستخدم كلقب مستوى، اختر اسماً آخر",
   "This reward is no longer available": "هذه المكافأة لم تعد متاحة",
   "This purchase was already handled": "تم تسليم هذا الطلب أو إلغاؤه مسبقاً",
