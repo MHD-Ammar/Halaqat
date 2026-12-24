@@ -138,17 +138,13 @@ describe("proxyTrustIsSafe with names", () => {
 });
 
 describe("proxyMisconfigured", () => {
-  it("without trust, any proxy header means users share the proxy's address", () => {
-    expect(proxyMisconfigured({ "x-forwarded-for": "1.2.3.4" }, false)).toBe(true);
-    expect(proxyMisconfigured({ "x-real-ip": "1.2.3.4" }, false)).toBe(true);
-    expect(proxyMisconfigured({}, false)).toBe(false);
-  });
-  it("with trust, the proxy must send X-Forwarded-For", () => {
-    expect(proxyMisconfigured({ "x-forwarded-for": "1.2.3.4", "x-real-ip": "1.2.3.4" }, true)).toBe(false);
-    expect(proxyMisconfigured({ "x-real-ip": "1.2.3.4" }, true)).toBe(true);
-    expect(proxyMisconfigured({}, true)).toBe(false);
-    expect(proxyMisconfigured({ origin: "https://app.example" }, true)).toBe(true);
-    expect(proxyMisconfigured({ origin: "https://app.example", "x-forwarded-for": "1.2.3.4" }, true)).toBe(false);
+  it("the proxy must send X-Forwarded-For", () => {
+    expect(proxyMisconfigured({ "x-forwarded-for": "1.2.3.4", "x-real-ip": "1.2.3.4" })).toBe(false);
+    expect(proxyMisconfigured({ "x-real-ip": "1.2.3.4" })).toBe(true);
+    expect(proxyMisconfigured({ forwarded: "for=1.2.3.4" })).toBe(true);
+    expect(proxyMisconfigured({ origin: "https://app.example" })).toBe(true);
+    expect(proxyMisconfigured({ origin: "https://app.example", "x-forwarded-for": "1.2.3.4" })).toBe(false);
+    expect(proxyMisconfigured({})).toBe(false);
   });
 });
 

@@ -93,18 +93,14 @@ export function isLocalNetworkAddress(address: string | undefined): boolean {
 }
 
 /**
- * Whether a call from a local proxy shows the proxy isn't set up for the login
- * limit: without trust any proxy header means every user shares the proxy's
- * address; with trust, a proxy that sends only X-Real-IP or Forwarded, or no
- * address at all (Express reads X-Forwarded-For), does the same.
+ * Whether a call from the local proxy shows it doesn't send the client's
+ * address (Express reads X-Forwarded-For): it sends only X-Real-IP or
+ * Forwarded, or a browser call (it has an Origin) carries no address at all, as
+ * with a plain proxy_pass. Every user would then share the proxy's address.
  */
-export function proxyMisconfigured(headers: Record<string, unknown>, trustOn: boolean): boolean {
-  const forwardedFor = Boolean(headers["x-forwarded-for"]);
-  const otherProxyHeader = Boolean(headers["x-real-ip"] || headers.forwarded);
-  // With trust on, a browser call (it has an Origin) from the local proxy
-  // without X-Forwarded-For means a plain proxy_pass that sends no address
-  const fromBrowser = Boolean(headers.origin);
-  return trustOn ? !forwardedFor && (otherProxyHeader || fromBrowser) : forwardedFor || otherProxyHeader;
+export function proxyMisconfigured(headers: Record<string, unknown>): boolean {
+  if (headers["x-forwarded-for"]) return false;
+  return Boolean(headers["x-real-ip"] || headers.forwarded || headers.origin);
 }
 
 /** Address the API listens on: LISTEN_HOST when set, otherwise every interface. */
@@ -114,12 +110,6 @@ export function listenHost(env: Env): string | undefined {
 }
 
 /**
- * Express "trust proxy" setting from TRUST_PROXY: the number of proxy hops in
- * front of the API (1 behind one nginx), or undefined (the default) when it is
- * reached directly. "true" is refused: it would trust an X-Forwarded-For that
- * the client writes itself, and anyone could skip the login limit.
- */
-/**
  * Whether TRUST_PROXY says how the API is reached: a number of proxy hops, or
  * 0 when nothing sits in front of it. A production API needs this said, since
  * a proxy nobody declared makes every user share its address for the login limit.
@@ -128,6 +118,12 @@ export function proxySetupDeclared(env: Env): boolean {
   return (env.TRUST_PROXY ?? "").trim() === "0" || trustProxySetting(env) !== undefined;
 }
 
+/**
+ * Express "trust proxy" setting from TRUST_PROXY: the number of proxy hops in
+ * front of the API (1 behind one nginx), or undefined (the default) when it is
+ * reached directly. "true" is refused: it would trust an X-Forwarded-For that
+ * the client writes itself, and anyone could skip the login limit.
+ */
 export function trustProxySetting(env: Env): number | undefined {
   const raw = (env.TRUST_PROXY ?? "").trim();
   if (/^\d+$/.test(raw) && Number(raw) >= 1 && Number(raw) <= 10) return Number(raw);

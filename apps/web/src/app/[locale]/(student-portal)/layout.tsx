@@ -2,7 +2,7 @@
  * Student Portal Layout
  *
  * Isolated layout for students — no sidebar, full-width with a gamified HUD.
- * Shows student avatar, name, streak, XP, and level in a sticky top bar.
+ * Shows student avatar, name, XP, and level in a sticky top bar.
  */
 
 "use client";
@@ -49,7 +49,7 @@ export default function StudentPortalLayout({
   const { data: profile, isLoading } = useUserProfile();
   const studentProfile = profile as unknown as StudentProfile | undefined;
 
-  // Add Dashboard data for the Streak Calendar dialog
+  // The dashboard gives the freshest XP and level for the top bar
   const { data: dashboardData } = useStudentDashboard("ramadan");
 
   // Interaction States

@@ -6,7 +6,7 @@
  * Fetches comprehensive dashboard data for teacher with date range filtering.
  */
 
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { api } from "@/lib/api";
 
@@ -66,5 +66,7 @@ export function useTeacherDashboard(from: string, to: string, circleId?: string,
     },
     staleTime: 60 * 1000, // 1 minute
     enabled: ready && !!from && !!to,
+    // Keep the last numbers on screen while another circle or range loads
+    placeholderData: keepPreviousData,
   });
 }

@@ -1076,8 +1076,8 @@ export class StudentPortalService {
           itemName: s.currentLevel.toString(),
         });
       }
-      // Streak Milestones (7, 14, 21, 30, etc.)
-      if (s.currentStreak >= 7 && (s.currentStreak % 7 === 0 || s.currentStreak === 30)) {
+      // Streak Milestones (7, 14, 21, 30, etc.); none while the streak is paused (ADR 0001)
+      if (!STREAK_BONUS_PAUSED && s.currentStreak >= 7 && (s.currentStreak % 7 === 0 || s.currentStreak === 30)) {
         feedItems.push({
           id: `strk-${s.id}-${s.currentStreak}`,
           type: "STREAK_MILESTONE",

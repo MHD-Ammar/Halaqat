@@ -113,10 +113,13 @@ check "title reward applied" "$($PSQL "select active_title from student where id
 
 # --- Achievements ---
 ACA=$(curl -s -X POST $API/gamification/admin/achievements -H "authorization: Bearer $AA" -H "$J" \
-  -d '{"title":"A only badge","description":"x","badgeIcon":"🏅","criteriaType":"STREAK_DAYS","criteriaTarget":99}' | jq -r .id)
+  -d '{"title":"A only badge","description":"x","badgeIcon":"🏅","criteriaType":"TOTAL_XP","criteriaTarget":999999}' | jq -r .id)
 check "admin A creates achievement -> mosque A" "$($PSQL "select mosque_id from achievement where id='$ACA'")" "$MA"
 check "student B achievements hide A's" "$(curl -s $API/student-portal/achievements -H "authorization: Bearer $SB" | jq --arg id "$ACA" '[.. | objects | select(.id?==$id)]|length')" 0
 check "student A achievements show A's" "$(curl -s $API/student-portal/achievements -H "authorization: Bearer $SA" | jq --arg id "$ACA" '[.. | objects | select(.id?==$id)]|length')" 1
+ACS=$(curl -s -X POST $API/gamification/admin/achievements -H "authorization: Bearer $AA" -H "$J" \
+  -d '{"title":"A streak badge","description":"x","badgeIcon":"🔥","criteriaType":"STREAK_DAYS","criteriaTarget":99}' | jq -r .id)
+check "a streak badge not yet earned is hidden while the streak is paused" "$(curl -s $API/student-portal/achievements -H "authorization: Bearer $SA" | jq --arg id "$ACS" '[.. | objects | select(.id?==$id)]|length')" 0
 
 # --- Store items and seasonal events ---
 check "admin B store list hides A's items" "$(curl -s $API/gamification/admin/store-items -H "authorization: Bearer $AB" | jq "[.[]|select(.mosqueId==\"$MA\")]|length")" 0

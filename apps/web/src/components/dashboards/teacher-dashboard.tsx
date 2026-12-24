@@ -120,12 +120,15 @@ export function TeacherDashboard() {
 
   // Stats follow the circle chosen in the switcher, or total every circle
   const [allCircles, setAllCircles] = useState(false);
-  const { data, isLoading } = useTeacherDashboard(
+  const { data, isLoading, isPlaceholderData } = useTeacherDashboard(
     fromStr,
     toStr,
     allCircles ? undefined : circleId,
     !circleLoading,
   );
+
+  // After the first load the page stays up; only the numbers wait for the next circle
+  const statsLoading = isLoading || isPlaceholderData;
 
   if (isLoading || circleLoading) {
     return (
@@ -172,37 +175,37 @@ export function TeacherDashboard() {
           title={t("totalStudents")}
           value={data?.totalStudents ?? 0}
           icon={Users}
-          isLoading={isLoading}
+          isLoading={statsLoading}
         />
         <StatsCard
           title={t("totalSessions")}
           value={data?.totalSessions ?? 0}
           icon={Calendar}
-          isLoading={isLoading}
+          isLoading={statsLoading}
         />
         <StatsCard
           title={t("averageAttendance")}
           value={`${data?.averageAttendanceRate ?? 0}%`}
           icon={TrendingUp}
-          isLoading={isLoading}
+          isLoading={statsLoading}
         />
         <StatsCard
           title={t("totalRecitations")}
           value={data?.totalRecitations ?? 0}
           icon={BookOpen}
-          isLoading={isLoading}
+          isLoading={statsLoading}
         />
         <StatsCard
           title={t("pagesRecited")}
           value={data?.totalPagesRecited ?? 0}
           icon={FileText}
-          isLoading={isLoading}
+          isLoading={statsLoading}
         />
         <StatsCard
           title={t("pointsAwarded")}
           value={data?.totalPointsAwarded ?? 0}
           icon={Star}
-          isLoading={isLoading}
+          isLoading={statsLoading}
         />
       </div>
 

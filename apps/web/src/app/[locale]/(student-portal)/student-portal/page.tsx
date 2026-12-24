@@ -1,8 +1,8 @@
 /**
  * Student Portal – Welcome Page
  *
- * Gamified welcome/home page showing hero section with XP, level, and streak stats.
- * Now includes Habit Builder features (Streak Calendar, Quest CTA, Recent Recitations).
+ * Gamified welcome/home page: hero section with XP and level, quests and recent
+ * recitations. The streak is hidden while it is paused (docs/adr/0001).
  */
 
 "use client";

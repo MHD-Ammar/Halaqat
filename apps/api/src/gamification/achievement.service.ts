@@ -1,4 +1,4 @@
-import { QuestCategory } from "@halaqat/types";
+import { QuestCategory, STREAK_BONUS_PAUSED } from "@halaqat/types";
 import { Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository, EntityManager, IsNull } from "typeorm";
@@ -147,6 +147,9 @@ export class AchievementService {
 
     for (const a of allAchievements) {
       const isUnlocked = unlockedMap.has(a.id);
+      // While the streak is paused no student can work toward a streak badge,
+      // so only one already earned is shown (ADR 0001)
+      if (STREAK_BONUS_PAUSED && !isUnlocked && a.criteriaType === AchievementCriteriaType.STREAK_DAYS) continue;
       let currentProgress = 0;
       let progressPercent = 0;
 
