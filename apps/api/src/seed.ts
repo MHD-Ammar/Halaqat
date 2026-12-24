@@ -387,7 +387,6 @@ async function seed() {
 
     // Use static UUIDs for store items so they don't multiply on re-seed
     const storeItems = [
-      { id: "s1111111-1111-4111-a111-111111111111", name: "Streak Shield", nameAr: "درع الحماية", type: "STREAK_SHIELD", xpCost: 200, rewardValue: "1", icon: "🛡️", minLevel: 3, maxPerStudent: 3 },
       { id: "s2222222-2222-4222-a222-222222222222", name: "Gold Frame", nameAr: "إطار ذهبي", type: "AVATAR_FRAME", xpCost: 500, rewardValue: "gold", icon: "🖼️", minLevel: 5, maxPerStudent: 1 },
       { id: "s3333333-3333-4333-a333-333333333333", name: "Emerald Frame", nameAr: "إطار زمردي", type: "AVATAR_FRAME", xpCost: 750, rewardValue: "emerald", icon: "💚", minLevel: 7, maxPerStudent: 1 },
       { id: "s4444444-4444-4444-a444-444444444444", name: "Scholar Title", nameAr: "لقب العالم", type: "TITLE", xpCost: 300, rewardValue: "العالم", icon: "⭐", minLevel: 5, maxPerStudent: 1 },

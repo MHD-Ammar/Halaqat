@@ -67,12 +67,12 @@ export default function StudentStorePage() {
     return <StorePageSkeleton />;
   }
 
-  const items = storeItems || [];
+  // Streak shields are hidden while the streak is out of the app (docs/adr/0001)
+  const items = (storeItems || []).filter((i) => i.type !== "STREAK_SHIELD");
   const xpBalance = dashboardData?.totalXp || 0;
 
   const categories = [
     { value: "all", label: t("Store.categories.all") },
-    { value: "STREAK_SHIELD", label: t("Store.categories.STREAK_SHIELD") },
     { value: "AVATAR_FRAME", label: t("Store.categories.AVATAR_FRAME") },
     { value: "TITLE", label: t("Store.categories.TITLE") },
     { value: "DOUBLE_XP", label: t("Store.categories.DOUBLE_XP") },

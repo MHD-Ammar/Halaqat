@@ -32,7 +32,12 @@ export class UsersService {
    * Find a user by email address
    */
   async findByEmail(email: string): Promise<User | null> {
-    return this.userRepository.findOne({ where: { email } });
+    // Emails match in any letter case, so "Admin@x.com" logs in as admin@x.com
+    return this.userRepository
+      .createQueryBuilder("user")
+      .where("lower(user.email) = lower(:email)", { email: email.trim() })
+      .orderBy("user.createdAt", "ASC")
+      .getOne();
   }
 
   /**
@@ -60,7 +65,12 @@ export class UsersService {
    */
   async create(dto: CreateUserDto, manager: EntityManager = this.userRepository.manager): Promise<User> {
     // Check if user already exists
-    const existingUser = await manager.findOne(User, { where: { email: dto.email } });
+    // Taken in any letter case counts as taken
+    const existingUser = await manager
+      .createQueryBuilder(User, "user")
+      .where("lower(user.email) = lower(:email)", { email: dto.email.trim() })
+      .withDeleted()
+      .getExists();
     if (existingUser) {
       throw new ConflictException("Email already registered");
     }

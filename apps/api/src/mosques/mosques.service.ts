@@ -85,12 +85,9 @@ export class MosquesService {
   }
 
   /**
-   * Create a mosque with a fresh invite code and its starter defaults
-   * (point rules, store, daily challenge), in one transaction.
-   */
-  /**
-   * Creates a mosque with its starter defaults. `alsoInside` runs in the same
-   * transaction (for example to add the first admin), so if it fails no mosque is left.
+   * Create a mosque with a fresh invite code and its starter defaults (point
+   * rules, store) in one transaction. `alsoInside` runs in the same transaction
+   * (for example to add the first admin), so if it fails no mosque is left.
    */
   async create(
     name: string,

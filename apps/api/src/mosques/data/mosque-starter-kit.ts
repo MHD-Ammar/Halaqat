@@ -1,6 +1,8 @@
 /**
  * What a new mosque gets on day one, so it works without anyone digging
- * through settings: a small store and a year-round daily challenge.
+ * through settings: a small store. The streak shield and the year-round daily
+ * challenge (starterCampaign, still used by the demo seed) are left out while
+ * the daily challenge is out of the app (docs/adr/0001-simplify-gamification.md).
  * Point rules come from POINT_RULE_DATA; quests, milestones, achievements and
  * league tiers are the shared platform defaults.
  */
@@ -8,10 +10,6 @@
 import { RAMADAN_FORM, StoreItemType } from "@halaqat/types";
 
 export const STARTER_STORE_ITEMS = [
-  {
-    name: "Streak Shield", nameAr: "درع الحماية", type: StoreItemType.STREAK_SHIELD, xpCost: 200, rewardValue: "1", icon: "🛡️", minLevel: 3, maxPerStudent: 3,
-    description: "Protects your streak for one missed day", descriptionAr: "يحمي سلسلة أيامك إذا فاتك يوم",
-  },
   {
     name: "Gold Frame", nameAr: "إطار ذهبي", type: StoreItemType.AVATAR_FRAME, xpCost: 500, rewardValue: "gold", icon: "🖼️", minLevel: 5, maxPerStudent: 1,
     description: "A gold frame around your avatar", descriptionAr: "إطار ذهبي حول صورتك",

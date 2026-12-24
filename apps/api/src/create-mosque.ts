@@ -19,7 +19,6 @@ import { NestFactory } from "@nestjs/core";
 
 import { AppModule } from "./app.module";
 import { MosquesService } from "./mosques/mosques.service";
-import { User } from "./users/entities/user.entity";
 import { UsersService } from "./users/users.service";
 
 interface FirstAdmin {
@@ -57,15 +56,10 @@ async function main() {
   try {
     const users = app.get(UsersService);
     let adminEmail: string | undefined;
-    // The mosque and its admin are saved together: a taken email leaves no mosque
+    // The mosque and its admin are saved together: a taken email (in any letter
+    // case) makes users.create throw, which leaves no mosque
     const mosque = await app.get(MosquesService).create(name, async (manager, created) => {
       if (!admin) return;
-      const taken = await manager
-        .createQueryBuilder(User, "u")
-        .where("lower(u.email) = lower(:email)", { email: admin.email })
-        .withDeleted()
-        .getExists();
-      if (taken) throw new Error(`ADMIN_EMAIL ${admin.email} is already registered`);
       adminEmail = (await users.create({ ...admin, role: UserRole.ADMIN, mosqueId: created.id }, manager)).email;
     });
     console.log(

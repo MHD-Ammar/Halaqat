@@ -15,12 +15,13 @@ import { useUserProfile } from "./use-user-profile";
 const STORAGE_KEY = "halaqat.selectedCircleId";
 const CHANGE_EVENT = "halaqat:selected-circle";
 
-/** Used when localStorage can't be written (private mode): the choice lasts until reload. */
+/** Used when localStorage can't be written (storage full, private mode): the choice lasts until reload. */
 let memoryChoice: string | null = null;
 
 function readStored(): string | null {
   try {
-    return window.localStorage.getItem(STORAGE_KEY) ?? memoryChoice;
+    // The choice made in this tab wins if saving it failed (storage full or private mode)
+    return memoryChoice ?? window.localStorage.getItem(STORAGE_KEY);
   } catch {
     return memoryChoice;
   }
@@ -48,11 +49,11 @@ export function useSelectedCircle() {
   const circle = circles.find((c) => c.id === stored) ?? circles[0];
 
   const setCircleId = useCallback((id: string) => {
-    memoryChoice = id;
     try {
       window.localStorage.setItem(STORAGE_KEY, id);
+      memoryChoice = null; // saved: other tabs' later choices apply here too
     } catch {
-      // Private mode: memoryChoice keeps it
+      memoryChoice = id; // storage full or private mode: this tab keeps it
     }
     window.dispatchEvent(new Event(CHANGE_EVENT));
   }, []);
