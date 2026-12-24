@@ -293,7 +293,7 @@ export default function DashboardPage() {
               <RefreshCw className="w-4 h-4 me-2" />
               {tCommon("retry")}
             </Button>
-            <CircleSwitcher className="mt-4" />
+            <CircleSwitcher className="mt-4" disabled={hasChanges} value={circleId} />
           </CardContent>
         </Card>
       </div>
