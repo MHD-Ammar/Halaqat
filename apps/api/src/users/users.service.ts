@@ -18,6 +18,7 @@ import { EntityManager, Repository, Not } from "typeorm";
 import { CreateUserDto } from "./dto/create-user.dto";
 import { UpdateUserDto } from "./dto/update-user.dto";
 import { User } from "./entities/user.entity";
+import { normalizeEmail } from "../common/utils/email";
 
 const SALT_ROUNDS = 10;
 
@@ -32,12 +33,8 @@ export class UsersService {
    * Find a user by email address
    */
   async findByEmail(email: string): Promise<User | null> {
-    // Emails match in any letter case, so "Admin@x.com" logs in as admin@x.com
-    return this.userRepository
-      .createQueryBuilder("user")
-      .where("lower(user.email) = lower(:email)", { email: email.trim() })
-      .orderBy("user.createdAt", "ASC")
-      .getOne();
+    // Stored emails are normalized, so "Admin@X.com" finds admin@x.com
+    return this.userRepository.findOne({ where: { email: normalizeEmail(email) } });
   }
 
   /**
@@ -65,13 +62,8 @@ export class UsersService {
    */
   async create(dto: CreateUserDto, manager: EntityManager = this.userRepository.manager): Promise<User> {
     // Check if user already exists
-    // Taken in any letter case counts as taken
-    const existingUser = await manager
-      .createQueryBuilder(User, "user")
-      .where("lower(user.email) = lower(:email)", { email: dto.email.trim() })
-      .withDeleted()
-      .getExists();
-    if (existingUser) {
+    const email = normalizeEmail(dto.email);
+    if (await this.emailTaken(manager, email)) {
       throw new ConflictException("Email already registered");
     }
 
@@ -80,7 +72,7 @@ export class UsersService {
 
     // Create and save user
     const user = manager.create(User, {
-      email: dto.email,
+      email,
       password: hashedPassword,
       fullName: dto.fullName,
       phoneNumber: dto.phoneNumber,
@@ -139,6 +131,17 @@ export class UsersService {
         limit,
       },
     };
+  }
+
+  /**
+   * Whether another account (a removed one too, since the email stays unique
+   * in the database) already has this normalized email.
+   */
+  private emailTaken(manager: EntityManager, email: string, exceptUserId?: string): Promise<boolean> {
+    return manager.exists(User, {
+      where: { email, ...(exceptUserId ? { id: Not(exceptUserId) } : {}) },
+      withDeleted: true,
+    });
   }
 
   /**
@@ -237,14 +240,12 @@ export class UsersService {
     const user = await this.findInMosqueOrFail(userId, mosqueId);
 
     // Check email uniqueness if updating email
-    if (dto.email && dto.email !== user.email) {
-      const existingUser = await this.userRepository.findOne({
-        where: { email: dto.email, id: Not(userId) },
-      });
-      if (existingUser) {
+    const email = dto.email ? normalizeEmail(dto.email) : undefined;
+    if (email && email !== user.email) {
+      if (await this.emailTaken(this.userRepository.manager, email, userId)) {
         throw new ConflictException("Email already in use");
       }
-      user.email = dto.email;
+      user.email = email;
     }
 
     // Update other fields if provided

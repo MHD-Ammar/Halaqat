@@ -47,8 +47,11 @@ memorization plan.
      (they are only spent when a new day is recorded).
    - The student's screens no longer show the streak, its calendar, shields,
      multiplier or the "today's challenge" card and countdown, since nothing
-     moves them. The student store hides shield items and new mosques get none;
-     shields already bought are kept for when the streak returns.
+     moves them. Shield store items are switched off (a data migration), the
+     student store hides them and new mosques get none; shields already bought
+     are kept for when the streak returns. A streak a student still had keeps
+     its XP multiplier until it runs out, within a few days at most (shields
+     cover one missed day each); this is accepted rather than changing the API.
    - New mosques no longer get a starter campaign, and the two daily push
      reminders ("today's wird" at 16:00 and "streak at risk" at 18:00) are not
      scheduled, since nothing can record the day they remind about.

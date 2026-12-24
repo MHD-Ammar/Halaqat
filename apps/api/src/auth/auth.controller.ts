@@ -32,7 +32,7 @@ import { RegisterDto } from "./dto/register.dto";
 import { StudentLoginDto } from "./dto/student-login.dto";
 import { JwtAuthGuard } from "./guards/jwt-auth.guard";
 import { RolesGuard } from "./guards/roles.guard";
-import { signedInTracker } from "../common/utils/http-config";
+import { loginThrottleLimit, signedInTracker, STUDENT_LOGIN_ADDRESS_FACTOR } from "../common/utils/http-config";
 import { standingStreakNow } from "../daily-challenge/daily-streak";
 import { StudentsService } from "../students/students.service";
 import { ChangePasswordDto } from "../users/dto/change-password.dto";
@@ -111,6 +111,7 @@ export class AuthController {
    */
   @Post("student/login")
   @UseGuards(ThrottlerGuard)
+  @Throttle({ address: { limit: () => loginThrottleLimit(process.env) * STUDENT_LOGIN_ADDRESS_FACTOR } })
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: "Student login",

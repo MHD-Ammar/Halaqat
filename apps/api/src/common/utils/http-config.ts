@@ -18,6 +18,12 @@ export const DEFAULT_LOGIN_LIMIT = 10;
  */
 export const LOGIN_ADDRESS_FACTOR = 10;
 
+/**
+ * The same for student login, where several circles of a large mosque can log
+ * in from one Wi-Fi at the start of class.
+ */
+export const STUDENT_LOGIN_ADDRESS_FACTOR = 50;
+
 /** Window, in milliseconds, that the login limit counts over. */
 export const LOGIN_WINDOW_MS = 60_000;
 

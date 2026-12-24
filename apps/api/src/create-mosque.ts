@@ -8,7 +8,7 @@
  * out of the shell history and the process list):
  *
  *   ADMIN_EMAIL=admin@example.com ADMIN_NAME="أبو محمد" ADMIN_PHONE=0999999999
- *   ADMIN_PASSWORD=...   (at least 8 characters)
+ *   ADMIN_PASSWORD=...   (at least 8 characters; all four are required)
  *
  * Other staff then register with the invite code.
  */
@@ -37,7 +37,12 @@ function firstAdminFromEnv(env: NodeJS.ProcessEnv): FirstAdmin | null | string {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "ADMIN_EMAIL is not an email address";
   if (password.length < 8) return "ADMIN_PASSWORD must be at least 8 characters";
   if (fullName.length < 2) return "ADMIN_NAME must be at least 2 characters";
-  return { email, password, fullName, phoneNumber: env.ADMIN_PHONE?.trim().slice(0, 20) ?? "" };
+  // The same phone rule as registration
+  const phoneNumber = env.ADMIN_PHONE?.trim() ?? "";
+  if (!/^[0-9+\-\s()]+$/.test(phoneNumber) || phoneNumber.length > 20) {
+    return "ADMIN_PHONE must be a phone number (digits, +, -, spaces, brackets; up to 20)";
+  }
+  return { email, password, fullName, phoneNumber };
 }
 
 async function main() {

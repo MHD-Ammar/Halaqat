@@ -631,12 +631,17 @@ check "platform quest moved to a hand-made id" "$($PSQL "with moved as (update q
 check "mosque D created" "$(cd "$(dirname "$0")/../../apps/api" && node dist/create-mosque.js "Mosque D" | tail -n1 | jq -r .name)" "Mosque D"
 # A new mosque can get its first admin from ADMIN_* variables (how a real server starts)
 ME=$(cd "$(dirname "$0")/../../apps/api" && ADMIN_EMAIL=Admin.E@halaqat.test ADMIN_NAME="Admin E" ADMIN_PHONE=0999000111 ADMIN_PASSWORD=first-admin-pass node dist/create-mosque.js "Mosque E" | tail -n1)
-check "mosque E created with its first admin" "$(echo "$ME" | jq -r '.name+"|"+.adminEmail')" "Mosque E|Admin.E@halaqat.test"
+check "mosque E created with its first admin (email kept in lower case)" "$(echo "$ME" | jq -r '.name+"|"+.adminEmail')" "Mosque E|admin.e@halaqat.test"
 AE=$(curl -s -X POST $API/auth/login -H "$J" -d '{"email":"Admin.E@halaqat.test","password":"first-admin-pass"}' | jq -r .accessToken)
 check "the first admin logs in as the admin of mosque E" "$(curl -s $API/auth/profile -H "$(H $AE)" | jq -r '.user.role+"|"+.user.mosqueId')" "ADMIN|$(echo "$ME" | jq -r .id)"
 check "an email logs in in any letter case" "$(curl -s -o /dev/null -w '%{http_code}' -X POST $API/auth/login -H "$J" -d '{"email":"ADMIN.e@HALAQAT.test","password":"first-admin-pass"}')" 200
-check "a taken admin email (any case) makes no mosque" "$(cd "$(dirname "$0")/../../apps/api" && ADMIN_EMAIL=admin.e@halaqat.test ADMIN_NAME="Admin E" ADMIN_PASSWORD=first-admin-pass node dist/create-mosque.js "Mosque F" >/dev/null 2>&1; echo $?)|$($PSQL "select count(*) from mosque where name='Mosque F'")" "1|0"
-check "a short admin password is refused" "$(cd "$(dirname "$0")/../../apps/api" && ADMIN_EMAIL=g@halaqat.test ADMIN_NAME="Admin G" ADMIN_PASSWORD=short node dist/create-mosque.js "Mosque G" >/dev/null 2>&1; echo $?)|$($PSQL "select count(*) from mosque where name='Mosque G'")" "1|0"
+check "a taken admin email (any case) makes no mosque" "$(cd "$(dirname "$0")/../../apps/api" && ADMIN_EMAIL=ADMIN.E@halaqat.test ADMIN_NAME="Admin E" ADMIN_PHONE=0999000111 ADMIN_PASSWORD=first-admin-pass node dist/create-mosque.js "Mosque F" >/dev/null 2>&1; echo $?)|$($PSQL "select count(*) from mosque where name='Mosque F'")" "1|0"
+check "a short admin password is refused" "$(cd "$(dirname "$0")/../../apps/api" && ADMIN_EMAIL=g@halaqat.test ADMIN_NAME="Admin G" ADMIN_PHONE=0999000111 ADMIN_PASSWORD=short node dist/create-mosque.js "Mosque G" >/dev/null 2>&1; echo $?)|$($PSQL "select count(*) from mosque where name='Mosque G'")" "1|0"
+check "a first admin with no phone is refused" "$(cd "$(dirname "$0")/../../apps/api" && ADMIN_EMAIL=h@halaqat.test ADMIN_NAME="Admin H" ADMIN_PASSWORD=first-admin-pass node dist/create-mosque.js "Mosque H" >/dev/null 2>&1; echo $?)|$($PSQL "select count(*) from mosque where name='Mosque H'")" "1|0"
+# An admin can't give a user an email another account has in another letter case
+EU=$($PSQL "select id from \"user\" where email='teacher2@halaqat.test'")
+check "changing an email to one taken in another case -> 409" "$(code -X PATCH $API/users/$EU -H "$(H $AA)" -H "$J" -d '{"email":"Teacher@Halaqat.test"}')" 409
+check "the user's own email in another case is accepted and kept in lower case" "$(code -X PATCH $API/users/$EU -H "$(H $AA)" -H "$J" -d '{"email":"Teacher2@Halaqat.TEST"}')|$($PSQL "select email from \"user\" where id='$EU'")" "200|teacher2@halaqat.test"
 check "hand-made platform quest not duplicated" "$($PSQL "select count(*) from quest where mosque_id is null and title='مراجعة المحفوظ'")" 1
 
 # --- Demo data: four weeks of history and a second demo mosque ---
@@ -666,7 +671,8 @@ check "CORS refuses another site" "$(curl -s -o /dev/null -D - -X OPTIONS $API/a
 if [ -n "${LOGIN_THROTTLE_LIMIT:-}" ]; then
   LIM=$LOGIN_THROTTLE_LIMIT
   LH=$(curl -s -o /dev/null -D - -X POST $API/auth/student/login -H "$J" -d '{"username":"nobody","password":"wrong-pass"}' | tr -d '\r' | tr 'A-Z' 'a-z')
-  check "login responses carry both limits (per account, per address)" "$(echo "$LH" | awk -F': ' '$1=="x-ratelimit-limit"{a=$2} $1=="x-ratelimit-limit-address"{b=$2} END{print a"|"b}')" "$LIM|$((LIM * 10))"
+  check "student login carries both limits (per account, per address)" "$(echo "$LH" | awk -F': ' '$1=="x-ratelimit-limit"{a=$2} $1=="x-ratelimit-limit-address"{b=$2} END{print a"|"b}')" "$LIM|$((LIM * 50))"
+  check "staff login allows fewer tries per address" "$(curl -s -o /dev/null -D - -X POST $API/auth/login -H "$J" -d '{"email":"nobody2@halaqat.test","password":"wrong-pass"}' | tr -d '\r' | awk -F': ' 'tolower($1)=="x-ratelimit-limit-address"{print $2}')" "$((LIM * 10))"
   check "other routes have no rate limit" "$(curl -s -o /dev/null -D - $API/circles/$CA -H "$(H $A2)" | tr -d '\r' | grep -ci '^x-ratelimit-limit')" 0
   for _ in $(seq 1 "$LIM"); do curl -s -o /dev/null -X POST $API/auth/login -H "$J" -d '{"email":"nobody@halaqat.test","password":"wrong-pass"}'; done
   TL=$(curl -s -X POST $API/auth/login -H "$J" -d '{"email":"NoBody@halaqat.test","password":"wrong-pass"}')
