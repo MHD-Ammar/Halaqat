@@ -12,7 +12,15 @@ import { DEFAULT_IPV6_SUBNET_PREFIX, normalizeIp, ThrottlerModule } from "@nestj
 
 import { AuthController } from "./auth.controller";
 import { AuthService } from "./auth.service";
-import { LOGIN_ADDRESS_FACTOR, LOGIN_WINDOW_MS, loginThrottleLimit, loginTracker } from "../common/utils/http-config";
+import {
+  ACCOUNT_FACTOR,
+  ACCOUNT_WINDOW_MS,
+  accountTracker,
+  LOGIN_ADDRESS_FACTOR,
+  LOGIN_WINDOW_MS,
+  loginThrottleLimit,
+  loginTracker,
+} from "../common/utils/http-config";
 import { MosquesModule } from "../mosques/mosques.module";
 import { StudentsModule } from "../students/students.module";
 import { UsersModule } from "../users/users.module";
@@ -26,7 +34,8 @@ import { TOO_MANY_ATTEMPTS } from "../common/errors/error-messages";
     StudentsModule,
     PassportModule.register({ defaultStrategy: "jwt" }),
     // Login and sign-up limits, used only by the routes with ThrottlerGuard:
-    // per account per address, and a wider one per address
+    // per account per address, a wider one per address on each route, and one
+    // per account from all addresses together
     ThrottlerModule.forRootAsync({
       useFactory: (configService: ConfigService) => {
         const limit = loginThrottleLimit({ LOGIN_THROTTLE_LIMIT: configService.get<string>("LOGIN_THROTTLE_LIMIT") });
@@ -43,6 +52,12 @@ import { TOO_MANY_ATTEMPTS } from "../common/errors/error-messages";
                 ),
             },
             { name: "address", ttl: LOGIN_WINDOW_MS, limit: limit * LOGIN_ADDRESS_FACTOR },
+            {
+              name: "account",
+              ttl: ACCOUNT_WINDOW_MS,
+              limit: limit * ACCOUNT_FACTOR,
+              getTracker: (req: Record<string, unknown>) => accountTracker(req.body),
+            },
           ],
           errorMessage: TOO_MANY_ATTEMPTS,
         };

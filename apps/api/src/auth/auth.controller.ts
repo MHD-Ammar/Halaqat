@@ -207,7 +207,10 @@ export class AuthController {
   @Post("change-password")
   // Checking the current password is limited per account, like logins
   @UseGuards(JwtAuthGuard, ThrottlerGuard)
-  @Throttle({ default: { getTracker: (req: Record<string, unknown>) => signedInTracker(req.user) } })
+  @Throttle({
+    default: { getTracker: (req: Record<string, unknown>) => signedInTracker(req.user) },
+    account: { getTracker: (req: Record<string, unknown>) => signedInTracker(req.user) },
+  })
   @HttpCode(HttpStatus.OK)
   @ApiBearerAuth("JWT-auth")
   @ApiOperation({

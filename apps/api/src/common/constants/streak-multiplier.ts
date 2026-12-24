@@ -32,3 +32,15 @@ export function getNextMultiplierTier(streakDays: number): { daysNeeded: number;
   }
   return null; // Already at max tier
 }
+
+/**
+ * The streak is out of the app for now (docs/adr/0001-simplify-gamification.md):
+ * no screen shows it, so it gives no XP bonus either. Set back to false when
+ * the streak returns.
+ */
+export const STREAK_BONUS_PAUSED = true;
+
+/** The streak bonus that applies to XP now: none while the streak is paused. */
+export function streakBonusFor(streakDays: number): ReturnType<typeof getStreakMultiplier> {
+  return getStreakMultiplier(STREAK_BONUS_PAUSED ? 0 : streakDays);
+}

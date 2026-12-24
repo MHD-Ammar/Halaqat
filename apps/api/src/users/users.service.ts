@@ -34,7 +34,17 @@ export class UsersService {
    */
   async findByEmail(email: string): Promise<User | null> {
     // Stored emails are normalized, so "Admin@X.com" finds admin@x.com
-    return this.userRepository.findOne({ where: { email: normalizeEmail(email) } });
+    const normalized = normalizeEmail(email);
+    const user = await this.userRepository.findOne({ where: { email: normalized } });
+    if (user) return user;
+    // An older email the lowercase migration had to leave as it was: found
+    // when exactly one account matches it in any letter case
+    const matches = await this.userRepository
+      .createQueryBuilder("user")
+      .where("lower(user.email) = :email", { email: normalized })
+      .take(2)
+      .getMany();
+    return matches.length === 1 ? matches[0]! : null;
   }
 
   /**

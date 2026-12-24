@@ -2,6 +2,7 @@ import {
   corsOrigins,
   DEFAULT_LOGIN_LIMIT,
   loginThrottleLimit,
+  accountTracker,
   loginTracker,
   signedInTracker,
   swaggerEnabled,
@@ -86,5 +87,12 @@ describe("signedInTracker", () => {
   it("keys by the signed-in account", () => {
     expect(signedInTracker({ id: "u1" })).toBe("user:u1");
     expect(signedInTracker(undefined)).toBe("user:");
+  });
+});
+
+describe("accountTracker", () => {
+  it("keys by the account alone, whatever the address", () => {
+    expect(accountTracker({ email: " Admin@X.com" })).toBe("account|admin@x.com");
+    expect(accountTracker({ username: "ali7" })).toBe(accountTracker({ username: "ALI7" }));
   });
 });

@@ -12,9 +12,10 @@ const LOCAL_WEB_ORIGIN = "http://localhost:3000";
 export const DEFAULT_LOGIN_LIMIT = 10;
 
 /**
- * Tries one address may make per minute across all accounts, as a multiple of
- * the per-account limit: a whole circle logging in on the mosque's Wi-Fi shares
- * one address, so this is the wider net against trying many accounts.
+ * Tries one address may make per minute on one route across all accounts, as
+ * a multiple of the per-account limit: a whole circle logging in on the
+ * mosque's Wi-Fi shares one address, so this is the wider net against trying
+ * many accounts. Each route (staff login, student login, sign-up) counts apart.
  */
 export const LOGIN_ADDRESS_FACTOR = 10;
 
@@ -26,6 +27,15 @@ export const STUDENT_LOGIN_ADDRESS_FACTOR = 50;
 
 /** Window, in milliseconds, that the login limit counts over. */
 export const LOGIN_WINDOW_MS = 60_000;
+
+/**
+ * Tries at one account from all addresses together, per ACCOUNT_WINDOW_MS, as
+ * a multiple of the per-account limit.
+ */
+export const ACCOUNT_FACTOR = 10;
+
+/** Window of the all-addresses account limit: 15 minutes. */
+export const ACCOUNT_WINDOW_MS = 15 * 60_000;
 
 function isProduction(env: Env): boolean {
   return env.NODE_ENV === "production";
@@ -75,9 +85,22 @@ export function trustProxySetting(env: Env): number | undefined {
  * their own count while guessing one account's password stays limited.
  */
 export function loginTracker(ip: string | undefined, body: unknown): string {
+  return `${ip ?? ""}|${loginIdentifier(body)}`;
+}
+
+/**
+ * Key for the per-account limit from every address together, so spreading
+ * guesses at one account over many addresses doesn't help.
+ */
+export function accountTracker(body: unknown): string {
+  return `account|${loginIdentifier(body)}`;
+}
+
+/** The email or username a login or sign-up body tries, trimmed, lowercased and capped. */
+function loginIdentifier(body: unknown): string {
   const fields = (body ?? {}) as { email?: unknown; username?: unknown };
   const raw = typeof fields.email === "string" ? fields.email : typeof fields.username === "string" ? fields.username : "";
-  return `${ip ?? ""}|${raw.trim().toLowerCase().slice(0, 200)}`;
+  return raw.trim().toLowerCase().slice(0, 200);
 }
 
 /** Key for a limit on a signed-in route: the account, wherever it calls from. */

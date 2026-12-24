@@ -418,7 +418,7 @@ check "after an admin reset the streak starts again" "$(dc "$TODAY" | jq -r '"\(
 check "yesterday can't be filled in after the day has passed" "$(dc "$(day -1)" | jq -r .message)" "The daily challenge can only be recorded for today"
 $PSQL "update campaign set is_active=false where id='$CAMPA0'" >/dev/null
 check "a campaign that isn't running takes no new days" "$(code -X POST $API/daily-challenge/submit -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$STA\",\"campaignId\":\"$CAMPA0\",\"submissionData\":{}}")" 400
-check "a student can't record into it either" "$(code -X POST $API/student-portal/quests/submit -H "$(H $SA)" -H "$J" -d "{\"campaignId\":\"$CAMPA0\",\"submissionData\":{}}")" 400
+check "students can't record the daily challenge themselves (staff only)" "$(code -X POST $API/student-portal/quests/submit -H "$(H $SA)" -H "$J" -d "{\"submissionData\":{}}")|$(code $API/student-portal/quests/today -H "$(H $SA)")" "404|404"
 check "a campaign that isn't running shows no streak to the teacher" "$(curl -s "$API/daily-challenge/student-info/$STA?campaign=$CAMPA0" -H "$(H $TA)" | jq -r '"\(.currentStreak)|\(.hasSubmittedToday)"')" "0|false"
 $PSQL "update campaign set is_active=true where id='$CAMPA0'" >/dev/null
 ITSH=$(curl -s -X POST $API/gamification/admin/store-items -H "$(H $AA)" -H "$J" -d '{"name":"Shield","nameAr":"درع","type":"STREAK_SHIELD","xpCost":10,"rewardValue":"1","icon":"🛡️"}' | jq -r .id)
@@ -486,9 +486,6 @@ check "admin A active campaign is A's" "$(curl -s $API/daily-challenge/active-ca
 check "admin B cannot submit into A's campaign" "$(code -X POST $API/daily-challenge/submit -H "$(H $AB)" -H "$J" -d "{\"studentId\":\"$STB\",\"campaignId\":\"$CAMPA\",\"localDate\":\"$TODAY\",\"submissionData\":{}}")" 404
 check "admin B submits for own student into B's campaign" "$(curl -s -X POST $API/daily-challenge/submit -H "$(H $AB)" -H "$J" -d "{\"studentId\":\"$STB\",\"localDate\":\"$TODAY\",\"submissionData\":{}}" | jq -r '.campaignId+"|"+(.xpEarned|tostring)')" "$CAMPB|7"
 check "admin B cannot export A's campaign" "$(code "$API/daily-challenge/export/excel?campaign=$CAMPA&startDate=2020-01-01&endDate=2040-01-01" -H "$(H $AB)")" 404
-check "student B portal shows B's campaign" "$(curl -s $API/student-portal/quests/today -H "$(H $SB)" | jq -r .campaignId)" "$CAMPB"
-check "student A portal shows A's campaign" "$(curl -s $API/student-portal/quests/today -H "$(H $SA)" | jq -r .campaignId)" "$CAMPA"
-check "student B cannot submit into A's campaign" "$(code -X POST $API/student-portal/quests/submit -H "$(H $SB)" -H "$J" -d "{\"campaignId\":\"$CAMPA\",\"submissionData\":{}}")" 404
 check "no B submission in A's campaign" "$($PSQL "select count(*) from daily_submission where campaign_id='$CAMPA' and mosque_id='$MB'")" 0
 
 # --- A recitation, its points and its XP are saved together ---
@@ -551,15 +548,14 @@ check "cancelled mug back in stock" "$($PSQL "select stock from store_item where
 check "store shows the mug can be bought again" "$(curl -s $API/student-portal/store -H "$(H $SA)" | jq -r ".[]|select(.id==\"$ITS\")|.canPurchase")" true
 check "student can buy the mug again" "$(code -X POST $API/student-portal/store/$ITS/purchase -H "$(H $SA)")" 201
 lastday "$(day -10)" 1 0
-for i in 1 2; do curl -s -o /dev/null -w '%{http_code}\n' -X POST $API/student-portal/quests/submit -H "$(H $SA)" -H "$J" -d "{\"localDate\":\"$TODAY\",\"submissionData\":{}}" & done > $TMP/dsub_codes; wait
+for i in 1 2; do { dccode "$TODAY"; echo; } & done > $TMP/dsub_codes; wait
 check "double-tap submit: one saved, one told it is done" "$(sort $TMP/dsub_codes | tr '\n' ' ')" "201 400 "
 # A shield used during a daily-challenge submit is spent once and the XP is kept.
 lastday "$(day -2)" 2 2
 $PSQL "update student set total_xp=500, current_level=50 where id='$STA'" >/dev/null
-SUB=$(curl -s -X POST $API/student-portal/quests/submit -H "$(H $SA)" -H "$J" -d "{\"localDate\":\"$TODAY\",\"submissionData\":{}}")
-check "submit after a missed day uses a shield" "$(echo "$SUB" | jq -r '"\(.shieldUsed)|\(.shieldsUsed)"')" "true|1"
-check "shield spent once, streak kept, XP added" "$($PSQL "select streak_shields||'|'||current_streak||'|'||total_xp from student where id='$STA'")" "1|3|$((500+$(echo "$SUB" | jq -r .earnedXp)))"
-check "a student can't record an old day either" "$(code -X POST $API/student-portal/quests/submit -H "$(H $SA)" -H "$J" -d "{\"localDate\":\"$(day -5)\",\"submissionData\":{}}")" 400
+SUB=$(dc "$TODAY")
+check "submit after a missed day uses a shield" "$(echo "$SUB" | jq -r .shieldsUsed)" 1
+check "shield spent once, streak kept, XP added" "$($PSQL "select streak_shields||'|'||current_streak||'|'||total_xp from student where id='$STA'")" "1|3|$((500+$(echo "$SUB" | jq -r .xpEarned)))"
 # An admin lowering a submission's XP takes the XP back but never the level
 DSID=$($PSQL "select id from daily_submission where student_id='$STA' and submission_date='$TODAY'")
 $PSQL "update daily_submission set xp_earned=40 where id='$DSID'; update student set total_xp=1000, current_level=50 where id='$STA'" >/dev/null
@@ -672,6 +668,7 @@ if [ -n "${LOGIN_THROTTLE_LIMIT:-}" ]; then
   LIM=$LOGIN_THROTTLE_LIMIT
   LH=$(curl -s -o /dev/null -D - -X POST $API/auth/student/login -H "$J" -d '{"username":"nobody","password":"wrong-pass"}' | tr -d '\r' | tr 'A-Z' 'a-z')
   check "student login carries both limits (per account, per address)" "$(echo "$LH" | awk -F': ' '$1=="x-ratelimit-limit"{a=$2} $1=="x-ratelimit-limit-address"{b=$2} END{print a"|"b}')" "$LIM|$((LIM * 50))"
+  check "one account has a limit from all addresses together (15 minutes)" "$(echo "$LH" | awk -F': ' '$1=="x-ratelimit-limit-account"{print $2}')" "$((LIM * 10))"
   check "staff login allows fewer tries per address" "$(curl -s -o /dev/null -D - -X POST $API/auth/login -H "$J" -d '{"email":"nobody2@halaqat.test","password":"wrong-pass"}' | tr -d '\r' | awk -F': ' 'tolower($1)=="x-ratelimit-limit-address"{print $2}')" "$((LIM * 10))"
   check "other routes have no rate limit" "$(curl -s -o /dev/null -D - $API/circles/$CA -H "$(H $A2)" | tr -d '\r' | grep -ci '^x-ratelimit-limit')" 0
   for _ in $(seq 1 "$LIM"); do curl -s -o /dev/null -X POST $API/auth/login -H "$J" -d '{"email":"nobody@halaqat.test","password":"wrong-pass"}'; done

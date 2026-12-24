@@ -43,15 +43,17 @@ memorization plan.
      The full code before the removal is kept on the branch `archive/daily-challenge`.
    - The API module stays for now because the streak, its shields and the
      streak XP multiplier read daily submissions. Until the next step nothing
-     records new submissions, so streaks fall to 0 and shields are not used up
+     records new submissions from the app, so streaks fall to 0 and shields are not used up
      (they are only spent when a new day is recorded).
    - The student's screens no longer show the streak, its calendar, shields,
      multiplier or the "today's challenge" card and countdown, since nothing
      moves them. Shield store items are switched off (a data migration), the
      student store hides them and new mosques get none; shields already bought
-     are kept for when the streak returns. A streak a student still had keeps
-     its XP multiplier until it runs out, within a few days at most (shields
-     cover one missed day each); this is accepted rather than changing the API.
+     are kept for when the streak returns. The streak gives no XP bonus while
+     it is paused (`STREAK_BONUS_PAUSED` in common/constants/streak-multiplier.ts).
+   - Students can't record the daily challenge themselves: the student routes
+     (`/student-portal/quests/today` and `/quests/submit`) are removed; it was
+     staff-only before launch anyway.
    - New mosques no longer get a starter campaign, and the two daily push
      reminders ("today's wird" at 16:00 and "streak at risk" at 18:00) are not
      scheduled, since nothing can record the day they remind about.

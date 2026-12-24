@@ -22,6 +22,7 @@ export default function QuestsPage() {
   const { data: dashboardData } = useStudentDashboard("ramadan");
   const completeQuestMutation = useCompleteQuest();
 
+  // 1 while the streak is paused (ADR 0001); the API sends the bonus that applies
   const streakMultiplier = dashboardData?.streakMultiplier ?? 1.0;
 
   const [isSubmitting, setIsSubmitting] = useState(false);

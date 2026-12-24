@@ -27,7 +27,6 @@ import {
   ApiBearerAuth,
 } from "@nestjs/swagger";
 
-import { SubmitStudentQuestDto } from "./dto/submit-student-quest.dto";
 import { StudentPortalService } from "./student-portal.service";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { Roles } from "../auth/decorators/roles.decorator";
@@ -111,80 +110,6 @@ export class StudentPortalController {
     @Body() body: { amount?: number },
   ) {
     return this.studentPortalService.logQuestProgress(user.studentId, questId, body.amount);
-  }
-
-  /**
-   * GET /student-portal/quests/today
-   *
-   * Fetch today's quest status and the campaign config
-   *
-   * Response: {
-   *   hasSubmittedToday: boolean,
-   *   todayXpEarned?: number,
-   *   config: ChallengeConfig
-   * }
-   */
-  @Get("quests/today")
-  @ApiOperation({
-    summary: "Get today's quest status",
-    description:
-      "Fetch whether the student has submitted today, XP earned, and the campaign config to render the form.",
-  })
-  @ApiResponse({
-    status: 200,
-    description: "Quest status and config returned",
-  })
-  @ApiResponse({ status: 401, description: "Unauthorized" })
-  @ApiResponse({ status: 403, description: "Forbidden - STUDENT role required" })
-  async getTodayQuests(
-    @CurrentUser() user: { id: string; studentId: string },
-  ) {
-    return this.studentPortalService.getTodayQuests(user.studentId);
-  }
-
-  /**
-   * POST /student-portal/quests/submit
-   *
-   * Submit daily quests with full gamification transaction.
-   *
-   * Request Body:
-   * {
-   *   submissionData: { ... },
-   *   campaignKey?: string,
-   *   localDate?: string
-   * }
-   *
-   * Response: {
-   *   success: true,
-   *   earnedXp: number,
-   *   newTotalXp: number,
-   *   levelUp: boolean,
-   *   newLevel: number,
-   *   currentStreak: number,
-   *   maxStreak: number
-   * }
-   */
-  @Post("quests/submit")
-  @ApiOperation({
-    summary: "Submit daily quests",
-    description:
-      "Submit completed quests. Calculates XP, updates level, and streak atomically.",
-  })
-  @ApiResponse({
-    status: 201,
-    description: "Submission successful with gamification updates",
-  })
-  @ApiResponse({
-    status: 400,
-    description: "Already submitted today or invalid data",
-  })
-  @ApiResponse({ status: 401, description: "Unauthorized" })
-  @ApiResponse({ status: 403, description: "Forbidden - STUDENT role required" })
-  async submitQuest(
-    @CurrentUser() user: { id: string; studentId: string },
-    @Body() dto: SubmitStudentQuestDto,
-  ) {
-    return this.studentPortalService.submitQuest(user.studentId, dto);
   }
 
   /**

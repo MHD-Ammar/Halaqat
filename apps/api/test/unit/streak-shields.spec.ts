@@ -1,3 +1,4 @@
+import { getStreakMultiplier, STREAK_BONUS_PAUSED, streakBonusFor } from "../../src/common/constants/streak-multiplier";
 import { checkChallengeDate, dayInTimeZone, standingStreak } from "../../src/daily-challenge/daily-streak";
 import {
   dayAfter,
@@ -131,5 +132,16 @@ describe("isValidShieldPack", () => {
     expect(isValidShieldPack("0")).toBe(false);
     expect(isValidShieldPack("2 shields")).toBe(false);
     expect(isValidShieldPack("")).toBe(false);
+  });
+});
+
+describe("streakBonusFor", () => {
+  it("gives no XP bonus while the streak is paused (ADR 0001)", () => {
+    expect(STREAK_BONUS_PAUSED).toBe(true);
+    expect(streakBonusFor(30).multiplier).toBe(1);
+  });
+
+  it("would follow the streak tiers once the streak returns", () => {
+    expect(getStreakMultiplier(30).multiplier).toBe(2);
   });
 });

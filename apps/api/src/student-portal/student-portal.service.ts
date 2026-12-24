@@ -7,7 +7,7 @@
  * - Atomic database transactions for data integrity
  */
 
-import { FormQuestion, QuestCategory , QuestFrequency } from "@halaqat/types";
+import { QuestCategory, QuestFrequency } from "@halaqat/types";
 import {
   BadRequestException,
   ConflictException,
@@ -19,15 +19,12 @@ import {
 import { InjectRepository } from "@nestjs/typeorm";
 import { DataSource, EntityManager, In, Repository, MoreThan } from "typeorm";
 
-import { SubmitStudentQuestDto } from "./dto/submit-student-quest.dto";
 import { XP_LEVEL_CURVE } from "../common/constants/leveling-curve";
-import { getNextMultiplierTier, getStreakMultiplier } from "../common/constants/streak-multiplier";
-import { findInMosqueOrFail } from "../common/utils/tenant-scope";
+import { getNextMultiplierTier, streakBonusFor } from "../common/constants/streak-multiplier";
 import {
   dayInTimeZone,
   mosqueTimeZone,
   mosqueToday,
-  recordDailySubmission,
   standingStreakNow,
 } from "../daily-challenge/daily-streak";
 import { Campaign } from "../daily-challenge/entities/campaign.entity";
@@ -134,9 +131,10 @@ export class StudentPortalService {
     });
     if (!student) throw new NotFoundException("Student not found");
 
-    // The streak the student stands on (shields included) multiplies the XP
+    // The streak the student stands on (shields included) multiplies the XP,
+    // except while the streak is paused (ADR 0001)
     const streak = await standingStreakNow(manager, student);
-    const { multiplier: streakMultiplier } = getStreakMultiplier(streak);
+    const { multiplier: streakMultiplier } = streakBonusFor(streak);
     const activeEvent = await this.eventService.getActiveEvent(student.mosqueId);
     const eventMultiplier = activeEvent?.xpMultiplier ?? 1.0;
     const questBonusXp = await this.eventService.getQuestBonusXp(student.mosqueId, questId);
@@ -598,54 +596,6 @@ export class StudentPortalService {
 
 
   /**
-   * Get today's quest status for a student
-   * Returns whether they've submitted today and earned XP, plus the active campaign config
-   */
-  async getTodayQuests(studentId: string) {
-    const student = await this.studentRepo.findOne({
-      where: { id: studentId },
-    });
-
-    if (!student) {
-      throw new NotFoundException("Student not found");
-    }
-
-    const activeCampaign = await this.campaignRepo.findOne({
-      where: { mosqueId: student.mosqueId, isActive: true },
-    });
-
-    if (!activeCampaign) {
-      // If no active campaign, simply return a gracefully handled "no quests" state
-      return {
-        hasSubmittedToday: false,
-        todayXpEarned: undefined,
-        config: null,
-      };
-    }
-
-    // The mosque's day, as submissions use
-    const today = await mosqueToday(this.submissionRepo.manager, student.mosqueId);
-
-    const submission = await this.submissionRepo.findOne({
-      where: {
-        studentId,
-        submissionDate: today,
-        campaignId: activeCampaign.id,
-      },
-    });
-
-    const hasSubmittedToday = !!submission;
-    const todayXpEarned = submission?.xpEarned || undefined;
-
-    return {
-      hasSubmittedToday,
-      todayXpEarned,
-      config: activeCampaign.formConfig,
-      campaignId: activeCampaign.id,
-    };
-  }
-
-  /**
    * Claim daily login bonus
    * Awards 20 XP if the student hasn't claimed it today
    */
@@ -667,9 +617,10 @@ export class StudentPortalService {
         return null;
       }
 
-      // The streak the student stands on (shields included) multiplies the XP
+      // The streak the student stands on (shields included) multiplies the XP,
+      // except while the streak is paused (ADR 0001)
       const streak = await standingStreakNow(manager, student, today);
-      const { multiplier: streakMultiplier } = getStreakMultiplier(streak);
+      const { multiplier: streakMultiplier } = streakBonusFor(streak);
       const activeEvent = await this.eventService.getActiveEvent(student.mosqueId);
       const eventMultiplier = activeEvent?.xpMultiplier ?? 1.0;
       const xpAwarded = Math.round(20 * streakMultiplier * eventMultiplier);
@@ -803,7 +754,7 @@ export class StudentPortalService {
       xpToNextLevel = Math.max(0, nextLevelXp - student.totalXp);
     }
 
-    const streakMultiplier = getStreakMultiplier(currentStreak);
+    const streakMultiplier = streakBonusFor(currentStreak);
     const nextTier = getNextMultiplierTier(currentStreak);
 
     const activeEvent = await this.eventService.getActiveEventWithCountdown(student.mosqueId);
@@ -845,169 +796,6 @@ export class StudentPortalService {
         endsAt: activeEvent.endsAt.toISOString(),
       } : null,
     };
-  }
-
-  /**
-   * Submit a daily quest with full gamification transaction
-   *
-   * CRITICAL: Uses TypeORM transaction to ensure atomicity:
-   * 1. Validate student hasn't submitted today
-   * 2. Calculate XP earned
-   * 3. Create DailySubmission record
-   * 4. Update Student with XP, Level, and Streak
-   * 5. Save all changes atomically
-   */
-  async submitQuest(
-    studentId: string,
-    dto: SubmitStudentQuestDto,
-  ) {
-    const student = await this.studentRepo.findOne({
-      where: { id: studentId },
-    });
-
-    if (!student) {
-      throw new NotFoundException("Student not found");
-    }
-
-    // Use provided campaignId or fall back to active campaign
-    const campaign = dto.campaignId
-      ? await findInMosqueOrFail(this.campaignRepo, dto.campaignId, student.mosqueId, "Campaign")
-      : await this.campaignRepo.findOne({ where: { mosqueId: student.mosqueId, isActive: true } });
-
-    if (!campaign) {
-      throw new BadRequestException("No active campaign found");
-    }
-    // Only the running campaign takes new days, as for teachers
-    if (!campaign.isActive) {
-      throw new BadRequestException("This campaign isn't running now");
-    }
-
-    const campaignId = campaign.id;
-    const formConfig = campaign.formConfig;
-
-    if (!formConfig || typeof formConfig !== "object") {
-      throw new BadRequestException("Invalid campaign config");
-    }
-
-    // Calculate XP from campaign formConfig (FormQuestion[] or legacy CampaignConfig)
-    const baseXp = this.calculateXPFromFormConfig(dto.submissionData, formConfig);
-    const activeEvent = await this.eventService.getActiveEvent(student.mosqueId);
-
-    const result = await this.dataSource.transaction(async (manager) => {
-      const recorded = await recordDailySubmission(manager, {
-        studentId,
-        campaignId,
-        localDate: dto.localDate,
-        submissionData: dto.submissionData,
-        baseXp,
-        eventMultiplier: activeEvent?.xpMultiplier ?? 1.0,
-        alreadyRecordedMessage: "You have already submitted for today!",
-      });
-      await manager.update(Student, studentId, { lastLoginAt: new Date() });
-      // Streak badges unlock as soon as the day is recorded
-      await this.achievementService.evaluateAchievements(studentId, manager);
-      return recorded;
-    });
-
-    try {
-      await this.leagueService.addWeeklyXp(studentId, result.earnedXp);
-    } catch (error) {
-      this.logger.error(`Failed to add weekly league XP after submitQuest: ${String(error)}`);
-    }
-
-    return {
-      success: true,
-      earnedXp: result.earnedXp,
-      newTotalXp: result.xp.totalXp,
-      levelUp: result.xp.levelUp,
-      newLevel: result.xp.currentLevel,
-      currentStreak: result.streak,
-      maxStreak: result.maxStreak,
-      unlockedMilestones: result.xp.unlockedMilestones,
-      shieldUsed: result.shieldsUsed > 0,
-      shieldsUsed: result.shieldsUsed,
-      shieldEarned: result.shieldEarned,
-      streakShields: result.streakShields,
-      maxStreakShields: MAX_STREAK_SHIELDS,
-    };
-  }
-
-  /**
-   * Calculate XP from submission data and campaign formConfig.
-   * Supports both:
-   * - New format: { submitted_xp, questions: FormQuestion[] }
-   * - Legacy format: { submitted_xp, questions: Record<string, QuestionScoringConfig> }
-   */
-  private calculateXPFromFormConfig(
-    submissionData: Record<string, unknown>,
-    formConfig: Record<string, unknown>,
-  ): number {
-    const submittedXp = (formConfig.submitted_xp as number) ?? 0;
-    let totalXp = submittedXp;
-
-    const questions = formConfig.questions;
-    if (!questions || typeof questions !== "object") return totalXp;
-
-    // New format: questions is FormQuestion[]
-    if (Array.isArray(questions)) {
-      for (const q of questions as FormQuestion[]) {
-        const val = submissionData[q.id];
-        if (val === undefined || val === null) continue;
-
-        switch (q.type) {
-          case "GRID":
-            if (typeof val === "object" && q.columns) {
-              const xpMap = Object.fromEntries(q.columns.map((c) => [c.value, c.xp]));
-              for (const colVal of Object.values(val)) {
-                totalXp += xpMap[colVal as string] ?? 0;
-              }
-            }
-            break;
-          case "BOOLEAN":
-            totalXp += val === true ? (q.xpYes ?? 0) : (q.xpNo ?? 0);
-            break;
-          case "NUMBER": {
-            const num = Math.min(Number(val) || 0, q.max ?? Infinity);
-            totalXp += num * (q.multiplier ?? 0);
-            break;
-          }
-          case "SELECT":
-            if (q.options) {
-              const opt = q.options.find((o) => o.value === val);
-              totalXp += opt?.xp ?? 0;
-            }
-            break;
-        }
-      }
-      return totalXp;
-    }
-
-    // Legacy format: questions is Record<string, QuestionScoringConfig>
-    const legacy = questions as Record<string, { type: string; xpMap?: Record<string, number>; xpYes?: number; xpNo?: number; multiplier?: number; max?: number }>;
-    for (const [key, qConfig] of Object.entries(legacy)) {
-      const val = submissionData[key];
-      if (val === undefined || val === null) continue;
-
-      switch (qConfig.type) {
-        case "GRID":
-          if (typeof val === "object" && qConfig.xpMap) {
-            for (const colVal of Object.values(val)) {
-              totalXp += qConfig.xpMap[colVal as string] ?? 0;
-            }
-          }
-          break;
-        case "BOOLEAN":
-          totalXp += val === true ? (qConfig.xpYes ?? 0) : (qConfig.xpNo ?? 0);
-          break;
-        case "NUMBER": {
-          const num = Math.min(Number(val) || 0, qConfig.max ?? Infinity);
-          totalXp += num * (qConfig.multiplier ?? 0);
-          break;
-        }
-      }
-    }
-
-    return totalXp;
   }
 
   /**

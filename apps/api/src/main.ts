@@ -27,6 +27,11 @@ async function bootstrap(): Promise<void> {
   const trustProxy = trustProxySetting(process.env);
   if (trustProxy !== undefined) {
     app.set("trust proxy", trustProxy);
+    if (process.env.NODE_ENV === "production" && process.env.API_BIND && process.env.API_BIND !== "127.0.0.1") {
+      logger.warn(
+        "TRUST_PROXY is set but the API listens on all addresses (API_BIND): direct callers could skip the login limit. Set API_BIND=127.0.0.1",
+      );
+    }
   } else if (process.env.NODE_ENV === "production") {
     // A proxy in front without TRUST_PROXY makes every user share the proxy's
     // address, so one login limit would cover everyone: say so once.
