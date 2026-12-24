@@ -16,7 +16,15 @@ import { AppModule } from "./app.module";
 import { ERROR_CODES } from "./common/errors/error-codes";
 import { KNOWN_MESSAGES_AR, PROXY_NOT_SET_UP } from "./common/errors/error-messages";
 import { GlobalExceptionFilter } from "./common/filters";
-import { corsOrigins, isLocalNetworkAddress, listenHost, proxyTrustIsSafe, swaggerEnabled, trustProxySetting } from "./common/utils/http-config";
+import {
+  corsOrigins,
+  isLocalNetworkAddress,
+  listenHost,
+  proxyMisconfigured,
+  proxyTrustIsSafe,
+  swaggerEnabled,
+  trustProxySetting,
+} from "./common/utils/http-config";
 
 /**
  * Bootstrap the NestJS application
@@ -43,18 +51,19 @@ async function bootstrap(): Promise<void> {
       "TRUST_PROXY is ignored: in production only the proxy may reach the API (LISTEN_HOST=127.0.0.1, or API_BIND=127.0.0.1 with Docker)",
     );
   }
-  if (!trustOn && process.env.NODE_ENV === "production") {
-    // Behind a proxy without TRUST_PROXY every user would share the proxy's
-    // address, so anyone could lock others out of login: refuse calls that come
-    // through a local proxy until it is set up, rather than run with that open.
-    // A user reaching the API directly is served even if their network adds
-    // X-Forwarded-For.
+  if (process.env.NODE_ENV === "production") {
+    // Behind a proxy that isn't set up, every user shares the proxy's address,
+    // so anyone could lock others out of login: refuse calls that come through
+    // a local proxy until it is set up, rather than run with that open. A user
+    // reaching the API directly is served even if their network adds proxy headers.
     let logged = false;
     app.use((req: Request, res: Response, next: NextFunction) => {
-      if (!req.headers["x-forwarded-for"] || !isLocalNetworkAddress(req.socket.remoteAddress)) return next();
+      if (!isLocalNetworkAddress(req.socket.remoteAddress) || !proxyMisconfigured(req.headers, trustOn)) return next();
       if (!logged) {
         logged = true;
-        logger.error("Proxied requests are refused: set TRUST_PROXY and LISTEN_HOST or API_BIND (see .env.example)");
+        logger.error(
+          "Proxied requests are refused: set TRUST_PROXY, LISTEN_HOST or API_BIND, and have nginx send X-Forwarded-For (see .env.example)",
+        );
       }
       res.status(503).json({
         statusCode: 503,

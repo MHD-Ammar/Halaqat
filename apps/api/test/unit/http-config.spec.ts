@@ -5,6 +5,7 @@ import {
   listenHost,
   loginThrottleLimit,
   loginTracker,
+  proxyMisconfigured,
   proxyTrustIsSafe,
   signedInTracker,
   swaggerEnabled,
@@ -71,7 +72,7 @@ describe("trustProxySetting", () => {
 describe("loginTracker", () => {
   it("keys by address and the account tried, ignoring case and spaces", () => {
     expect(loginTracker("1.2.3.4", { email: " Admin@Halaqat.test " })).toBe("1.2.3.4|admin@halaqat.test");
-    expect(loginTracker("1.2.3.4", { username: "Ali7" })).toBe("1.2.3.4|ali7");
+    expect(loginTracker("1.2.3.4", { username: "Ali7" })).toBe("1.2.3.4|Ali7");
   });
 
   it("gives students on one network separate counts", () => {
@@ -112,12 +113,15 @@ describe("listenHost", () => {
 
 describe("isLocalNetworkAddress", () => {
   it("counts loopback and private networks as a local proxy", () => {
-    for (const ip of ["127.0.0.1", "::1", "::ffff:172.18.0.1", "10.0.0.5", "192.168.1.2", "172.31.255.1", "fd12:3456::1"]) {
+    for (const ip of [
+      "127.0.0.1", "::1", "::ffff:172.18.0.1", "10.0.0.5", "192.168.1.2", "172.31.255.1",
+      "fd12:3456::1", "100.101.2.3", "169.254.1.1", "fe80::1",
+    ]) {
       expect(isLocalNetworkAddress(ip)).toBe(true);
     }
   });
   it("counts public addresses as a user reaching the API directly", () => {
-    for (const ip of ["8.8.8.8", "172.32.0.1", "::ffff:5.6.7.8", "2001:db8::1", undefined]) {
+    for (const ip of ["8.8.8.8", "172.32.0.1", "::ffff:5.6.7.8", "2001:db8::1", "100.128.0.1", undefined]) {
       expect(isLocalNetworkAddress(ip)).toBe(false);
     }
   });
@@ -128,5 +132,25 @@ describe("proxyTrustIsSafe with names", () => {
     expect(proxyTrustIsSafe({ NODE_ENV: "production", LISTEN_HOST: "localhost" })).toBe(false);
     expect(proxyTrustIsSafe({ NODE_ENV: "production", LISTEN_HOST: "::1" })).toBe(true);
     expect(proxyTrustIsSafe({ NODE_ENV: "production", DOCKER_PUBLISHED_HOST: "::1" })).toBe(true);
+  });
+});
+
+describe("proxyMisconfigured", () => {
+  it("without trust, any proxy header means users share the proxy's address", () => {
+    expect(proxyMisconfigured({ "x-forwarded-for": "1.2.3.4" }, false)).toBe(true);
+    expect(proxyMisconfigured({ "x-real-ip": "1.2.3.4" }, false)).toBe(true);
+    expect(proxyMisconfigured({}, false)).toBe(false);
+  });
+  it("with trust, the proxy must send X-Forwarded-For", () => {
+    expect(proxyMisconfigured({ "x-forwarded-for": "1.2.3.4", "x-real-ip": "1.2.3.4" }, true)).toBe(false);
+    expect(proxyMisconfigured({ "x-real-ip": "1.2.3.4" }, true)).toBe(true);
+    expect(proxyMisconfigured({}, true)).toBe(false);
+  });
+});
+
+describe("loginTracker for students", () => {
+  it("keeps the username's letter case, as student login does", () => {
+    expect(loginTracker("1.1.1.1", { username: " Ali " })).toBe("1.1.1.1|Ali");
+    expect(loginTracker("1.1.1.1", { username: "Ali" })).not.toBe(loginTracker("1.1.1.1", { username: "ali" }));
   });
 });

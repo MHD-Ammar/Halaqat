@@ -1293,6 +1293,7 @@
   },
   "CircleSwitcher": {
     "label": "Circle",
-    "placeholder": "Choose a circle"
+    "placeholder": "Choose a circle",
+    "all": "All circles"
   }
 }

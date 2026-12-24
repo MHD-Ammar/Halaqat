@@ -83,8 +83,23 @@ const LOOPBACK = new Set(["127.0.0.1", "::1"]);
 export function isLocalNetworkAddress(address: string | undefined): boolean {
   const ip = (address ?? "").replace(/^::ffff:/, "");
   if (ip === "::1" || /^127\./.test(ip) || /^10\./.test(ip) || /^192\.168\./.test(ip)) return true;
-  if (/^172\.(1[6-9]|2\d|3[01])\./.test(ip)) return true;
-  return /^f[cd][0-9a-f]{2}:/i.test(ip);
+  // 172.16/12 (Docker), 169.254/16 (link-local), 100.64/10 (carrier-grade NAT, e.g. Tailscale)
+  if (/^172\.(1[6-9]|2\d|3[01])\./.test(ip) || /^169\.254\./.test(ip)) return true;
+  if (/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(ip)) return true;
+  // fc00::/7 (unique local) and fe80::/10 (link-local)
+  return /^f[cd][0-9a-f]{2}:/i.test(ip) || /^fe[89ab][0-9a-f]:/i.test(ip);
+}
+
+/**
+ * Whether a call from a local proxy shows the proxy isn't set up for the login
+ * limit: without trust any proxy header means every user shares the proxy's
+ * address; with trust, a proxy that sends only X-Real-IP or Forwarded (Express
+ * reads X-Forwarded-For) does the same.
+ */
+export function proxyMisconfigured(headers: Record<string, unknown>, trustOn: boolean): boolean {
+  const forwardedFor = Boolean(headers["x-forwarded-for"]);
+  const otherProxyHeader = Boolean(headers["x-real-ip"] || headers.forwarded);
+  return trustOn ? !forwardedFor && otherProxyHeader : forwardedFor || otherProxyHeader;
 }
 
 /** Address the API listens on: LISTEN_HOST when set, otherwise every interface. */
@@ -114,12 +129,13 @@ export function loginTracker(ip: string | undefined, body: unknown): string {
   return `${ip ?? ""}|${loginIdentifier(body)}`;
 }
 
-/** The email or username a login or sign-up body tries, trimmed, lowercased and capped. */
+/** The email (lowercased) or username a login or sign-up body tries, trimmed and capped. */
 function loginIdentifier(body: unknown): string {
   const fields = (body ?? {}) as { email?: unknown; username?: unknown };
-  const raw = typeof fields.email === "string" ? fields.email : typeof fields.username === "string" ? fields.username : "";
-  // The same normalizing as the account lookup, so the limit counts one key per account
-  return normalizeEmail(raw).slice(0, 200);
+  // The same normalizing as the account lookup, so the limit counts one key per
+  // account: emails ignore letter case, student usernames don't
+  if (typeof fields.email === "string") return normalizeEmail(fields.email).slice(0, 200);
+  return typeof fields.username === "string" ? fields.username.trim().slice(0, 200) : "";
 }
 
 /** Key for a limit on a signed-in route: the account, wherever it calls from. */

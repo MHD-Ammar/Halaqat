@@ -1293,6 +1293,7 @@
   },
   "CircleSwitcher": {
     "label": "الحلقة",
-    "placeholder": "اختر الحلقة"
+    "placeholder": "اختر الحلقة",
+    "all": "كل الحلقات"
   }
 }

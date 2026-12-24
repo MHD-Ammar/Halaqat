@@ -118,8 +118,14 @@ export function TeacherDashboard() {
     [dateRange?.to],
   );
 
-  // Stats follow the circle chosen in the switcher
-  const { data, isLoading } = useTeacherDashboard(fromStr, toStr, circleId, !circleLoading);
+  // Stats follow the circle chosen in the switcher, or total every circle
+  const [allCircles, setAllCircles] = useState(false);
+  const { data, isLoading } = useTeacherDashboard(
+    fromStr,
+    toStr,
+    allCircles ? undefined : circleId,
+    !circleLoading,
+  );
 
   if (isLoading || circleLoading) {
     return (
@@ -150,8 +156,8 @@ export function TeacherDashboard() {
       {/* Quick Actions */}
       {circleId && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <CircleSwitcher className="sm:w-full" />
-          {circleName && (
+          <CircleSwitcher className="sm:w-full" all={{ selected: allCircles, onChange: setAllCircles }} />
+          {circleName && !allCircles && (
             <CircleSessionSummaryButton
               circleId={circleId}
               circleName={circleName}

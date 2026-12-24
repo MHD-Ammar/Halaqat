@@ -22,9 +22,12 @@
 /* eslint-disable no-console -- a command-line script that prints its result */
 import { UserRole } from "@halaqat/types";
 import { NestFactory } from "@nestjs/core";
+import { plainToInstance } from "class-transformer";
+import { validateSync } from "class-validator";
 
 import { AppModule } from "./app.module";
 import { MosquesService } from "./mosques/mosques.service";
+import { CreateUserDto } from "./users/dto/create-user.dto";
 import { UsersService } from "./users/users.service";
 
 interface FirstAdmin {
@@ -40,14 +43,13 @@ function firstAdminFromEnv(env: NodeJS.ProcessEnv): FirstAdmin | null | string {
   if (!email) return null;
   const password = env.ADMIN_PASSWORD ?? "";
   const fullName = env.ADMIN_NAME?.trim() ?? "";
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "ADMIN_EMAIL is not an email address";
-  if (password.length < 8) return "ADMIN_PASSWORD must be at least 8 characters";
-  if (fullName.length < 2) return "ADMIN_NAME must be at least 2 characters";
-  // The same phone rule as registration
   const phoneNumber = env.ADMIN_PHONE?.trim() ?? "";
-  if (!/^[0-9+\-\s()]+$/.test(phoneNumber) || phoneNumber.length > 20) {
-    return "ADMIN_PHONE must be a phone number (digits, +, -, spaces, brackets; up to 20)";
-  }
+  // The same rules as a user an admin adds, so login accepts this email too
+  const errors = validateSync(plainToInstance(CreateUserDto, { email, password, fullName, phoneNumber }));
+  const first = errors[0]?.constraints && Object.values(errors[0].constraints)[0];
+  if (first) return `ADMIN_* is not valid: ${first}`;
+  if (password.length < 8) return "ADMIN_PASSWORD must be at least 8 characters";
+  if (phoneNumber.length > 20) return "ADMIN_PHONE must be at most 20 characters";
   return { email, password, fullName, phoneNumber };
 }
 
