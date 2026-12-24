@@ -12,9 +12,8 @@
 
 import { EntityManager, EntityTarget, IsNull, ObjectLiteral } from "typeorm";
 
-import { STARTER_STORE_ITEMS, starterCampaign } from "./data/mosque-starter-kit";
+import { STARTER_STORE_ITEMS } from "./data/mosque-starter-kit";
 import { Mosque } from "./entities/mosque.entity";
-import { Campaign } from "../daily-challenge/entities/campaign.entity";
 import {
   LEAGUE_TIERS,
   PLATFORM_ACHIEVEMENTS,
@@ -88,12 +87,11 @@ export async function applyMosqueDefaults(manager: EntityManager, mosqueId: stri
 
   await insertMissing(manager, PointRule, defaultPointRuleRows(mosqueId));
 
-  // A mosque that already set up its own store or campaigns keeps them as they are.
+  // A mosque that already set up its own store keeps it as it is. New mosques get
+  // no daily-challenge campaign while the daily challenge is out of the app
+  // (docs/adr/0001-simplify-gamification.md).
   if (!(await manager.exists(StoreItem, { where: { mosqueId }, withDeleted: true }))) {
     await insertMissing(manager, StoreItem, STARTER_STORE_ITEMS.map((item) => ({ ...item, mosqueId })));
-  }
-  if (!(await manager.exists(Campaign, { where: { mosqueId }, withDeleted: true }))) {
-    await manager.save(manager.create(Campaign, { ...starterCampaign(), mosqueId }));
   }
 
   await manager.update(Mosque, { id: mosqueId }, { defaultsAppliedAt: new Date() });

@@ -66,6 +66,20 @@ TQ=$(curl -s -X POST $API/teacher/quests -H "authorization: Bearer $TA" -H "$J" 
   -d "{\"title\":\"Teacher quest\",\"category\":\"QURAN\",\"frequency\":\"DAILY\",\"xpReward\":5,\"mosqueId\":\"$MB\"}" | jq -r .id)
 check "teacher quest -> circle's mosque" "$($PSQL "select mosque_id from quest where id='$TQ'")" "$MA"
 check "admin B list hides teacher A's quest" "$(curl -s $API/gamification/admin/quests -H "authorization: Bearer $AB" | jq --arg id "$TQ" '[.[]|select(.id==$id)]|length')" 0
+# A teacher with two circles picks the circle; only their own circles are accepted
+CA3=33333333-4444-4555-a666-777777777777; CA2=22222222-3333-4444-a555-666666666666
+TQ3=$(curl -s -X POST $API/teacher/quests -H "authorization: Bearer $TA" -H "$J" \
+  -d "{\"title\":\"Second circle quest\",\"category\":\"QURAN\",\"frequency\":\"DAILY\",\"xpReward\":5,\"circleId\":\"$CA3\"}" | jq -r .id)
+check "teacher quest lands in the circle the teacher chose" "$($PSQL "select circle_id from quest where id='$TQ3'")" "$CA3"
+check "teacher quest in another teacher's circle -> 404" "$(code -X POST $API/teacher/quests -H "authorization: Bearer $TA" -H "$J" -d "{\"title\":\"x\",\"category\":\"QURAN\",\"frequency\":\"DAILY\",\"xpReward\":5,\"circleId\":\"$CA2\"}")" 404
+check "teacher quest in another mosque's circle -> 404" "$(code -X POST $API/teacher/quests -H "authorization: Bearer $TA" -H "$J" -d "{\"title\":\"x\",\"category\":\"QURAN\",\"frequency\":\"DAILY\",\"xpReward\":5,\"circleId\":\"$CB\"}")" 404
+
+# The teacher dashboard can show one circle; the default is all of the teacher's circles
+tds() { curl -s "$API/analytics/teacher-dashboard$1" -H "authorization: Bearer $TA" | jq -r .data.totalStudents; }
+NA=$($PSQL "select count(*) from student where circle_id='$CA' and deleted_at is null"); N3=$($PSQL "select count(*) from student where circle_id='$CA3' and deleted_at is null")
+check "teacher dashboard for one circle counts only its students" "$(tds "?circleId=$CA")|$(tds "?circleId=$CA3")|$(tds "")" "$NA|$N3|$((NA + N3))"
+check "teacher dashboard for another teacher's or mosque's circle -> 404" "$(code "$API/analytics/teacher-dashboard?circleId=$CA2" -H "authorization: Bearer $TA")|$(code "$API/analytics/teacher-dashboard?circleId=$CB" -H "authorization: Bearer $TA")" "404|404"
+check "teacher dashboard with a bad circle id -> 400" "$(code "$API/analytics/teacher-dashboard?circleId=nope" -H "authorization: Bearer $TA")" 400
 
 # --- Milestones: a level-up only unlocks platform + own-mosque milestones ---
 MSA=$(curl -s -X POST $API/gamification/admin/milestones -H "authorization: Bearer $AA" -H "$J" \
@@ -601,13 +615,13 @@ check "mosque C created with an invite code" "$($PSQL "select length(code) from 
 check "mosque C defaults marked as applied" "$($PSQL "select defaults_applied_at is not null from mosque where id='$MC'")" t
 check "mosque C has every point rule" "$($PSQL "select count(*) from point_rule where mosque_id='$MC'")" "$($PSQL "select count(*) from point_rule where mosque_id='$MA'")"
 check "mosque C has a starter store" "$($PSQL "select count(*) from store_item where mosque_id='$MC' and is_active")" 4
-check "mosque C has one active daily challenge" "$($PSQL "select count(*) from campaign where mosque_id='$MC' and is_active")" 1
+check "mosque C gets no daily challenge (out of the app, ADR 0001)" "$($PSQL "select count(*) from campaign where mosque_id='$MC'")" 0
 $PSQL "insert into \"user\"(email,password,full_name,phone_number,role,mosque_id)
   select 'adminc@halaqat.test', password, 'Admin C', '0999000005', 'ADMIN', '$MC' from \"user\" where email='admin@halaqat.test'" >/dev/null
 AC=$(login adminc@halaqat.test)
 check "admin C sees the platform quests" "$(curl -s $API/gamification/admin/quests -H "$(H $AC)" | jq '[.[]|select(.mosqueId==null)]|length')" "$($PSQL "select count(*) from quest where mosque_id is null")"
 check "admin C sees the starter store" "$(curl -s $API/gamification/admin/store-items -H "$(H $AC)" | jq length)" 4
-check "admin C sees the active challenge" "$(curl -s $API/daily-challenge/active-campaign -H "$(H $AC)" | jq -r .campaignId)" "$($PSQL "select id from campaign where mosque_id='$MC' and is_active")"
+check "admin C sees no active challenge" "$(curl -s $API/daily-challenge/active-campaign -H "$(H $AC)" | jq -r .campaignId)" null
 check "admin C sees its point rules" "$(curl -s $API/points/rules -H "$(H $AC)" | jq length)" "$($PSQL "select count(*) from point_rule where mosque_id='$MC'")"
 check "demo mosque defaults applied once" "$($PSQL "select defaults_applied_at is not null from mosque where id='$MA'")" t
 check "demo mosque kept its own campaign only" "$($PSQL "select count(*) from campaign where mosque_id='$MA' and title='التحدي اليومي' and id <> 'c1111111-1111-4111-a111-111111111111'")" 0

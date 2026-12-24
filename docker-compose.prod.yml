@@ -25,7 +25,8 @@ services:
     container_name: halaqat_api
     restart: always
     ports:
-      - "3001:3001"
+      # Behind nginx set API_BIND=127.0.0.1 so the API is reached only through it
+      - "${API_BIND:-0.0.0.0}:3001:3001"
     environment:
       # Database Connection (Required by TypeORM)
       DB_HOST: postgres

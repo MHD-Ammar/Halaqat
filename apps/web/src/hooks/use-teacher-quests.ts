@@ -37,6 +37,8 @@ export interface CreateTeacherQuestDto {
   frequency: QuestFrequency;
   xpReward: number;
   icon: string;
+  /** One of the teacher's circles; their first circle when left out */
+  circleId?: string;
 }
 
 // --- Query Keys ---

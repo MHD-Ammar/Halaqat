@@ -52,18 +52,19 @@ interface TeacherDashboardResponse {
 }
 
 /**
- * Fetch teacher dashboard data for a date range
+ * Fetch teacher dashboard data for a date range, for one circle or (without
+ * circleId) all of the teacher's circles. `ready` waits for the circle choice.
  */
-export function useTeacherDashboard(from: string, to: string) {
+export function useTeacherDashboard(from: string, to: string, circleId?: string, ready = true) {
   return useQuery({
-    queryKey: ["analytics", "teacher-dashboard", from, to],
+    queryKey: ["analytics", "teacher-dashboard", from, to, circleId ?? "all"],
     queryFn: async () => {
-      const response = await api.get<TeacherDashboardResponse>(
-        `/analytics/teacher-dashboard?from=${from}&to=${to}`,
-      );
+      const response = await api.get<TeacherDashboardResponse>("/analytics/teacher-dashboard", {
+        params: { from, to, ...(circleId ? { circleId } : {}) },
+      });
       return response.data.data;
     },
     staleTime: 60 * 1000, // 1 minute
-    enabled: !!from && !!to,
+    enabled: ready && !!from && !!to,
   });
 }

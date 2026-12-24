@@ -316,7 +316,7 @@ export default function DashboardPage() {
           </h1>
           <p className="text-muted-foreground">{session?.circle?.name ?? circleName}</p>
         </div>
-        <CircleSwitcher disabled={hasChanges} />
+        <CircleSwitcher disabled={hasChanges} value={circleId} />
       </div>
 
       {/* Start Session Card */}

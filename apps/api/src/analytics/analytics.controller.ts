@@ -5,7 +5,7 @@
  */
 
 import { UserRole } from "@halaqat/types";
-import { Controller, Get, Query, UseGuards } from "@nestjs/common";
+import { Controller, Get, ParseUUIDPipe, Query, UseGuards } from "@nestjs/common";
 import {
   ApiTags,
   ApiOperation,
@@ -130,16 +130,23 @@ export class AnalyticsController {
     required: false,
     description: "End date (YYYY-MM-DD), defaults to today",
   })
+  @ApiQuery({
+    name: "circleId",
+    required: false,
+    description: "Only this circle (one the teacher teaches); all their circles when left out",
+  })
   @ApiResponse({ status: 200, description: "Teacher dashboard data" })
   @ApiResponse({
     status: 403,
     description: "Forbidden - requires TEACHER role",
   })
+  @ApiResponse({ status: 404, description: "The circle is not one the teacher teaches" })
   async getTeacherDashboard(
     @CurrentUser() user: { id: string },
     @CurrentMosqueId() mosqueId: string,
     @Query("from") fromStr?: string,
     @Query("to") toStr?: string,
+    @Query("circleId", new ParseUUIDPipe({ optional: true })) circleId?: string,
   ) {
     // Default to last 7 days if not provided
     const to = toStr ? new Date(toStr) : new Date();
@@ -156,6 +163,7 @@ export class AnalyticsController {
       mosqueId,
       from,
       to,
+      circleId,
     );
     return {
       message: "Teacher dashboard retrieved successfully",

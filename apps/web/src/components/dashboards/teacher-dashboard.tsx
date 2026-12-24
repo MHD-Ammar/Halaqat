@@ -100,7 +100,7 @@ export function TeacherDashboard() {
   const t = useTranslations("TeacherDashboard");
 
   // The circle the teacher is working in (they can switch when they teach several)
-  const { circleId, circleName } = useSelectedCircle();
+  const { circleId, circleName, isLoading: circleLoading } = useSelectedCircle();
 
   // Default date range: last 7 days
   const [dateRange, setDateRange] = useState<DateRange | undefined>(() => {
@@ -118,9 +118,10 @@ export function TeacherDashboard() {
     [dateRange?.to],
   );
 
-  const { data, isLoading } = useTeacherDashboard(fromStr, toStr);
+  // Stats follow the circle chosen in the switcher
+  const { data, isLoading } = useTeacherDashboard(fromStr, toStr, circleId, !circleLoading);
 
-  if (isLoading) {
+  if (isLoading || circleLoading) {
     return (
       <div className="flex items-center justify-center py-20">
         <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />

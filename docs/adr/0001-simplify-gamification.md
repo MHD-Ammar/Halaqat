@@ -43,8 +43,11 @@ memorization plan.
      The full code before the removal is kept on the branch `archive/daily-challenge`.
    - The API module stays for now because the streak, its shields and the
      streak XP multiplier read daily submissions. Until the next step nothing
-     records new submissions, so streaks show 0 and shields are not used up
+     records new submissions, so streaks fall to 0 and shields are not used up
      (they are only spent when a new day is recorded).
+   - New mosques no longer get a starter campaign, and the two daily push
+     reminders ("today's wird" at 16:00 and "streak at risk" at 18:00) are not
+     scheduled, since nothing can record the day they remind about.
    - Next step: derive the streak from attendance and recitations (a day counts
      when the student attended a session or recited), move the shields onto it,
      then remove the daily-challenge module, its routes and its tables with a

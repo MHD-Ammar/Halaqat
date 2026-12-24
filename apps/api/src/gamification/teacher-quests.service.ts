@@ -68,8 +68,8 @@ export class TeacherQuestsService {
   }
 
   /**
-   * Create a new circle-scoped quest.
-   * Forces circleId to the teacher's first circle.
+   * Create a new circle-scoped quest in the circle the teacher chose
+   * (data.circleId), or their first circle when none was sent.
    */
   async createQuest(teacherId: string, data: Partial<Quest>) {
     const circleIds = await this.getTeacherCircleIds(teacherId);
@@ -77,9 +77,12 @@ export class TeacherQuestsService {
       throw new ForbiddenException("No circle assigned to you");
     }
 
-    // Force circleId to teacher's circle (use first circle); the quest belongs
-    // to that circle's mosque so it never shows up as a platform default.
-    const circleId = circleIds[0]!;
+    // Only one of the teacher's own circles; any other id reads as not found.
+    // The quest belongs to that circle's mosque so it never shows up as a
+    // platform default.
+    const asked = typeof data.circleId === "string" ? data.circleId : undefined;
+    if (asked && !circleIds.includes(asked)) throw new NotFoundException("Circle not found");
+    const circleId = asked ?? circleIds[0]!;
     const circle = await this.circleRepo.findOneOrFail({ where: { id: circleId } });
 
     const quest = this.questRepo.create({

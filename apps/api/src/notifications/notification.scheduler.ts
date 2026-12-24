@@ -61,7 +61,9 @@ export class NotificationScheduler {
     return pending;
   }
 
-  @Cron('0 18 * * *', { timeZone: 'Asia/Riyadh' })
+  // Not scheduled while the daily challenge is out of the app: nothing can record
+  // a day, so the reminder would repeat every day. It comes back with the streak
+  // from attendance (docs/adr/0001-simplify-gamification.md).
   async sendStreakRiskReminders() {
     this.logger.log('Running streak risk reminders...');
 
@@ -83,7 +85,7 @@ export class NotificationScheduler {
     this.logger.log(`Sent streak reminders to ${idsToNotify.length} students.`);
   }
 
-  @Cron('0 16 * * *', { timeZone: 'Asia/Riyadh' })
+  // Not scheduled while the daily challenge is out of the app (see above).
   async sendDailyQuestReminder() {
     this.logger.log('Running daily quest reminders...');
 
