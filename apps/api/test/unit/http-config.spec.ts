@@ -53,13 +53,13 @@ describe("loginThrottleLimit", () => {
 });
 
 describe("trustProxySetting", () => {
-  it("reads a hop count or true", () => {
+  it("reads a hop count", () => {
     expect(trustProxySetting({ TRUST_PROXY: "1" })).toBe(1);
-    expect(trustProxySetting({ TRUST_PROXY: "true" })).toBe(true);
+    expect(trustProxySetting({ TRUST_PROXY: " 2 " })).toBe(2);
   });
 
-  it("trusts no proxy by default or for other values", () => {
-    for (const v of [undefined, "", "0", "false", "yes", "loopback"]) {
+  it("trusts no proxy by default or for other values, true included", () => {
+    for (const v of [undefined, "", "0", "11", "true", "false", "yes", "loopback"]) {
       expect(trustProxySetting({ TRUST_PROXY: v })).toBeUndefined();
     }
   });

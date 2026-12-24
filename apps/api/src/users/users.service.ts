@@ -13,7 +13,7 @@ import {
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import * as bcrypt from "bcrypt";
-import { Repository, Not } from "typeorm";
+import { EntityManager, Repository, Not } from "typeorm";
 
 import { CreateUserDto } from "./dto/create-user.dto";
 import { UpdateUserDto } from "./dto/update-user.dto";
@@ -55,12 +55,12 @@ export class UsersService {
   }
 
   /**
-   * Create a new user with hashed password
+   * Create a new user with hashed password, in `manager`'s transaction when given
    * @throws ConflictException if email already exists
    */
-  async create(dto: CreateUserDto): Promise<User> {
+  async create(dto: CreateUserDto, manager: EntityManager = this.userRepository.manager): Promise<User> {
     // Check if user already exists
-    const existingUser = await this.findByEmail(dto.email);
+    const existingUser = await manager.findOne(User, { where: { email: dto.email } });
     if (existingUser) {
       throw new ConflictException("Email already registered");
     }
@@ -69,7 +69,7 @@ export class UsersService {
     const hashedPassword = await bcrypt.hash(dto.password, SALT_ROUNDS);
 
     // Create and save user
-    const user = this.userRepository.create({
+    const user = manager.create(User, {
       email: dto.email,
       password: hashedPassword,
       fullName: dto.fullName,
@@ -78,7 +78,7 @@ export class UsersService {
       mosqueId: dto.mosqueId ?? null,
     });
 
-    return this.userRepository.save(user);
+    return manager.save(user);
   }
 
   /**

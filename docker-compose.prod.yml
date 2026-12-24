@@ -45,7 +45,7 @@ services:
       FRONTEND_URL: ${FRONTEND_URL}
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY}
-      # Hardening (see .env.example): behind nginx set TRUST_PROXY=1
+      # Hardening (see .env.example): behind nginx set TRUST_PROXY=1 and API_BIND=127.0.0.1
       TRUST_PROXY: ${TRUST_PROXY:-}
       LOGIN_THROTTLE_LIMIT: ${LOGIN_THROTTLE_LIMIT:-}
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-}

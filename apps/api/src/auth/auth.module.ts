@@ -8,7 +8,7 @@ import { Module } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { JwtModule } from "@nestjs/jwt";
 import { PassportModule } from "@nestjs/passport";
-import { ThrottlerModule } from "@nestjs/throttler";
+import { DEFAULT_IPV6_SUBNET_PREFIX, normalizeIp, ThrottlerModule } from "@nestjs/throttler";
 
 import { AuthController } from "./auth.controller";
 import { AuthService } from "./auth.service";
@@ -35,7 +35,12 @@ import { TOO_MANY_ATTEMPTS } from "../common/errors/error-messages";
             {
               ttl: LOGIN_WINDOW_MS,
               limit,
-              getTracker: (req: Record<string, unknown>) => loginTracker(req.ip as string | undefined, req.body),
+              // Same address grouping as the per-address limit (an IPv6 /64 is one address)
+              getTracker: (req: Record<string, unknown>) =>
+                loginTracker(
+                  typeof req.ip === "string" ? normalizeIp(req.ip, DEFAULT_IPV6_SUBNET_PREFIX) : undefined,
+                  req.body,
+                ),
             },
             { name: "address", ttl: LOGIN_WINDOW_MS, limit: limit * LOGIN_ADDRESS_FACTOR },
           ],

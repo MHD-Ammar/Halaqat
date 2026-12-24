@@ -8,7 +8,7 @@ import { randomInt } from "crypto";
 
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { QueryFailedError, Repository } from "typeorm";
+import { EntityManager, QueryFailedError, Repository } from "typeorm";
 
 import { Mosque } from "./entities/mosque.entity";
 import { applyMosqueDefaults, ensurePlatformDefaults } from "./mosque-defaults";
@@ -88,7 +88,14 @@ export class MosquesService {
    * Create a mosque with a fresh invite code and its starter defaults
    * (point rules, store, daily challenge), in one transaction.
    */
-  async create(name: string): Promise<Mosque> {
+  /**
+   * Creates a mosque with its starter defaults. `alsoInside` runs in the same
+   * transaction (for example to add the first admin), so if it fails no mosque is left.
+   */
+  async create(
+    name: string,
+    alsoInside?: (manager: EntityManager, mosque: Mosque) => Promise<void>,
+  ): Promise<Mosque> {
     // A random code can clash with an existing one (unique index): try a new one.
     for (let attempt = 1; ; attempt++) {
       try {
@@ -96,6 +103,7 @@ export class MosquesService {
           const mosque = await manager.save(manager.create(Mosque, { name, code: randomMosqueCode() }));
           await ensurePlatformDefaults(manager);
           await applyMosqueDefaults(manager, mosque.id);
+          if (alsoInside) await alsoInside(manager, mosque);
           return manager.findOneByOrFail(Mosque, { id: mosque.id });
         });
       } catch (error) {

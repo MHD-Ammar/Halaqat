@@ -52,14 +52,14 @@ export function loginThrottleLimit(env: Env): number {
 }
 
 /**
- * Express "trust proxy" setting from TRUST_PROXY: a number of proxy hops, "true",
- * or undefined (the default) when the API is reached directly. Behind a proxy the
- * login limit would otherwise count every user as the proxy's one address.
+ * Express "trust proxy" setting from TRUST_PROXY: the number of proxy hops in
+ * front of the API (1 behind one nginx), or undefined (the default) when it is
+ * reached directly. "true" is refused: it would trust an X-Forwarded-For that
+ * the client writes itself, and anyone could skip the login limit.
  */
-export function trustProxySetting(env: Env): number | boolean | undefined {
+export function trustProxySetting(env: Env): number | undefined {
   const raw = (env.TRUST_PROXY ?? "").trim();
-  if (raw === "true") return true;
-  if (/^\d+$/.test(raw) && Number(raw) >= 1) return Number(raw);
+  if (/^\d+$/.test(raw) && Number(raw) >= 1 && Number(raw) <= 10) return Number(raw);
   return undefined;
 }
 

@@ -19,6 +19,7 @@ import { NestFactory } from "@nestjs/core";
 
 import { AppModule } from "./app.module";
 import { MosquesService } from "./mosques/mosques.service";
+import { User } from "./users/entities/user.entity";
 import { UsersService } from "./users/users.service";
 
 interface FirstAdmin {
@@ -37,7 +38,7 @@ function firstAdminFromEnv(env: NodeJS.ProcessEnv): FirstAdmin | null | string {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "ADMIN_EMAIL is not an email address";
   if (password.length < 8) return "ADMIN_PASSWORD must be at least 8 characters";
   if (fullName.length < 2) return "ADMIN_NAME must be at least 2 characters";
-  return { email: email.toLowerCase(), password, fullName, phoneNumber: env.ADMIN_PHONE?.trim().slice(0, 20) ?? "" };
+  return { email, password, fullName, phoneNumber: env.ADMIN_PHONE?.trim().slice(0, 20) ?? "" };
 }
 
 async function main() {
@@ -55,14 +56,20 @@ async function main() {
   const app = await NestFactory.createApplicationContext(AppModule, { logger: ["error"] });
   try {
     const users = app.get(UsersService);
-    // Check the email before making the mosque, so a taken email leaves nothing behind
-    if (admin && (await users.findByEmail(admin.email))) {
-      throw new Error(`ADMIN_EMAIL ${admin.email} is already registered`);
-    }
-    const mosque = await app.get(MosquesService).create(name);
-    const user = admin ? await users.create({ ...admin, role: UserRole.ADMIN, mosqueId: mosque.id }) : null;
+    let adminEmail: string | undefined;
+    // The mosque and its admin are saved together: a taken email leaves no mosque
+    const mosque = await app.get(MosquesService).create(name, async (manager, created) => {
+      if (!admin) return;
+      const taken = await manager
+        .createQueryBuilder(User, "u")
+        .where("lower(u.email) = lower(:email)", { email: admin.email })
+        .withDeleted()
+        .getExists();
+      if (taken) throw new Error(`ADMIN_EMAIL ${admin.email} is already registered`);
+      adminEmail = (await users.create({ ...admin, role: UserRole.ADMIN, mosqueId: created.id }, manager)).email;
+    });
     console.log(
-      JSON.stringify({ id: mosque.id, name: mosque.name, code: mosque.code, ...(user ? { adminEmail: user.email } : {}) }),
+      JSON.stringify({ id: mosque.id, name: mosque.name, code: mosque.code, ...(adminEmail ? { adminEmail } : {}) }),
     );
   } finally {
     await app.close();
