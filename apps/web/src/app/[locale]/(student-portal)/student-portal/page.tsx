@@ -7,7 +7,7 @@
 
 "use client";
 
-import { Flame, Shield, Star, Trophy } from "lucide-react";
+import { Shield, Star } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
@@ -26,16 +26,11 @@ import { soundManager } from "@/lib/sounds";
 
 import { CircleLiveFeed } from "./_components/CircleLiveFeed";
 import { DailyBonusModal } from "./_components/DailyBonusModal";
-import { DailyCountdownTimer } from "./_components/DailyCountdownTimer";
-import { DailyQuestCTA } from "./_components/DailyQuestCTA";
 import { EventBanner } from "./_components/EventBanner";
 import { PushPermissionPrompt } from "./_components/PushPermissionPrompt";
 import { RecentRecitations } from "./_components/RecentRecitations";
 import { RecitationRewardModal } from "./_components/RecitationRewardModal";
 import { RewardChests } from "./_components/RewardChests";
-import { StreakCalendar } from "./_components/StreakCalendar";
-import { StreakMultiplierBadge } from "./_components/StreakMultiplierBadge";
-import { StreakShieldIndicator } from "./_components/StreakShieldIndicator";
 import { StudentAvatarCard } from "./_components/StudentAvatarCard";
 import { XpProgressBar } from "./_components/XpProgressBar";
 
@@ -45,8 +40,6 @@ interface StudentProfile {
   role: string;
   totalXp?: number;
   currentLevel?: number;
-  currentStreak?: number;
-  maxStreak?: number;
 }
 
 export default function StudentPortalPage() {
@@ -159,25 +152,15 @@ export default function StudentPortalPage() {
         </div>
       </div>
 
-      {/* Daily Countdown Timer - Compact */}
-      {dashboardData && (
-        <div className="flex flex-col items-center gap-4 -mt-2 mb-2 relative z-20">
-          <DailyCountdownTimer 
-            hasSubmittedToday={dashboardData.hasSubmittedToday} 
-            variant="compact" 
-          />
-          
-          {/* Seasonal Event Banner */}
-          {dashboardData.activeEvent && (
-            <div className="w-full max-w-4xl mx-auto mt-4 px-4">
-              <EventBanner event={dashboardData.activeEvent} />
-            </div>
-          )}
+      {/* Seasonal Event Banner */}
+      {dashboardData?.activeEvent && (
+        <div className="w-full max-w-4xl mx-auto -mt-2 mb-2 px-4 relative z-20">
+          <EventBanner event={dashboardData.activeEvent} />
         </div>
       )}
 
       {/* Stats Grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 gap-4">
         {/* Total XP */}
         <Card className="rounded-3xl border-amber-200/50 hover:border-amber-400 transition-colors shadow-sm dark:border-amber-500/20 bg-gradient-to-br from-amber-50 to-amber-100/50 dark:from-amber-950/30 dark:to-amber-900/10">
           <CardContent className="p-4 flex flex-col items-center text-center gap-2">
@@ -219,40 +202,6 @@ export default function StudentPortalPage() {
             </div>
           </CardContent>
         </Card>
-
-        {/* Current Streak */}
-        <Card className="rounded-3xl border-orange-200/50 hover:border-orange-400 transition-colors shadow-sm dark:border-orange-500/20 bg-gradient-to-br from-orange-50 to-orange-100/50 dark:from-orange-950/30 dark:to-orange-900/10">
-          <CardContent className="p-4 flex flex-col items-center text-center gap-2">
-            <div className="w-12 h-12 rounded-full bg-orange-500/10 flex items-center justify-center">
-              <Flame className="w-6 h-6 text-orange-500" />
-            </div>
-            <div>
-              <p className="text-2xl md:text-3xl font-black text-orange-600 dark:text-orange-400 tabular-nums">
-                {dashboardData?.currentStreak ?? student?.currentStreak ?? 0}
-              </p>
-              <p className="text-xs text-muted-foreground font-bold uppercase tracking-wider">
-                {t("streak")}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Best Streak */}
-        <Card className="rounded-3xl border-emerald-200/50 hover:border-emerald-400 transition-colors shadow-sm dark:border-emerald-500/20 bg-gradient-to-br from-emerald-50 to-emerald-100/50 dark:from-emerald-950/30 dark:to-emerald-900/10">
-          <CardContent className="p-4 flex flex-col items-center text-center gap-2">
-            <div className="w-12 h-12 rounded-full bg-emerald-500/10 flex items-center justify-center">
-              <Trophy className="w-6 h-6 text-emerald-500" />
-            </div>
-            <div>
-              <p className="text-2xl md:text-3xl font-black text-emerald-600 dark:text-emerald-400 tabular-nums">
-                {student?.maxStreak ?? 0}
-              </p>
-              <p className="text-xs text-muted-foreground font-bold uppercase tracking-wider">
-                {t("bestStreak")}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
       </div>
 
       {/* XP Progress Bar */}
@@ -268,33 +217,6 @@ export default function StudentPortalPage() {
           xpToNextLevel={dashboardData.xpToNextLevel}
         />
       ) : null}
-
-      {/* Habit Builder Section: Top widget is the 7-day streak calendar */}
-      {dashboardData && (
-        <StreakMultiplierBadge
-          multiplier={dashboardData.streakMultiplier}
-          multiplierLabel={dashboardData.streakMultiplierLabel}
-          tier={dashboardData.streakMultiplierTier}
-          currentStreak={dashboardData.currentStreak}
-          nextMultiplierDaysNeeded={dashboardData.nextMultiplierDaysNeeded}
-          nextMultiplierLabel={dashboardData.nextMultiplierLabel}
-        />
-      )}
-      {dashboardData && (
-        <StreakCalendar streakCalendar={dashboardData.streakCalendar} />
-      )}
-      {dashboardData && (
-        <StreakShieldIndicator
-          shields={dashboardData.streakShields}
-          maxShields={dashboardData.maxStreakShields}
-          lastShieldUsedAt={dashboardData.lastShieldUsedAt}
-        />
-      )}
-
-      {/* Daily Quest CTA - Full Width Focus */}
-      {dashboardData && (
-        <DailyQuestCTA hasSubmittedToday={dashboardData.hasSubmittedToday} />
-      )}
 
       {/* Rewards Chest Section */}
       <RewardChests />

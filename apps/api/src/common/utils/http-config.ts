@@ -73,3 +73,9 @@ export function loginTracker(ip: string | undefined, body: unknown): string {
   const raw = typeof fields.email === "string" ? fields.email : typeof fields.username === "string" ? fields.username : "";
   return `${ip ?? ""}|${raw.trim().toLowerCase().slice(0, 200)}`;
 }
+
+/** Key for a limit on a signed-in route: the account, wherever it calls from. */
+export function signedInTracker(user: unknown): string {
+  const id = (user as { id?: unknown } | undefined)?.id;
+  return `user:${typeof id === "string" ? id : ""}`;
+}

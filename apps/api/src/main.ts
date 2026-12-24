@@ -9,6 +9,7 @@ import { Logger, ValidationPipe } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { NestExpressApplication } from "@nestjs/platform-express";
 import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
+import type { NextFunction, Request, Response } from "express";
 import helmet from "helmet";
 
 import { AppModule } from "./app.module";
@@ -24,7 +25,20 @@ async function bootstrap(): Promise<void> {
 
   // Behind a reverse proxy, read the client address from it so the login limit counts per user
   const trustProxy = trustProxySetting(process.env);
-  if (trustProxy !== undefined) app.set("trust proxy", trustProxy);
+  if (trustProxy !== undefined) {
+    app.set("trust proxy", trustProxy);
+  } else if (process.env.NODE_ENV === "production") {
+    // A proxy in front without TRUST_PROXY makes every user share the proxy's
+    // address, so one login limit would cover everyone: say so once.
+    let warned = false;
+    app.use((req: Request, _res: Response, next: NextFunction) => {
+      if (!warned && req.headers["x-forwarded-for"]) {
+        warned = true;
+        logger.warn("Requests come through a proxy but TRUST_PROXY is not set: set it so login limits count per user");
+      }
+      next();
+    });
+  }
 
   // Standard security headers. Swagger UI needs inline scripts, so no CSP while it is served;
   // the web app on another port or subdomain of the same site may read API responses.

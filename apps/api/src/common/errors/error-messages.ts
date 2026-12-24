@@ -25,6 +25,7 @@ export const TOO_MANY_ATTEMPTS = "Too many attempts, please wait a minute and tr
 export const KNOWN_MESSAGES_AR: Readonly<Record<string, string>> = {
   [TOO_MANY_ATTEMPTS]: "محاولات كثيرة، انتظر دقيقة ثم حاول مرة أخرى",
   "Student not found": "الطالب غير موجود",
+  "Circle not found": "الحلقة غير موجودة",
   "User not found": "المستخدم غير موجود",
   "Quest not found": "المهمة غير موجودة",
   "Recitation not found": "التسميع غير موجود",

@@ -3,6 +3,7 @@ import {
   DEFAULT_LOGIN_LIMIT,
   loginThrottleLimit,
   loginTracker,
+  signedInTracker,
   swaggerEnabled,
   trustProxySetting,
 } from "../../src/common/utils/http-config";
@@ -78,5 +79,12 @@ describe("loginTracker", () => {
     expect(loginTracker(undefined, undefined)).toBe("|");
     expect(loginTracker("1.2.3.4", { email: 42 })).toBe("1.2.3.4|");
     expect(loginTracker("1.2.3.4", { email: "x".repeat(500) })).toHaveLength("1.2.3.4|".length + 200);
+  });
+});
+
+describe("signedInTracker", () => {
+  it("keys by the signed-in account", () => {
+    expect(signedInTracker({ id: "u1" })).toBe("user:u1");
+    expect(signedInTracker(undefined)).toBe("user:");
   });
 });

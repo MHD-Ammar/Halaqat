@@ -9,7 +9,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import Cookies from "js-cookie";
-import { Flame, LogOut, Rocket, Shield, Star, Trophy } from "lucide-react";
+import { LogOut, Rocket, Shield, Star, Trophy } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { ReactNode, useCallback, useEffect, useState } from "react";
 
@@ -26,7 +26,6 @@ import { TOKEN_COOKIE_NAME } from "@/lib/api";
 import { StudentBottomNav } from "./_components/StudentBottomNav";
 import { RewardChests } from "./student-portal/_components/RewardChests";
 import { SoundToggle } from "./student-portal/_components/SoundToggle";
-import { StreakCalendar } from "./student-portal/_components/StreakCalendar";
 
 interface StudentProfile {
   id: string;
@@ -35,8 +34,6 @@ interface StudentProfile {
   username?: string;
   totalXp?: number;
   currentLevel?: number;
-  currentStreak?: number;
-  maxStreak?: number;
 }
 
 export default function StudentPortalLayout({
@@ -57,7 +54,6 @@ export default function StudentPortalLayout({
 
   // Interaction States
   const [profileSheetOpen, setProfileSheetOpen] = useState(false);
-  const [streakDialogOpen, setStreakDialogOpen] = useState(false);
   const [rewardsDialogOpen, setRewardsDialogOpen] = useState(false);
 
   useEffect(() => {
@@ -99,7 +95,6 @@ export default function StudentPortalLayout({
     );
   }
 
-  const currentStreak = dashboardData?.currentStreak ?? studentProfile?.currentStreak ?? 0;
   const currentXp = dashboardData?.totalXp ?? studentProfile?.totalXp ?? 0;
   const currentLevel = dashboardData?.currentLevel ?? studentProfile?.currentLevel ?? 1;
 
@@ -129,22 +124,6 @@ export default function StudentPortalLayout({
 
           {/* Center/Right: HUD Stats */}
           <div className="flex items-center gap-3 md:gap-5">
-            {/* Streak */}
-            <button 
-              type="button"
-              onClick={() => setStreakDialogOpen(true)}
-              className="flex items-center gap-1.5 hover:opacity-80 transition-opacity" 
-              title={t("streak")}
-            >
-              <Flame className="w-4 h-4 text-orange-500" />
-              <span className="text-sm font-bold tabular-nums">
-                {currentStreak}
-              </span>
-              <span className="text-xs text-muted-foreground hidden sm:inline">
-                {t("streak")}
-              </span>
-            </button>
-
             {/* XP */}
             <button 
               type="button"
@@ -244,29 +223,6 @@ export default function StudentPortalLayout({
         </SheetContent>
       </Sheet>
 
-      {/* Streak Calendar Dialog */}
-      <Dialog open={streakDialogOpen} onOpenChange={setStreakDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Flame className="w-5 h-5 text-orange-500" />
-              سلسلة الحضور
-            </DialogTitle>
-            <DialogDescription>
-              حافظ على حضورك اليومي لزيادة سلسلتك وكسب المزيد من الجوائز!
-            </DialogDescription>
-          </DialogHeader>
-          <div className="py-4">
-            {dashboardData?.streakCalendar ? (
-              <StreakCalendar streakCalendar={dashboardData.streakCalendar} />
-            ) : (
-              <div className="flex justify-center p-4">
-                <Skeleton className="h-32 w-full rounded-2xl" />
-              </div>
-            )}
-          </div>
-        </DialogContent>
-      </Dialog>
 
       {/* Rewards Dialog */}
       <Dialog open={rewardsDialogOpen} onOpenChange={setRewardsDialogOpen}>

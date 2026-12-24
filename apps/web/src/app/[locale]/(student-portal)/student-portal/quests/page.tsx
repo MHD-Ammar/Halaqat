@@ -13,7 +13,6 @@ import { useStudentDashboard } from "@/hooks/use-student-portal";
 import { QuestWithCompletion, useCompleteQuest, useStudentQuests } from "@/hooks/use-student-quests";
 import { useToast } from "@/hooks/use-toast";
 
-import { DailyCountdownTimer } from "../_components/DailyCountdownTimer";
 import { QuestCard } from "../_components/QuestCard";
 
 export default function QuestsPage() {
@@ -107,14 +106,6 @@ export default function QuestsPage() {
             {t("Quests.submitTodaysQuests")}
           </p>
         </div>
-
-        {/* Daily Countdown Timer - Banner */}
-        {dashboardData && (
-          <DailyCountdownTimer 
-            hasSubmittedToday={dashboardData.hasSubmittedToday} 
-            variant="banner" 
-          />
-        )}
 
         {/* Tabs Interface */}
         <Tabs defaultValue="daily" className="w-full" dir="rtl">

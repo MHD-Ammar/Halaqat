@@ -43,12 +43,14 @@ export class UsersService {
   }
 
   /**
-   * Find user profile with relations (circles)
+   * Find user profile with relations (circles, by name: the first one is the
+   * teacher's default circle in the web app and for new quests)
    */
   async findProfile(id: string): Promise<User | null> {
     return this.userRepository.findOne({
       where: { id },
       relations: ["circles", "mosque"],
+      order: { circles: { name: "ASC", id: "ASC" } },
     });
   }
 

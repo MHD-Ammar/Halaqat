@@ -134,7 +134,7 @@ export function middleware(request: NextRequest) {
       // Non-students
       if (pathnameWithoutLocale.startsWith("/student-portal")) {
         return NextResponse.redirect(
-          new URL(`/${currentLocale}/overview`, request.url),
+          new URL(`/${currentLocale}${homePathForRole(userRole)}`, request.url),
         );
       }
       
@@ -142,7 +142,7 @@ export function middleware(request: NextRequest) {
       if (pathnameWithoutLocale.startsWith("/admin")) {
         if (userRole !== "ADMIN" && userRole !== "SUPERVISOR") {
           return NextResponse.redirect(
-            new URL(`/${currentLocale}/overview`, request.url),
+            new URL(`/${currentLocale}${homePathForRole(userRole)}`, request.url),
           );
         }
       }

@@ -30,9 +30,11 @@ export class TeacherQuestsService {
    * Get the circle IDs owned by a teacher
    */
   private async getTeacherCircleIds(teacherId: string): Promise<string[]> {
+    // By name, like the profile, so the first circle is the web app's default
     const circles = await this.circleRepo.find({
       where: { teacherId },
       select: ["id"],
+      order: { name: "ASC", id: "ASC" },
     });
     return circles.map((c) => c.id);
   }

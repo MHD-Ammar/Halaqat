@@ -45,6 +45,9 @@ memorization plan.
      streak XP multiplier read daily submissions. Until the next step nothing
      records new submissions, so streaks fall to 0 and shields are not used up
      (they are only spent when a new day is recorded).
+   - The student's screens no longer show the streak, its calendar, shields,
+     multiplier or the "today's challenge" card and countdown, since nothing
+     moves them. Shields bought in the store are kept for when the streak returns.
    - New mosques no longer get a starter campaign, and the two daily push
      reminders ("today's wird" at 16:00 and "streak at risk" at 18:00) are not
      scheduled, since nothing can record the day they remind about.

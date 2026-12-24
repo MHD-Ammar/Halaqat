@@ -629,6 +629,13 @@ check "platform quests are not duplicated" "$($PSQL "select count(*) - count(dis
 # A platform quest made by hand under another id is kept, not copied again
 check "platform quest moved to a hand-made id" "$($PSQL "with moved as (update quest set id=uuid_generate_v4() where id='95555555-5555-4555-a555-555555555555' returning 1) select count(*) from moved")" 1
 check "mosque D created" "$(cd "$(dirname "$0")/../../apps/api" && node dist/create-mosque.js "Mosque D" | tail -n1 | jq -r .name)" "Mosque D"
+# A new mosque can get its first admin from ADMIN_* variables (how a real server starts)
+ME=$(cd "$(dirname "$0")/../../apps/api" && ADMIN_EMAIL=Admin.E@halaqat.test ADMIN_NAME="Admin E" ADMIN_PHONE=0999000111 ADMIN_PASSWORD=first-admin-pass node dist/create-mosque.js "Mosque E" | tail -n1)
+check "mosque E created with its first admin" "$(echo "$ME" | jq -r '.name+"|"+.adminEmail')" "Mosque E|admin.e@halaqat.test"
+AE=$(curl -s -X POST $API/auth/login -H "$J" -d '{"email":"admin.e@halaqat.test","password":"first-admin-pass"}' | jq -r .accessToken)
+check "the first admin logs in as the admin of mosque E" "$(curl -s $API/auth/profile -H "$(H $AE)" | jq -r '.user.role+"|"+.user.mosqueId')" "ADMIN|$(echo "$ME" | jq -r .id)"
+check "a taken admin email makes no mosque" "$(cd "$(dirname "$0")/../../apps/api" && ADMIN_EMAIL=admin.e@halaqat.test ADMIN_NAME="Admin E" ADMIN_PASSWORD=first-admin-pass node dist/create-mosque.js "Mosque F" >/dev/null 2>&1; echo $?)|$($PSQL "select count(*) from mosque where name='Mosque F'")" "1|0"
+check "a short admin password is refused" "$(cd "$(dirname "$0")/../../apps/api" && ADMIN_EMAIL=g@halaqat.test ADMIN_NAME="Admin G" ADMIN_PASSWORD=short node dist/create-mosque.js "Mosque G" >/dev/null 2>&1; echo $?)|$($PSQL "select count(*) from mosque where name='Mosque G'")" "1|0"
 check "hand-made platform quest not duplicated" "$($PSQL "select count(*) from quest where mosque_id is null and title='مراجعة المحفوظ'")" 1
 
 # --- Demo data: four weeks of history and a second demo mosque ---

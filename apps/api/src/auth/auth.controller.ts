@@ -22,7 +22,7 @@ import {
   ApiResponse,
   ApiTags,
 } from "@nestjs/swagger";
-import { ThrottlerGuard } from "@nestjs/throttler";
+import { Throttle, ThrottlerGuard } from "@nestjs/throttler";
 
 import { AuthService } from "./auth.service";
 import { CurrentUser } from "./decorators/current-user.decorator";
@@ -32,6 +32,7 @@ import { RegisterDto } from "./dto/register.dto";
 import { StudentLoginDto } from "./dto/student-login.dto";
 import { JwtAuthGuard } from "./guards/jwt-auth.guard";
 import { RolesGuard } from "./guards/roles.guard";
+import { signedInTracker } from "../common/utils/http-config";
 import { standingStreakNow } from "../daily-challenge/daily-streak";
 import { StudentsService } from "../students/students.service";
 import { ChangePasswordDto } from "../users/dto/change-password.dto";
@@ -203,7 +204,9 @@ export class AuthController {
    * POST /auth/change-password
    */
   @Post("change-password")
-  @UseGuards(JwtAuthGuard)
+  // Checking the current password is limited per account, like logins
+  @UseGuards(JwtAuthGuard, ThrottlerGuard)
+  @Throttle({ default: { getTracker: (req: Record<string, unknown>) => signedInTracker(req.user) } })
   @HttpCode(HttpStatus.OK)
   @ApiBearerAuth("JWT-auth")
   @ApiOperation({

@@ -5,7 +5,7 @@
  *
  * The circle a teacher is working in. A teacher can teach several circles: the
  * choice is kept in localStorage, shared by every screen and tab, and falls back
- * to the first circle (by name) when nothing valid was chosen.
+ * to the first circle (the API lists them by name) when nothing valid was chosen.
  */
 
 import { useCallback, useMemo, useSyncExternalStore } from "react";
@@ -42,10 +42,8 @@ export function useSelectedCircle() {
   const { data: profile, isLoading } = useUserProfile();
   const stored = useSyncExternalStore(subscribe, readStored, () => null);
 
-  const circles = useMemo(
-    () => [...(profile?.circles ?? [])].sort((a, b) => a.name.localeCompare(b.name, "ar")),
-    [profile?.circles],
-  );
+  // The API lists circles by name; the first is the default, as for new quests
+  const circles = useMemo(() => profile?.circles ?? [], [profile?.circles]);
 
   const circle = circles.find((c) => c.id === stored) ?? circles[0];
 

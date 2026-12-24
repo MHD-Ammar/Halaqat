@@ -35,7 +35,7 @@ import { TOO_MANY_ATTEMPTS } from "../common/errors/error-messages";
             {
               ttl: LOGIN_WINDOW_MS,
               limit,
-              getTracker: (req: Record<string, any>) => loginTracker(req.ip, req.body),
+              getTracker: (req: Record<string, unknown>) => loginTracker(req.ip as string | undefined, req.body),
             },
             { name: "address", ttl: LOGIN_WINDOW_MS, limit: limit * LOGIN_ADDRESS_FACTOR },
           ],

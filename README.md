@@ -36,7 +36,7 @@ The demo data includes four weeks of sessions, attendance, recitations, points a
 | Command | What it does |
 | --- | --- |
 | `pnpm db:reset` | Empties the database in `.env`, runs the migrations and loads the demo data again |
-| `pnpm --filter @halaqat/api mosque:create "name"` | Adds a new mosque with its starter settings |
+| `pnpm --filter @halaqat/api mosque:create "name"` | Adds a new mosque with its starter settings; with `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PHONE` and `ADMIN_PASSWORD` set it also makes the mosque's first admin (in the API container: `node dist/create-mosque.js "name"`) |
 | `pnpm --filter @halaqat/api migration:generate` | Writes a migration after an entity change |
 | `pnpm --filter @halaqat/api test` | API unit tests |
 | `bash scripts/e2e/run-all.sh` | Full API checks on a throwaway database (`DB_NAME` must end in `_test`) |
