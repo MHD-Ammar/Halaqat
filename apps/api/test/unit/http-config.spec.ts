@@ -1,5 +1,6 @@
 import {
   corsOrigins,
+  defaultGatewayFromRoutes,
   isLocalNetworkAddress,
   DEFAULT_LOGIN_LIMIT,
   listenHost,
@@ -11,6 +12,8 @@ import {
   signedInTracker,
   swaggerEnabled,
   trustProxySetting,
+  trustsDockerGateway,
+  trustThroughGateway,
 } from "../../src/common/utils/http-config";
 
 describe("corsOrigins", () => {
@@ -161,5 +164,32 @@ describe("proxySetupDeclared", () => {
     expect(proxySetupDeclared({ TRUST_PROXY: "0" })).toBe(true);
     expect(proxySetupDeclared({ TRUST_PROXY: "true" })).toBe(false);
     expect(proxySetupDeclared({})).toBe(false);
+  });
+});
+
+describe("defaultGatewayFromRoutes", () => {
+  it("reads the default gateway from /proc/net/route", () => {
+    const table = "Iface\tDestination\tGateway\neth0\t000200C0\t00000000\neth0\t00000000\t010012AC\n";
+    expect(defaultGatewayFromRoutes(table)).toBe("172.18.0.1");
+    expect(defaultGatewayFromRoutes("")).toBeUndefined();
+  });
+});
+
+describe("trustThroughGateway", () => {
+  it("trusts the nearest hop only when it is the gateway", () => {
+    const trust = trustThroughGateway(1, "172.18.0.1");
+    expect(trust("172.18.0.1", 0)).toBe(true);
+    expect(trust("::ffff:172.18.0.1", 0)).toBe(true);
+    expect(trust("172.18.0.5", 0)).toBe(false);
+    expect(trust("10.0.0.1", 1)).toBe(false);
+    expect(trustThroughGateway(2, "172.18.0.1")("10.0.0.1", 1)).toBe(true);
+  });
+});
+
+describe("trustsDockerGateway", () => {
+  it("checks the gateway in production unless the API listens on loopback itself", () => {
+    expect(trustsDockerGateway({ NODE_ENV: "production", DOCKER_PUBLISHED_HOST: "127.0.0.1" })).toBe(true);
+    expect(trustsDockerGateway({ NODE_ENV: "production", LISTEN_HOST: "127.0.0.1" })).toBe(false);
+    expect(trustsDockerGateway({ NODE_ENV: "development" })).toBe(false);
   });
 });

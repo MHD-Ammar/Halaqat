@@ -110,6 +110,34 @@ export function listenHost(env: Env): string | undefined {
 }
 
 /**
+ * The container's default gateway from /proc/net/route (hex, little-endian),
+ * which is where Docker's published port and an nginx on the host reach it from.
+ */
+export function defaultGatewayFromRoutes(routeTable: string): string | undefined {
+  for (const line of routeTable.split("\n").slice(1)) {
+    const [, destination, gateway] = line.trim().split(/\s+/);
+    if (destination !== "00000000" || !gateway || !/^[0-9A-Fa-f]{8}$/.test(gateway)) continue;
+    const bytes = gateway.match(/../g)!.map((b) => parseInt(b, 16)).reverse();
+    return bytes.join(".");
+  }
+  return undefined;
+}
+
+/**
+ * Express "trust proxy" check for the API in Docker: the nearest hop must be
+ * the gateway (the host's nginx through the published port), so another
+ * container on the network can't set its own X-Forwarded-For.
+ */
+export function trustThroughGateway(hops: number, gateway: string): (addr: string, i: number) => boolean {
+  return (addr, i) => i < hops && (i > 0 || addr === gateway || addr === `::ffff:${gateway}`);
+}
+
+/** Whether the API runs in Docker behind its published loopback port, not on a loopback LISTEN_HOST. */
+export function trustsDockerGateway(env: Env): boolean {
+  return env.NODE_ENV === "production" && !LOOPBACK.has(listenHost(env) ?? "");
+}
+
+/**
  * Whether TRUST_PROXY says how the API is reached: a number of proxy hops, or
  * 0 when nothing sits in front of it. A production API needs this said, since
  * a proxy nobody declared makes every user share its address for the login limit.

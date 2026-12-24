@@ -26,6 +26,7 @@ import {
   mosqueTimeZone,
   mosqueToday,
   standingStreakNow,
+  streakShownToStudent,
 } from "../daily-challenge/daily-streak";
 import { Campaign } from "../daily-challenge/entities/campaign.entity";
 import { DailySubmission } from "../daily-challenge/entities/daily-submission.entity";
@@ -732,7 +733,7 @@ export class StudentPortalService {
 
     // "Done today" and the streak match what the next submission will do
     const hasSubmittedToday = streakCalendar[todayStr] ?? false;
-    const currentStreak = await standingStreakNow(this.submissionRepo.manager, student, todayStr);
+    const currentStreak = await streakShownToStudent(this.submissionRepo.manager, student, todayStr);
 
     const currentLevelThreshold = XP_LEVEL_CURVE[student.currentLevel - 1] ?? 0;
     const isMaxLevel = student.currentLevel >= XP_LEVEL_CURVE.length;

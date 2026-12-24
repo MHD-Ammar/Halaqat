@@ -5,6 +5,8 @@
  * The API runs on port 3001 to avoid conflicts with the web frontend.
  */
 
+import { readFileSync } from "fs";
+
 import { Logger, ValidationPipe } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { NestExpressApplication } from "@nestjs/platform-express";
@@ -18,6 +20,7 @@ import { KNOWN_MESSAGES_AR, PROXY_NOT_SET_UP } from "./common/errors/error-messa
 import { GlobalExceptionFilter } from "./common/filters";
 import {
   corsOrigins,
+  defaultGatewayFromRoutes,
   isLocalNetworkAddress,
   listenHost,
   proxyMisconfigured,
@@ -25,6 +28,8 @@ import {
   proxyTrustIsSafe,
   swaggerEnabled,
   trustProxySetting,
+  trustsDockerGateway,
+  trustThroughGateway,
 } from "./common/utils/http-config";
 
 /**
@@ -54,7 +59,17 @@ async function bootstrap(): Promise<void> {
     );
     process.exit(1);
   }
-  if (trustProxy !== undefined) app.set("trust proxy", trustProxy);
+  if (trustProxy !== undefined && trustsDockerGateway(process.env)) {
+    // In Docker only the host's nginx, through the gateway, may name the client
+    const gateway = defaultGatewayFromRoutes(readRoutes());
+    if (!gateway) {
+      logger.error("TRUST_PROXY with API_BIND needs the container's gateway, and none was found");
+      process.exit(1);
+    }
+    app.set("trust proxy", trustThroughGateway(trustProxy, gateway));
+  } else if (trustProxy !== undefined) {
+    app.set("trust proxy", trustProxy);
+  }
   if (trustProxy !== undefined && process.env.NODE_ENV === "production") {
     // A proxy that doesn't send X-Forwarded-For makes every user share its
     // address, so anyone could lock others out of login: refuse its calls until
@@ -149,6 +164,15 @@ function setupSwagger(app: NestExpressApplication): void {
       persistAuthorization: true,
     },
   });
+}
+
+/** The kernel's routing table, empty where it can't be read. */
+function readRoutes(): string {
+  try {
+    return readFileSync("/proc/net/route", "utf8");
+  } catch {
+    return "";
+  }
 }
 
 bootstrap();

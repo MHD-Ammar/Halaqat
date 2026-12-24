@@ -3,7 +3,7 @@ import { EntityManager, LessThan, Raw } from "typeorm";
 
 import { Campaign } from "./entities/campaign.entity";
 import { DailySubmission } from "./entities/daily-submission.entity";
-import { streakBonusFor } from "../common/constants/streak-multiplier";
+import { STREAK_BONUS_PAUSED, streakBonusFor } from "../common/constants/streak-multiplier";
 import { awardXp, AwardXpResult } from "../gamification/award-xp";
 import { dayAfter, earnsShield, missedDaysBetween, nextStreak, NextStreakResult, shieldsInUse, usableShields } from "../gamification/streak-shields";
 import { Mosque } from "../mosques/entities/mosque.entity";
@@ -156,6 +156,15 @@ export async function standingStreakNow(
 ): Promise<number> {
   const { last, today: day } = await lastInActiveCampaign(manager, student, today);
   return standingStreak(usableShields(student.streakShields), last, day);
+}
+
+/** The streak a student is shown: none while the streak is paused (ADR 0001). */
+export async function streakShownToStudent(
+  manager: EntityManager,
+  student: Pick<Student, "id" | "mosqueId" | "streakShields">,
+  today?: string,
+): Promise<number> {
+  return STREAK_BONUS_PAUSED ? 0 : standingStreakNow(manager, student, today);
 }
 
 export interface RecordDailySubmissionInput {

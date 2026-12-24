@@ -432,13 +432,13 @@ check "an old shield item can't be bought while the streak is paused" "$(code -X
 check "an old shield item can still be edited" "$(code -X PUT $API/gamification/admin/store-items/$ITSH -H "$(H $AA)" -H "$J" -d '{"name":"Old shield 2","nameAr":"درع قديم","type":"STREAK_SHIELD","xpCost":10,"rewardValue":"1"}')" 200
 $PSQL "update store_item set is_active=false where id='$ITSH'" >/dev/null
 check "an old shield item can't be turned back on" "$(code -X POST $API/gamification/admin/store-items/$ITSH/toggle -H "$(H $AA)")|$(code -X PUT $API/gamification/admin/store-items/$ITSH -H "$(H $AA)" -H "$J" -d '{"name":"Old shield 2","nameAr":"درع قديم","type":"STREAK_SHIELD","xpCost":10,"rewardValue":"1","isActive":true}')" "400|400"
-check "the student dashboard shows the streak the shields keep" "$(curl -s "$API/student-portal/dashboard?localDate=$TODAY" -H "$(H $SA)" | jq -r '"\(.currentStreak)|\(.hasSubmittedToday)"')" "1|true"
+check "while paused the student dashboard shows no streak" "$(curl -s "$API/student-portal/dashboard?localDate=$TODAY" -H "$(H $SA)" | jq -r '"\(.currentStreak)|\(.hasSubmittedToday)"')" "0|true"
 # A row dated after today (saved by an older app) doesn't hold the shown streak up
 lastday "$(day -1)" 3 0
 $PSQL "insert into daily_submission(student_id,mosque_id,campaign_id,submission_date,submission_data,xp_earned,streak) values ('$STA','$MA','$CAMPA0','$(day +2)','{}',5,9)" >/dev/null
-check "a future-dated row doesn't change the dashboard streak" "$(curl -s "$API/student-portal/dashboard" -H "$(H $SA)" | jq .currentStreak)" 3
+check "while paused the dashboard still shows no streak" "$(curl -s "$API/student-portal/dashboard" -H "$(H $SA)" | jq .currentStreak)" 0
 check "a future-dated row doesn't change the teacher's view" "$(curl -s "$API/daily-challenge/student-info/$STA" -H "$(H $TA)" | jq .currentStreak)" 3
-check "the student's profile shows the same streak" "$(curl -s $API/auth/profile -H "$(H $SA)" | jq .user.currentStreak)" 3
+check "while paused the student's profile shows no streak" "$(curl -s $API/auth/profile -H "$(H $SA)" | jq .user.currentStreak)" 0
 # The login bonus is once per mosque day
 $PSQL "update student set last_login_bonus_at=null where id='$STA'" >/dev/null
 check "the login bonus is given once a day" "$(curl -s -X POST $API/student-portal/claim-login-bonus -H "$(H $SA)" | jq .claimed)|$(curl -s -X POST $API/student-portal/claim-login-bonus -H "$(H $SA)" | jq .claimed)" "true|false"

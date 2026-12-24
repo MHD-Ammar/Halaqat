@@ -11,7 +11,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { In, Repository } from "typeorm";
+import { In, IsNull, Repository } from "typeorm";
 
 import { Circle } from "../circles/entities/circle.entity";
 import { writableFields } from "../common/utils/writable-fields";
@@ -100,7 +100,8 @@ export class TeacherQuestsService {
    * Update a circle-scoped quest (verify ownership first)
    */
   async updateQuest(teacherId: string, mosqueId: string, questId: string, data: Partial<Quest>) {
-    const quest = await this.questRepo.findOne({ where: { id: questId, mosqueId } });
+    // This mosque's quests and the shared platform ones, which are read-only
+    const quest = await this.questRepo.findOne({ where: [{ id: questId, mosqueId }, { id: questId, mosqueId: IsNull() }] });
     if (!quest) throw new NotFoundException(`Quest with ID ${questId} not found`);
     if (!quest.circleId) {
       throw new ForbiddenException("Cannot edit global quests");
@@ -117,7 +118,8 @@ export class TeacherQuestsService {
    * Delete a circle-scoped quest (verify ownership first)
    */
   async deleteQuest(teacherId: string, mosqueId: string, questId: string) {
-    const quest = await this.questRepo.findOne({ where: { id: questId, mosqueId } });
+    // This mosque's quests and the shared platform ones, which are read-only
+    const quest = await this.questRepo.findOne({ where: [{ id: questId, mosqueId }, { id: questId, mosqueId: IsNull() }] });
     if (!quest) throw new NotFoundException(`Quest with ID ${questId} not found`);
     if (!quest.circleId) {
       throw new ForbiddenException("Cannot delete global quests");
