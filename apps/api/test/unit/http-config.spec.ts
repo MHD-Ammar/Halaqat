@@ -1,5 +1,6 @@
 import {
   corsOrigins,
+  isLocalNetworkAddress,
   DEFAULT_LOGIN_LIMIT,
   listenHost,
   loginThrottleLimit,
@@ -106,5 +107,26 @@ describe("listenHost", () => {
   it("listens on LISTEN_HOST when set, otherwise everywhere", () => {
     expect(listenHost({ LISTEN_HOST: " 127.0.0.1 " })).toBe("127.0.0.1");
     expect(listenHost({})).toBeUndefined();
+  });
+});
+
+describe("isLocalNetworkAddress", () => {
+  it("counts loopback and private networks as a local proxy", () => {
+    for (const ip of ["127.0.0.1", "::1", "::ffff:172.18.0.1", "10.0.0.5", "192.168.1.2", "172.31.255.1", "fd12:3456::1"]) {
+      expect(isLocalNetworkAddress(ip)).toBe(true);
+    }
+  });
+  it("counts public addresses as a user reaching the API directly", () => {
+    for (const ip of ["8.8.8.8", "172.32.0.1", "::ffff:5.6.7.8", "2001:db8::1", undefined]) {
+      expect(isLocalNetworkAddress(ip)).toBe(false);
+    }
+  });
+});
+
+describe("proxyTrustIsSafe with names", () => {
+  it("needs a loopback IP, not the name localhost", () => {
+    expect(proxyTrustIsSafe({ NODE_ENV: "production", LISTEN_HOST: "localhost" })).toBe(false);
+    expect(proxyTrustIsSafe({ NODE_ENV: "production", LISTEN_HOST: "::1" })).toBe(true);
+    expect(proxyTrustIsSafe({ NODE_ENV: "production", DOCKER_PUBLISHED_HOST: "::1" })).toBe(true);
   });
 });

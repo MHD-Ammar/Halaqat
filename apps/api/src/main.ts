@@ -16,7 +16,7 @@ import { AppModule } from "./app.module";
 import { ERROR_CODES } from "./common/errors/error-codes";
 import { KNOWN_MESSAGES_AR, PROXY_NOT_SET_UP } from "./common/errors/error-messages";
 import { GlobalExceptionFilter } from "./common/filters";
-import { corsOrigins, listenHost, proxyTrustIsSafe, swaggerEnabled, trustProxySetting } from "./common/utils/http-config";
+import { corsOrigins, isLocalNetworkAddress, listenHost, proxyTrustIsSafe, swaggerEnabled, trustProxySetting } from "./common/utils/http-config";
 
 /**
  * Bootstrap the NestJS application
@@ -45,11 +45,13 @@ async function bootstrap(): Promise<void> {
   }
   if (!trustOn && process.env.NODE_ENV === "production") {
     // Behind a proxy without TRUST_PROXY every user would share the proxy's
-    // address, so anyone could lock others out of login: refuse proxied calls
-    // until it is set up, rather than run with that open.
+    // address, so anyone could lock others out of login: refuse calls that come
+    // through a local proxy until it is set up, rather than run with that open.
+    // A user reaching the API directly is served even if their network adds
+    // X-Forwarded-For.
     let logged = false;
     app.use((req: Request, res: Response, next: NextFunction) => {
-      if (!req.headers["x-forwarded-for"]) return next();
+      if (!req.headers["x-forwarded-for"] || !isLocalNetworkAddress(req.socket.remoteAddress)) return next();
       if (!logged) {
         logged = true;
         logger.error("Proxied requests are refused: set TRUST_PROXY and LISTEN_HOST or API_BIND (see .env.example)");

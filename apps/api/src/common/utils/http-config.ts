@@ -63,16 +63,29 @@ export function loginThrottleLimit(env: Env): number {
 /**
  * Whether trusting the proxy's X-Forwarded-For is safe, so nobody can reach
  * the API directly and pick their own address. Always outside production; in
- * production only when the API itself listens on loopback (LISTEN_HOST), or
+ * production only when the API itself listens on a loopback IP (LISTEN_HOST), or
  * Docker publishes its port on 127.0.0.1 only (API_BIND, passed in by
  * docker-compose.prod.yml as DOCKER_PUBLISHED_HOST).
  */
 export function proxyTrustIsSafe(env: Env): boolean {
   if (env.NODE_ENV !== "production") return true;
-  return LOOPBACK.has(listenHost(env) ?? "") || env.DOCKER_PUBLISHED_HOST === "127.0.0.1";
+  return LOOPBACK.has(listenHost(env) ?? "") || LOOPBACK.has((env.DOCKER_PUBLISHED_HOST ?? "").trim());
 }
 
-const LOOPBACK = new Set(["127.0.0.1", "::1", "localhost"]);
+/** Loopback addresses, written as IPs: "localhost" may bind to ::1 only and miss a proxy on 127.0.0.1. */
+const LOOPBACK = new Set(["127.0.0.1", "::1"]);
+
+/**
+ * Whether a connection's address is loopback or a private network, as a proxy
+ * on the same machine or Docker network would be. A public address is a user
+ * reaching the API directly, even if their own network adds X-Forwarded-For.
+ */
+export function isLocalNetworkAddress(address: string | undefined): boolean {
+  const ip = (address ?? "").replace(/^::ffff:/, "");
+  if (ip === "::1" || /^127\./.test(ip) || /^10\./.test(ip) || /^192\.168\./.test(ip)) return true;
+  if (/^172\.(1[6-9]|2\d|3[01])\./.test(ip)) return true;
+  return /^f[cd][0-9a-f]{2}:/i.test(ip);
+}
 
 /** Address the API listens on: LISTEN_HOST when set, otherwise every interface. */
 export function listenHost(env: Env): string | undefined {

@@ -11,6 +11,11 @@
  *   export ADMIN_EMAIL=admin@example.com ADMIN_NAME="أبو محمد" ADMIN_PHONE=0999999999
  *   read -s ADMIN_PASSWORD && export ADMIN_PASSWORD   (at least 8 characters)
  *
+ * With Docker, pass them into the container:
+ *
+ *   docker exec -e ADMIN_EMAIL -e ADMIN_NAME -e ADMIN_PHONE -e ADMIN_PASSWORD \
+ *     halaqat_api node dist/create-mosque.js "مسجد الرحمن"
+ *
  * Other staff then register with the invite code.
  */
 
@@ -56,6 +61,9 @@ async function main() {
   if (typeof admin === "string") {
     console.error(admin);
     process.exit(1);
+  }
+  if (admin === null) {
+    console.warn("No ADMIN_EMAIL: the mosque is made without an admin (with Docker, pass the ADMIN_* variables with -e)");
   }
 
   const app = await NestFactory.createApplicationContext(AppModule, { logger: ["error"] });

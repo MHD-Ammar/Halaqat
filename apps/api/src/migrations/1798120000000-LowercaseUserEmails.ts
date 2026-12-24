@@ -6,8 +6,9 @@ import { MigrationInterface, QueryRunner } from "typeorm";
  *
  * Lowercasing is done here in JavaScript, the same way as normalizeEmail
  * (trim, then toLowerCase), so non-ASCII letters match what login looks up.
- * Where several accounts have one email in different letter case, the oldest
- * live account keeps it and every other one gets it with a "duplicate-<id>-"
+ * Where several accounts have one email in different letter case, one keeps it
+ * (a live one, then one already in lower case, then the oldest) and every
+ * other one gets it with a "duplicate-<id>-"
  * prefix, printed here for an admin to sort out (that account logs in again
  * once an admin gives it its own email).
  */
@@ -19,8 +20,11 @@ export class LowercaseUserEmails1798120000000 implements MigrationInterface {
         const users: { id: string; email: string; deleted: boolean }[] = await queryRunner.query(`
             SELECT id, email, deleted_at IS NOT NULL AS deleted FROM "user" ORDER BY created_at, id
         `);
-        // Live accounts first, then the oldest, keep the email
-        const ordered = [...users.filter((u) => !u.deleted), ...users.filter((u) => u.deleted)];
+        // Who keeps a shared email: a live account first, then one already in
+        // lower case (it is the one that could log in), then the oldest
+        const rank = (u: { email: string; deleted: boolean }) =>
+            (u.deleted ? 2 : 0) + (u.email === u.email.trim().toLowerCase() ? 0 : 1);
+        const ordered = users.map((u, i) => ({ u, i })).sort((a, b) => rank(a.u) - rank(b.u) || a.i - b.i).map(({ u }) => u);
         const taken = new Set<string>();
         const changes: { id: string; email: string; duplicate: boolean }[] = [];
         for (const user of ordered) {
