@@ -8,6 +8,7 @@ import {
   IsString,
   MinLength,
   Matches,
+  MaxLength,
   IsNotEmpty,
   Length,
 } from "class-validator";
@@ -44,6 +45,7 @@ export class RegisterDto {
   })
   @IsString()
   @Matches(/^[0-9+\-\s()]+$/, { message: "Please enter a valid phone number" })
+  @MaxLength(20, { message: "Phone number must be at most 20 characters" })
   phoneNumber!: string;
 
   @ApiProperty({

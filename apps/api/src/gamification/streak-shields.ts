@@ -11,6 +11,9 @@ import { STREAK_BONUS_PAUSED } from "../common/constants/streak-multiplier";
 /** Message when a shield is sold, made or turned on while the streak is paused. */
 export const SHIELDS_PAUSED_MESSAGE = "Shields are paused while the streak is paused";
 
+/** Message when a streak badge is made while the streak is paused. */
+export const STREAK_BADGES_PAUSED_MESSAGE = "Streak badges are paused while the streak is paused";
+
 /** Whether shields work (sold, earned or used up): not while the streak is paused (ADR 0001). */
 export function shieldsInUse(paused: boolean = STREAK_BONUS_PAUSED): boolean {
   return !paused;

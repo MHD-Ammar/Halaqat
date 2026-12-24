@@ -14,6 +14,7 @@ import {
   IsOptional,
   IsEnum,
   Matches,
+  MaxLength,
 } from "class-validator";
 
 export class UpdateUserDto {
@@ -42,6 +43,7 @@ export class UpdateUserDto {
   @IsOptional()
   @IsString()
   @Matches(/^[0-9+\-\s()]+$/, { message: "Please enter a valid phone number" })
+  @MaxLength(20, { message: "Phone number must be at most 20 characters" })
   phoneNumber?: string;
 
   @ApiPropertyOptional({

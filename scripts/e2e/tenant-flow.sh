@@ -117,8 +117,8 @@ ACA=$(curl -s -X POST $API/gamification/admin/achievements -H "authorization: Be
 check "admin A creates achievement -> mosque A" "$($PSQL "select mosque_id from achievement where id='$ACA'")" "$MA"
 check "student B achievements hide A's" "$(curl -s $API/student-portal/achievements -H "authorization: Bearer $SB" | jq --arg id "$ACA" '[.. | objects | select(.id?==$id)]|length')" 0
 check "student A achievements show A's" "$(curl -s $API/student-portal/achievements -H "authorization: Bearer $SA" | jq --arg id "$ACA" '[.. | objects | select(.id?==$id)]|length')" 1
-ACS=$(curl -s -X POST $API/gamification/admin/achievements -H "authorization: Bearer $AA" -H "$J" \
-  -d '{"title":"A streak badge","description":"x","badgeIcon":"🔥","criteriaType":"STREAK_DAYS","criteriaTarget":99}' | jq -r .id)
+check "no new streak badge while the streak is paused" "$(code -X POST $API/gamification/admin/achievements -H "authorization: Bearer $AA" -H "$J" -d '{"title":"A streak badge","description":"x","badgeIcon":"🔥","criteriaType":"STREAK_DAYS","criteriaTarget":99}')" 400
+ACS=$($PSQL "insert into achievement(mosque_id,title,description,badge_icon,criteria_type,criteria_target) values ('$MA','Old streak badge','x','🔥','STREAK_DAYS',99) returning id" | head -1)
 check "a streak badge not yet earned is hidden while the streak is paused" "$(curl -s $API/student-portal/achievements -H "authorization: Bearer $SA" | jq --arg id "$ACS" '[.. | objects | select(.id?==$id)]|length')" 0
 
 # --- Store items and seasonal events ---
@@ -409,11 +409,11 @@ check "a date that isn't a date is refused" "$(dccode tomorrow)" 400
 check "a day that doesn't exist is refused" "$(dccode 2026-02-30)" 400
 check "an old day can't be filled in later" "$(dccode "$(day -5)")" 400
 check "a day ahead can't be recorded" "$(dccode "$(day +3)")" 400
-# A seventh day in a row unlocks the 7-day streak badge right away
+# A seventh day in a row unlocks no streak badge while the streak is paused
 lastday "$(day -1)" 6 0
 $PSQL "update student set max_streak=6 where id='$STA'; delete from student_achievement where student_id='$STA' and achievement_id='91111111-1111-4111-a111-111111111111'" >/dev/null
 check "the seventh day recorded by the teacher" "$(dc "$TODAY" | jq .streak)" 7
-check "the 7-day streak badge unlocks with it" "$($PSQL "select count(*) from student_achievement where student_id='$STA' and achievement_id='91111111-1111-4111-a111-111111111111'")" 1
+check "while paused the 7-day streak badge stays locked" "$($PSQL "select count(*) from student_achievement where student_id='$STA' and achievement_id='91111111-1111-4111-a111-111111111111'")" 0
 lastday "$(day -1)" 5 2
 check "admin A resets the circle's streaks" "$(code -X POST $API/daily-challenge/campaigns/reset-streaks -H "$(H $AA)" -H "$J" -d "{\"circleId\":\"$CA\"}")" 201
 check "after an admin reset the teacher sees no streak" "$(curl -s "$API/daily-challenge/student-info/$STA?localDate=$TODAY" -H "$(H $TA)" | jq .currentStreak)" 0

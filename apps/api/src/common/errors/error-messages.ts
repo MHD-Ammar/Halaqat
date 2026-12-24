@@ -61,6 +61,7 @@ export const KNOWN_MESSAGES_AR: Readonly<Record<string, string>> = {
   "Item is not available": "هذا الغرض غير متاح حالياً",
   [PROXY_NOT_SET_UP]: "الخادم غير مُعدّ بعد، حاول مرة أخرى لاحقاً",
   "Shields are paused while the streak is paused": "الدروع متوقفة مؤقتاً مع توقف سلسلة الأيام",
+  "Streak badges are paused while the streak is paused": "أوسمة سلسلة الأيام متوقفة مؤقتاً مع توقف السلسلة",
   "This title is already a level title; choose another name": "هذا اللقب مستخدم كلقب مستوى، اختر اسماً آخر",
   "This reward is no longer available": "هذه المكافأة لم تعد متاحة",
   "This purchase was already handled": "تم تسليم هذا الطلب أو إلغاؤه مسبقاً",

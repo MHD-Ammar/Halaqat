@@ -50,7 +50,6 @@ function firstAdminFromEnv(env: NodeJS.ProcessEnv): FirstAdmin | null | string {
   const errors = validateSync(plainToInstance(CreateUserDto, { email, password, fullName, phoneNumber }));
   const first = errors[0]?.constraints && Object.values(errors[0].constraints)[0];
   if (first) return `ADMIN_* is not valid: ${first}`;
-  if (phoneNumber.length > 20) return "ADMIN_PHONE must be at most 20 characters";
   return { email, password, fullName, phoneNumber };
 }
 

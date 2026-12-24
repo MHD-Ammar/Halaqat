@@ -52,3 +52,5 @@ production API now won't start without `TRUST_PROXY` (and its loopback
 setting), and refuses calls from an nginx that doesn't send `X-Forwarded-For`. So before the first merge
 either turn that deploy off, or set `TRUST_PROXY=1` and `API_BIND=127.0.0.1` in
 the server's `.env` and have nginx send `X-Forwarded-For` (see `.env.example`).
+The demo data is no longer loaded on start (`RUN_SEED`), so make the first
+mosque and admin with `mosque:create`.

@@ -1,16 +1,16 @@
-import { StoreItemType, clashesWithLevelTitle } from "@halaqat/types";
+import { STREAK_BONUS_PAUSED, StoreItemType, clashesWithLevelTitle } from "@halaqat/types";
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { IsNull, Repository } from "typeorm";
 
 import { awardXp } from "./award-xp";
-import { Achievement } from "./entities/achievement.entity";
+import { Achievement, AchievementCriteriaType } from "./entities/achievement.entity";
 import { EventQuest } from "./entities/event-quest.entity";
 import { MilestoneReward, RewardType } from "./entities/milestone-reward.entity";
 import { SeasonalEvent } from "./entities/seasonal-event.entity";
 import { StoreItem } from "./entities/store-item.entity";
 import { StorePurchase } from "./entities/store-purchase.entity";
-import { isValidShieldPack, SHIELDS_PAUSED_MESSAGE, shieldsInUse } from "./streak-shields";
+import { isValidShieldPack, SHIELDS_PAUSED_MESSAGE, shieldsInUse, STREAK_BADGES_PAUSED_MESSAGE } from "./streak-shields";
 import { Circle } from "../circles/entities/circle.entity";
 import { writableFields } from "../common/utils/writable-fields";
 import { Quest } from "../quests/entities/quest.entity";
@@ -22,6 +22,13 @@ import { Quest } from "../quests/entities/quest.entity";
 function assertNotLevelTitle(type: string | undefined, rewardValue: string | undefined) {
   if ((type === StoreItemType.TITLE || type === RewardType.TITLE) && clashesWithLevelTitle(rewardValue)) {
     throw new BadRequestException("This title is already a level title; choose another name");
+  }
+}
+
+/** No new streak badge while the streak is paused: nobody could earn it. */
+function assertStreakBadgesOpen(criteriaType: string | undefined) {
+  if (criteriaType === AchievementCriteriaType.STREAK_DAYS && STREAK_BONUS_PAUSED) {
+    throw new BadRequestException(STREAK_BADGES_PAUSED_MESSAGE);
   }
 }
 
@@ -144,6 +151,7 @@ export class AdminGamificationService {
 
   async createAchievement(mosqueId: string, data: Partial<Achievement>) {
     const achievement = this.achievementRepo.create({ ...writableFields(data), mosqueId });
+    assertStreakBadgesOpen(achievement.criteriaType);
     return this.achievementRepo.save(achievement);
   }
 
@@ -151,7 +159,9 @@ export class AdminGamificationService {
     // Admins can only edit their own mosque's achievements, not platform defaults.
     const achievement = await this.achievementRepo.findOne({ where: { id, mosqueId } });
     if (!achievement) throw new NotFoundException(`Achievement with ID ${id} not found`);
+    const before = achievement.criteriaType;
     Object.assign(achievement, writableFields(data));
+    if (achievement.criteriaType !== before) assertStreakBadgesOpen(achievement.criteriaType);
     return this.achievementRepo.save(achievement);
   }
 

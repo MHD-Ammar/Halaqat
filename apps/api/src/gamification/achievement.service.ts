@@ -65,7 +65,8 @@ export class AchievementService {
 
       switch (achievement.criteriaType) {
         case AchievementCriteriaType.STREAK_DAYS:
-          conditionMet = student.maxStreak >= achievement.criteriaTarget;
+          // Nothing is earned from the streak while it is paused (ADR 0001)
+          conditionMet = !STREAK_BONUS_PAUSED && student.maxStreak >= achievement.criteriaTarget;
           break;
         case AchievementCriteriaType.TOTAL_XP:
           conditionMet = student.totalXp >= achievement.criteriaTarget;
