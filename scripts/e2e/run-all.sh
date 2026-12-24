@@ -17,6 +17,8 @@ cd "$ROOT/apps/api"
 pnpm migration:run >"$TMP_DIR/mig.log" 2>&1 || { echo "MIGRATIONS FAILED"; tail -5 "$TMP_DIR/mig.log"; exit 1; }
 pnpm seed >"$TMP_DIR/seed.log" 2>&1 || { echo "SEED FAILED"; tail -5 "$TMP_DIR/seed.log"; exit 1; }
 pnpm build >"$TMP_DIR/build.log" 2>&1 || { echo "BUILD FAILED"; tail -5 "$TMP_DIR/build.log"; exit 1; }
+# A login limit high enough for the flows' own logins; tenant-flow uses it up at the end.
+export LOGIN_THROTTLE_LIMIT=${LOGIN_THROTTLE_LIMIT:-30}
 node dist/main >"$TMP_DIR/api.log" 2>&1 &
 APIPID=$!
 for _ in $(seq 1 60); do curl -s -o /dev/null "http://127.0.0.1:${PORT:-3001}/api" && break; sleep 1; done

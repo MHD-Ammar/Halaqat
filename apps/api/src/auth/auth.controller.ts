@@ -22,6 +22,7 @@ import {
   ApiResponse,
   ApiTags,
 } from "@nestjs/swagger";
+import { ThrottlerGuard } from "@nestjs/throttler";
 
 import { AuthService } from "./auth.service";
 import { CurrentUser } from "./decorators/current-user.decorator";
@@ -51,6 +52,7 @@ export class AuthController {
    * POST /auth/register
    */
   @Post("register")
+  @UseGuards(ThrottlerGuard)
   @ApiOperation({
     summary: "Register new user",
     description: "Create a new user account",
@@ -81,6 +83,7 @@ export class AuthController {
    * POST /auth/login
    */
   @Post("login")
+  @UseGuards(ThrottlerGuard)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: "User login",
@@ -106,6 +109,7 @@ export class AuthController {
    * POST /auth/student/login
    */
   @Post("student/login")
+  @UseGuards(ThrottlerGuard)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: "Student login",

@@ -635,6 +635,18 @@ check "unsafe x-request-id is replaced" "$(curl -s -o /dev/null -D - $API/circle
 V=$(curl -s -X POST $API/auth/login -H "$J" -d '{"email":"x@y.z","password":"password123","isAdmin":true}')
 check "unknown field is a validation error with details" "$(echo "$V" | jq -r '.statusCode|tostring' )|$(echo "$V" | jq -r '.code')|$(echo "$V" | jq -r '.details|length>0')" "400|VALIDATION_FAILED|true"
 
+# --- HTTP hardening: security headers, CORS, login limit (kept last: it uses up the login limit) ---
+HDR=$(curl -s -o /dev/null -D - $API/circles/$CA -H "$(H $A2)" | tr -d '\r' | tr 'A-Z' 'a-z')
+check "security headers are set (helmet)" "$(echo "$HDR" | grep -c '^x-content-type-options: nosniff')|$(echo "$HDR" | grep -c '^x-powered-by')" "1|0"
+check "CORS allows the web app" "$(curl -s -o /dev/null -D - -X OPTIONS $API/auth/login -H 'Origin: http://localhost:3000' -H 'Access-Control-Request-Method: POST' | tr -d '\r' | awk -F': ' 'tolower($1)=="access-control-allow-origin"{print $2}')" "http://localhost:3000"
+check "CORS refuses another site" "$(curl -s -o /dev/null -D - -X OPTIONS $API/auth/login -H 'Origin: https://evil.example' -H 'Access-Control-Request-Method: POST' | tr -d '\r' | grep -ci '^access-control-allow-origin')" 0
+LIM=${LOGIN_THROTTLE_LIMIT:?set LOGIN_THROTTLE_LIMIT}
+check "login responses carry the rate limit" "$(curl -s -o /dev/null -D - -X POST $API/auth/student/login -H "$J" -d '{"username":"nobody","password":"wrong-pass"}' | tr -d '\r' | awk -F': ' 'tolower($1)=="x-ratelimit-limit"{print $2}')" "$LIM"
+check "other routes have no rate limit" "$(curl -s -o /dev/null -D - $API/circles/$CA -H "$(H $A2)" | tr -d '\r' | grep -ci '^x-ratelimit-limit')" 0
+for _ in $(seq 1 "$LIM"); do curl -s -o /dev/null -X POST $API/auth/login -H "$J" -d '{"email":"nobody@halaqat.test","password":"wrong-pass"}'; done
+TL=$(curl -s -X POST $API/auth/login -H "$J" -d '{"email":"admin@halaqat.test","password":"password123"}')
+check "too many logins from one address -> 429 with an Arabic message" "$(echo "$TL" | jq -r '(.statusCode|tostring)+"|"+.code+"|"+.messageAr')" "429|TOO_MANY_REQUESTS|محاولات دخول كثيرة، انتظر دقيقة ثم حاول مرة أخرى"
+
 echo "RESULT: $pass passed, $fail failed"
 
 exit $(( fail > 0 ))

@@ -7,17 +7,34 @@
 
 import { Logger, ValidationPipe } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
+import { NestExpressApplication } from "@nestjs/platform-express";
 import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
+import helmet from "helmet";
 
 import { AppModule } from "./app.module";
 import { GlobalExceptionFilter } from "./common/filters";
+import { corsOrigins, swaggerEnabled, trustProxySetting } from "./common/utils/http-config";
 
 /**
  * Bootstrap the NestJS application
  */
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const logger = new Logger("Bootstrap");
+
+  // Behind a reverse proxy, read the client address from it so the login limit counts per user
+  const trustProxy = trustProxySetting(process.env);
+  if (trustProxy !== undefined) app.set("trust proxy", trustProxy);
+
+  // Standard security headers. Swagger UI needs inline scripts, so no CSP while it is served;
+  // the web app on another port or subdomain of the same site may read API responses.
+  const docsOn = swaggerEnabled(process.env);
+  app.use(
+    helmet({
+      contentSecurityPolicy: docsOn ? false : undefined,
+      crossOriginResourcePolicy: { policy: "same-site" },
+    }),
+  );
 
   // Configure port (3001 to avoid conflict with Next.js on 3000)
   const port = process.env.PORT || 3001;
@@ -36,16 +53,24 @@ async function bootstrap(): Promise<void> {
     }),
   );
 
-  // Enable CORS
+  // CORS: FRONTEND_URL (comma-separated), plus localhost:3000 outside production
   app.enableCors({
-    origin: ["http://localhost:3000", process.env.FRONTEND_URL || ""],
+    origin: corsOrigins(process.env),
     credentials: true,
   });
 
   // Global prefix for all routes
   app.setGlobalPrefix("api");
 
-  // Swagger/OpenAPI Documentation
+  // Swagger/OpenAPI docs: off in production unless SWAGGER_ENABLED=true
+  if (docsOn) setupSwagger(app);
+
+  await app.listen(port);
+  logger.log(`🚀 Halaqat API is running on: http://localhost:${port}/api`);
+  if (docsOn) logger.log(`📚 Swagger docs available at: http://localhost:${port}/api/docs`);
+}
+
+function setupSwagger(app: NestExpressApplication): void {
   const config = new DocumentBuilder()
     .setTitle("Halaqat API")
     .setDescription("Quran Circle Management System - REST API Documentation")
@@ -78,11 +103,6 @@ async function bootstrap(): Promise<void> {
       persistAuthorization: true,
     },
   });
-
-  await app.listen(port);
-  logger.log(`🚀 Halaqat API is running on: http://localhost:${port}/api`);
-  logger.log(`📚 Swagger docs available at: http://localhost:${port}/api/docs`);
-  logger.log(`✅ Server restarted at ${new Date().toISOString()}`);
 }
 
 bootstrap();

@@ -19,7 +19,11 @@ export const ERROR_MESSAGES_AR: Record<ErrorCode, string> = {
  * Arabic for the messages the services throw that a user actually sees.
  * Keyed by the exact English message; anything else falls back to the code.
  */
+/** Message when one address tries to log in too often in a minute. */
+export const TOO_MANY_LOGINS = "Too many login attempts, please wait a minute and try again";
+
 export const KNOWN_MESSAGES_AR: Readonly<Record<string, string>> = {
+  [TOO_MANY_LOGINS]: "محاولات دخول كثيرة، انتظر دقيقة ثم حاول مرة أخرى",
   "Student not found": "الطالب غير موجود",
   "User not found": "المستخدم غير موجود",
   "Quest not found": "المهمة غير موجودة",
