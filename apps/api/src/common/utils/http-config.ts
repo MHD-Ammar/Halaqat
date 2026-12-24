@@ -69,7 +69,9 @@ export function loginThrottleLimit(env: Env): number {
  */
 export function proxyTrustIsSafe(env: Env): boolean {
   if (env.NODE_ENV !== "production") return true;
-  return LOOPBACK.has(listenHost(env) ?? "") || LOOPBACK.has((env.DOCKER_PUBLISHED_HOST ?? "").trim());
+  // Docker writes an IPv6 address in brackets ([::1])
+  const published = (env.DOCKER_PUBLISHED_HOST ?? "").trim().replace(/^\[(.*)\]$/, "$1");
+  return LOOPBACK.has(listenHost(env) ?? "") || LOOPBACK.has(published);
 }
 
 /** Loopback addresses, written as IPs: "localhost" may bind to ::1 only and miss a proxy on 127.0.0.1. */

@@ -5,6 +5,7 @@ import { In, Repository } from 'typeorm';
 
 import { PushSubscription } from './entities/push-subscription.entity';
 import { NotificationService } from './notification.service';
+import { STREAK_BONUS_PAUSED } from '../common/constants/streak-multiplier';
 import { mosqueToday, standingStreakNow } from '../daily-challenge/daily-streak';
 import { Campaign } from '../daily-challenge/entities/campaign.entity';
 import { DailySubmission } from '../daily-challenge/entities/daily-submission.entity';
@@ -61,10 +62,12 @@ export class NotificationScheduler {
     return pending;
   }
 
-  // Not scheduled while the daily challenge is out of the app: nothing can record
-  // a day, so the reminder would repeat every day. It comes back with the streak
-  // from attendance (docs/adr/0001-simplify-gamification.md).
+  // Skipped while the streak is paused (STREAK_BONUS_PAUSED): nothing in the app
+  // records a day, so the reminder would repeat every day. It comes back with
+  // the streak (docs/adr/0001-simplify-gamification.md).
+  @Cron('0 18 * * *', { timeZone: 'Asia/Riyadh' })
   async sendStreakRiskReminders() {
+    if (STREAK_BONUS_PAUSED) return;
     this.logger.log('Running streak risk reminders...');
 
     // Only students whose streak still stands (shields included) can lose it
@@ -85,8 +88,10 @@ export class NotificationScheduler {
     this.logger.log(`Sent streak reminders to ${idsToNotify.length} students.`);
   }
 
-  // Not scheduled while the daily challenge is out of the app (see above).
+  // Skipped while the streak is paused (see above).
+  @Cron('0 16 * * *', { timeZone: 'Asia/Riyadh' })
   async sendDailyQuestReminder() {
+    if (STREAK_BONUS_PAUSED) return;
     this.logger.log('Running daily quest reminders...');
 
     const idsToNotify = (await this.subscribedWithoutToday()).map(({ student }) => student.id);

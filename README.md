@@ -44,3 +44,11 @@ The demo data includes four weeks of sessions, attendance, recitations, points a
 Rules for contributors, including the checks to run before every push, are in
 [`.claude/CLAUDE.md`](.claude/CLAUDE.md). What stays when something is deleted is in
 [`docs/data-deletion.md`](docs/data-deletion.md).
+
+## Before merging to main
+
+`.github/workflows/ci.yml` deploys to the server on every push to `main`. The API
+now refuses requests through nginx until the server is set up for it, so before
+the first merge either turn that deploy off or set `TRUST_PROXY=1` and
+`API_BIND=127.0.0.1` in the server's `.env` and have nginx send
+`X-Forwarded-For` (see `.env.example`).

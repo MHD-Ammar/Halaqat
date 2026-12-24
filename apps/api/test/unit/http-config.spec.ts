@@ -132,6 +132,7 @@ describe("proxyTrustIsSafe with names", () => {
     expect(proxyTrustIsSafe({ NODE_ENV: "production", LISTEN_HOST: "localhost" })).toBe(false);
     expect(proxyTrustIsSafe({ NODE_ENV: "production", LISTEN_HOST: "::1" })).toBe(true);
     expect(proxyTrustIsSafe({ NODE_ENV: "production", DOCKER_PUBLISHED_HOST: "::1" })).toBe(true);
+    expect(proxyTrustIsSafe({ NODE_ENV: "production", DOCKER_PUBLISHED_HOST: "[::1]" })).toBe(true);
   });
 });
 

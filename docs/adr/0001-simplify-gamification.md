@@ -57,8 +57,9 @@ memorization plan.
      (`/student-portal/quests/today` and `/quests/submit`) are removed; it was
      staff-only before launch anyway.
    - New mosques no longer get a starter campaign, and the two daily push
-     reminders ("today's wird" at 16:00 and "streak at risk" at 18:00) are not
-     scheduled, since nothing can record the day they remind about.
+     reminders ("today's wird" at 16:00 and "streak at risk" at 18:00) send
+     nothing while `STREAK_BONUS_PAUSED` is on, since nothing can record the
+     day they remind about; they start again when it is turned off.
    - Next step: derive the streak from attendance and recitations (a day counts
      when the student attended a session or recited), move the shields onto it,
      then remove the daily-challenge module, its routes and its tables with a
