@@ -21,6 +21,7 @@ import { GlobalExceptionFilter } from "./common/filters";
 import {
   corsOrigins,
   defaultGatewayFromRoutes,
+  directSetupContradicted,
   isLocalNetworkAddress,
   listenHost,
   proxyMisconfigured,
@@ -49,6 +50,10 @@ async function bootstrap(): Promise<void> {
   // Behind a reverse proxy, read the client address from it so the login limit counts per user
   if (process.env.NODE_ENV === "production" && !proxySetupDeclared(process.env)) {
     logger.error("Set TRUST_PROXY: 1 behind nginx (with LISTEN_HOST or API_BIND=127.0.0.1), 0 if nothing is in front");
+    process.exit(1);
+  }
+  if (process.env.NODE_ENV === "production" && directSetupContradicted(process.env)) {
+    logger.error("TRUST_PROXY=0 but only a local proxy can reach the API: set TRUST_PROXY=1 behind nginx");
     process.exit(1);
   }
   const trustProxy = trustProxySetting(process.env);

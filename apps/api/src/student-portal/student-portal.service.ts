@@ -762,7 +762,7 @@ export class StudentPortalService {
     const activeEvent = await this.eventService.getActiveEventWithCountdown(student.mosqueId);
 
     return {
-      streakCalendar,
+      streakCalendar: STREAK_BONUS_PAUSED ? {} : streakCalendar,
       recentRecitations: formattedRecitations,
       hasSubmittedToday,
       currentStreak,
@@ -779,9 +779,10 @@ export class StudentPortalService {
       streakMultiplierTier: streakMultiplier.tier,
       nextMultiplierDaysNeeded: nextTier?.daysNeeded ?? null,
       nextMultiplierLabel: nextTier?.nextMultiplier ?? null,
-      streakShields: student.streakShields,
+      // No streak or shields are shown while the streak is paused (ADR 0001)
+      streakShields: STREAK_BONUS_PAUSED ? 0 : student.streakShields,
       maxStreakShields: MAX_STREAK_SHIELDS,
-      lastShieldUsedAt: student.lastShieldUsedAt,
+      lastShieldUsedAt: STREAK_BONUS_PAUSED ? null : student.lastShieldUsedAt,
       activeTitle: student.activeTitle,
       activeAvatarFrame: student.activeAvatarFrame,
       activeEvent: activeEvent ? {

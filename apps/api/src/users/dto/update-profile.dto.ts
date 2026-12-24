@@ -5,7 +5,7 @@
  */
 
 import { ApiPropertyOptional } from "@nestjs/swagger";
-import { IsString, MinLength, IsOptional } from "class-validator";
+import { IsString, MinLength, IsOptional, Matches, MaxLength } from "class-validator";
 
 export class UpdateProfileDto {
   @ApiPropertyOptional({
@@ -24,5 +24,7 @@ export class UpdateProfileDto {
   })
   @IsString()
   @IsOptional()
+  @Matches(/^[0-9+\-\s()]+$/, { message: "Please enter a valid phone number" })
+  @MaxLength(20, { message: "Phone number must be at most 20 characters" })
   phoneNumber?: string;
 }

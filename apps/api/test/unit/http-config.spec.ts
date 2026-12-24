@@ -1,6 +1,7 @@
 import {
   corsOrigins,
   defaultGatewayFromRoutes,
+  directSetupContradicted,
   isLocalNetworkAddress,
   DEFAULT_LOGIN_LIMIT,
   listenHost,
@@ -191,5 +192,14 @@ describe("trustsDockerGateway", () => {
     expect(trustsDockerGateway({ NODE_ENV: "production", DOCKER_PUBLISHED_HOST: "127.0.0.1" })).toBe(true);
     expect(trustsDockerGateway({ NODE_ENV: "production", LISTEN_HOST: "127.0.0.1" })).toBe(false);
     expect(trustsDockerGateway({ NODE_ENV: "development" })).toBe(false);
+  });
+});
+
+describe("directSetupContradicted", () => {
+  it("TRUST_PROXY=0 can't go with a port only a local proxy reaches", () => {
+    expect(directSetupContradicted({ TRUST_PROXY: "0", DOCKER_PUBLISHED_HOST: "127.0.0.1" })).toBe(true);
+    expect(directSetupContradicted({ TRUST_PROXY: "0", LISTEN_HOST: "::1" })).toBe(true);
+    expect(directSetupContradicted({ TRUST_PROXY: "0", DOCKER_PUBLISHED_HOST: "0.0.0.0" })).toBe(false);
+    expect(directSetupContradicted({ TRUST_PROXY: "1", DOCKER_PUBLISHED_HOST: "127.0.0.1" })).toBe(false);
   });
 });

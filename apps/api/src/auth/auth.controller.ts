@@ -4,7 +4,7 @@
  * Handles authentication endpoints: register, login, profile, and admin-only test.
  */
 
-import { UserRole } from "@halaqat/types";
+import { STREAK_BONUS_PAUSED, UserRole } from "@halaqat/types";
 import {
   Body,
   Controller,
@@ -158,7 +158,7 @@ export class AuthController {
           currentLevel: student.currentLevel,
           // The same streak the dashboard shows (shields and resets included)
           currentStreak: await streakShownToStudent(this.studentsService.getRepository().manager, student),
-          maxStreak: student.maxStreak,
+          maxStreak: STREAK_BONUS_PAUSED ? 0 : student.maxStreak,
           mosqueId: student.mosqueId,
         },
       };

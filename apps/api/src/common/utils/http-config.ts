@@ -138,6 +138,16 @@ export function trustsDockerGateway(env: Env): boolean {
 }
 
 /**
+ * Whether TRUST_PROXY=0 (nothing in front) contradicts a port that only a
+ * local proxy can reach: then every user would share the proxy's address.
+ */
+export function directSetupContradicted(env: Env): boolean {
+  if ((env.TRUST_PROXY ?? "").trim() !== "0") return false;
+  const published = (env.DOCKER_PUBLISHED_HOST ?? "").trim().replace(/^\[(.*)\]$/, "$1");
+  return LOOPBACK.has(listenHost(env) ?? "") || LOOPBACK.has(published);
+}
+
+/**
  * Whether TRUST_PROXY says how the API is reached: a number of proxy hops, or
  * 0 when nothing sits in front of it. A production API needs this said, since
  * a proxy nobody declared makes every user share its address for the login limit.

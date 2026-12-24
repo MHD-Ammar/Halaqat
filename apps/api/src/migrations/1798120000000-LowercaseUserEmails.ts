@@ -31,7 +31,8 @@ export class LowercaseUserEmails1798120000000 implements MigrationInterface {
             const email = user.email.trim().toLowerCase();
             const duplicate = taken.has(email);
             taken.add(email);
-            const next = duplicate ? `duplicate-${user.id}-${email}` : email;
+            // Within the column's 255 characters; the id alone keeps it unique
+            const next = duplicate ? `duplicate-${user.id}-${email}`.slice(0, 255) : email;
             if (next !== user.email) changes.push({ id: user.id, email: next, duplicate });
         }
         // Rename the duplicates first, so a lowercased email never clashes with one still stored
