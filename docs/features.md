@@ -74,6 +74,16 @@ Code: `apps/api/src/parent-access` (`parent-access-rules.ts` holds the rules,
 unit-tested), `apps/web/src/app/[locale]/parent/[token]`,
 `apps/web/src/components/parents`.
 
+## Attendance by scanning cards
+
+An extra way to take attendance, for mosques that gave each student their
+login card. On the session screen the teacher opens "حضور بمسح البطاقات" and
+walks the circle; the camera reads one card after another (the card's QR code
+carries the student's username). On save, the scanned students are present
+and the others absent; a late or excused mark set by hand stays.
+
+Code: `apps/web/src/components/attendance`.
+
 ## Checks
 
 - Unit tests: `apps/api/test/unit` (`pnpm --filter @halaqat/api test`).
