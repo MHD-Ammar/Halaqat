@@ -2,7 +2,7 @@
 
 import { QuestCategory, QuestFrequency } from "@halaqat/types";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -34,15 +34,17 @@ import { Switch } from "@/components/ui/switch";
 import { useAdminQuests, useCreateQuest, useUpdateQuest, useDeleteQuest, type Quest } from "@/hooks/use-admin-gamification";
 import { useToast } from "@/hooks/use-toast";
 
+import { ConfigRowActions } from "./config-row-actions";
+
 const questSchema = z.object({
-  title: z.string().min(2, "Title is required"),
+  title: z.string().min(2, "required"),
   description: z.string().optional().nullable(),
   category: z.nativeEnum(QuestCategory),
   frequency: z.nativeEnum(QuestFrequency),
-  xpReward: z.number().min(0, "XP must be at least 0"),
-  icon: z.string().min(1, "Icon is required"),
+  xpReward: z.number().min(0, "minZero"),
+  icon: z.string().min(1, "required"),
   isActive: z.boolean(),
-  target: z.number().min(1, "Target must be at least 1"),
+  target: z.number().min(1, "minOne"),
   targetUnit: z.string().optional().nullable(),
 });
 
@@ -50,6 +52,8 @@ type QuestFormValues = z.infer<typeof questSchema>;
 
 export function QuestsTab() {
   const t = useTranslations("GamificationHub.quests");
+  const tCategory = useTranslations("QuestCategory");
+  const tFrequency = useTranslations("QuestFrequency");
   const { data: quests = [], isLoading } = useAdminQuests();
   const createQuest = useCreateQuest();
   const updateQuest = useUpdateQuest();
@@ -156,11 +160,11 @@ export function QuestsTab() {
     },
     {
       header: t("columns.category"),
-      cell: (row: Quest) => <Badge variant="outline">{row.category}</Badge>,
+      cell: (row: Quest) => <Badge variant="outline">{tCategory(row.category)}</Badge>,
     },
     {
       header: t("columns.frequency"),
-      cell: (row: Quest) => <Badge variant="secondary">{row.frequency}</Badge>,
+      cell: (row: Quest) => <Badge variant="secondary">{tFrequency(row.frequency)}</Badge>,
     },
     {
       header: t("columns.xp"),
@@ -178,26 +182,14 @@ export function QuestsTab() {
       header: t("columns.actions"),
       className: "w-[120px] text-right",
       cell: (row: Quest) => (
-        <div className="flex items-center justify-end gap-2">
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={() => handleOpenEdit(row)}
-          >
-            <Pencil className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="text-destructive hover:bg-destructive/10"
-            onClick={() => {
-              setQuestToDelete(row.id);
-              setDeleteDialogOpen(true);
-            }}
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
-        </div>
+        <ConfigRowActions
+          mosqueId={row.mosqueId}
+          onEdit={() => handleOpenEdit(row)}
+          onDelete={() => {
+            setQuestToDelete(row.id);
+            setDeleteDialogOpen(true);
+          }}
+        />
       ),
     },
   ];
@@ -270,7 +262,7 @@ export function QuestsTab() {
                       </FormControl>
                       <SelectContent>
                         {Object.values(QuestCategory).map((c) => (
-                          <SelectItem key={c} value={c}>{c}</SelectItem>
+                          <SelectItem key={c} value={c}>{tCategory(c)}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
@@ -292,7 +284,7 @@ export function QuestsTab() {
                       </FormControl>
                       <SelectContent>
                         {Object.values(QuestFrequency).map((f) => (
-                          <SelectItem key={f} value={f}>{f}</SelectItem>
+                          <SelectItem key={f} value={f}>{tFrequency(f)}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
@@ -341,7 +333,7 @@ export function QuestsTab() {
                 name="target"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Target (Steps)</FormLabel>
+                    <FormLabel>{t("form.target")}</FormLabel>
                     <FormControl>
                       <Input 
                         type="number" 
@@ -349,7 +341,7 @@ export function QuestsTab() {
                         onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : 1)} 
                       />
                     </FormControl>
-                    <FormDescription>For multi-step quests (e.g. 5 pages)</FormDescription>
+                    <FormDescription>{t("form.targetDesc")}</FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -359,11 +351,11 @@ export function QuestsTab() {
                 name="targetUnit"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Target Unit</FormLabel>
+                    <FormLabel>{t("form.targetUnit")}</FormLabel>
                     <FormControl>
-                      <Input placeholder="e.g. صفحات, مرات" {...field} value={field.value || ""} />
+                      <Input placeholder={t("form.targetUnitPlaceholder")} {...field} value={field.value || ""} />
                     </FormControl>
-                    <FormDescription>Displayed as &quot;current / target [unit]&quot;</FormDescription>
+                    <FormDescription>{t("form.targetUnitDesc")}</FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}

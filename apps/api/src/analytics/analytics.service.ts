@@ -6,7 +6,7 @@
  */
 
 import { AttendanceStatus } from "@halaqat/types";
-import { Injectable, ForbiddenException } from "@nestjs/common";
+import { Injectable, ForbiddenException, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository, MoreThanOrEqual, Between } from "typeorm";
 
@@ -396,17 +396,25 @@ export class AnalyticsService {
     mosqueId: string | undefined,
     from: Date,
     to: Date,
+    circleId?: string,
   ) {
-    // Get circles belonging to this teacher
+    // Get circles belonging to this teacher, or only the one asked for
     const where: Record<string, unknown> = { teacherId };
     if (mosqueId) {
       where.mosqueId = mosqueId;
+    }
+    if (circleId) {
+      where.id = circleId;
     }
 
     const teacherCircles = await this.circleRepository.find({
       where,
       relations: ["students"],
     });
+    // Another teacher's or another mosque's circle reads as not found
+    if (circleId && teacherCircles.length === 0) {
+      throw new NotFoundException("Circle not found");
+    }
 
     const circleIds = teacherCircles.map((c) => c.id);
     const studentIds = teacherCircles.flatMap(

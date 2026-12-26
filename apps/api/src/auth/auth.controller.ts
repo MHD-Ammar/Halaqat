@@ -4,7 +4,7 @@
  * Handles authentication endpoints: register, login, profile, and admin-only test.
  */
 
-import { UserRole } from "@halaqat/types";
+import { STREAK_BONUS_PAUSED, UserRole } from "@halaqat/types";
 import {
   Body,
   Controller,
@@ -22,6 +22,8 @@ import {
   ApiResponse,
   ApiTags,
 } from "@nestjs/swagger";
+import { Throttle, ThrottlerGuard } from "@nestjs/throttler";
+import { instanceToPlain } from "class-transformer";
 
 import { AuthService } from "./auth.service";
 import { CurrentUser } from "./decorators/current-user.decorator";
@@ -31,6 +33,8 @@ import { RegisterDto } from "./dto/register.dto";
 import { StudentLoginDto } from "./dto/student-login.dto";
 import { JwtAuthGuard } from "./guards/jwt-auth.guard";
 import { RolesGuard } from "./guards/roles.guard";
+import { loginThrottleLimit, signedInTracker, STUDENT_LOGIN_ADDRESS_FACTOR } from "../common/utils/http-config";
+import { streakShownToStudent } from "../daily-challenge/daily-streak";
 import { StudentsService } from "../students/students.service";
 import { ChangePasswordDto } from "../users/dto/change-password.dto";
 import { UpdateProfileDto } from "../users/dto/update-profile.dto";
@@ -50,6 +54,7 @@ export class AuthController {
    * POST /auth/register
    */
   @Post("register")
+  @UseGuards(ThrottlerGuard)
   @ApiOperation({
     summary: "Register new user",
     description: "Create a new user account",
@@ -80,6 +85,7 @@ export class AuthController {
    * POST /auth/login
    */
   @Post("login")
+  @UseGuards(ThrottlerGuard)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: "User login",
@@ -105,6 +111,8 @@ export class AuthController {
    * POST /auth/student/login
    */
   @Post("student/login")
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ address: { limit: () => loginThrottleLimit(process.env) * STUDENT_LOGIN_ADDRESS_FACTOR } })
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: "Student login",
@@ -138,7 +146,8 @@ export class AuthController {
   async getProfile(@CurrentUser() currentUser: any) {
     // Student profile — return gamification data directly
     if (currentUser.role === UserRole.STUDENT) {
-      const student = await this.studentsService.findOne(currentUser.id);
+      const student = await this.studentsService.findByIdForAuth(currentUser.id);
+      if (!student) throw new UnauthorizedException("Student not found");
       return {
         message: "Profile retrieved successfully",
         user: {
@@ -148,8 +157,9 @@ export class AuthController {
           username: student.username,
           totalXp: student.totalXp,
           currentLevel: student.currentLevel,
-          currentStreak: student.currentStreak,
-          maxStreak: student.maxStreak,
+          // The same streak the dashboard shows (shields and resets included)
+          currentStreak: await streakShownToStudent(this.studentsService.getRepository().manager, student),
+          maxStreak: STREAK_BONUS_PAUSED ? 0 : student.maxStreak,
           mosqueId: student.mosqueId,
         },
       };
@@ -158,7 +168,9 @@ export class AuthController {
     const user = await this.usersService.findProfile(currentUser.id);
     return {
       message: "Profile retrieved successfully",
-      user,
+      // Plain object without the password hash (isPlatformOwner tells the
+      // web app to show the mosque requests to approve)
+      user: user ? instanceToPlain(user) : user,
     };
   }
 
@@ -196,7 +208,9 @@ export class AuthController {
    * POST /auth/change-password
    */
   @Post("change-password")
-  @UseGuards(JwtAuthGuard)
+  // Checking the current password is limited per account, like logins
+  @UseGuards(JwtAuthGuard, ThrottlerGuard)
+  @Throttle({ default: { getTracker: (req: Record<string, unknown>) => signedInTracker(req.user) } })
   @HttpCode(HttpStatus.OK)
   @ApiBearerAuth("JWT-auth")
   @ApiOperation({

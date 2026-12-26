@@ -8,7 +8,7 @@
  */
 
 import { Search, BookOpen, CalendarDays } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState , useEffect } from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -42,6 +42,7 @@ export default function ExamsPage() {
   const debouncedSearch = useDebounce(searchTerm, 500); // We'll need useDebounce
 
   const t = useTranslations("Exams");
+  const locale = useLocale();
 
   // Backend Search
   const { data: searchResults, isLoading: isSearchLoading } = useSearchStudentsForExam(debouncedSearch);
@@ -151,19 +152,22 @@ export default function ExamsPage() {
                     <CardHeader className="pb-2">
                       <div className="flex justify-between items-start">
                         <CardTitle className="text-base font-medium truncate">
-                            {exam.studentId /* We need student name here, assuming relation populated */}
+                          {exam.student?.name ?? t("unknownStudent")}
                         </CardTitle>
                         <Badge variant={exam.passed ? "default" : "destructive"} className={`text-xs ${exam.passed ? "bg-green-600 hover:bg-green-700" : ""}`}>
-                           {exam.score}/100
+                          {exam.score ?? 0}/100
                         </Badge>
                       </div>
                       <CardDescription className="text-xs">
-                         {new Date(exam.date).toLocaleDateString()}
+                        {new Date(exam.date).toLocaleDateString(locale)}
                       </CardDescription>
                     </CardHeader>
                     <CardContent className="pt-2 text-sm text-muted-foreground">
-                      {/* We'll show tested parts if available, otherwise just notes or ID */}
-                       Exam for Student {exam.studentId.slice(0, 8)}...
+                      {exam.examiner?.fullName && (
+                        <span>
+                          {t("examiner")}: {exam.examiner.fullName}
+                        </span>
+                      )}
                     </CardContent>
                   </Card>
                 </Link>

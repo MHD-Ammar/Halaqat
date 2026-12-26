@@ -1,0 +1,130 @@
+# Halaqat design rules
+
+This file is binding. Every new or changed screen follows it. To change a rule,
+change this file first (in its own commit, with the reason), then the screens.
+The product reference (what to build, and why) is the reference Doc linked in
+`.claude/CLAUDE.md`; this file says how it looks and reads.
+
+## 1. Principles
+
+1. **One question per screen.** Each screen answers one question for its role
+   and has one main action. If a screen needs explaining, the screen is wrong.
+2. **Arabic first.** RTL, Arabic copy, Arabic layout. English is a translation,
+   never the other way round.
+3. **The teacher's hand is busy.** Teacher screens work with one thumb on a
+   phone, during the circle, in three taps or fewer per student.
+4. **Calm, not loud.** No countdowns, no "you'll lose it", no fear messages, no
+   flashing. Celebrate with the teacher's word and a map turning green.
+5. **Respect for the Quran.** No ads, animations, game words ("boss", "loot",
+   battle language) or rewards drawn on top of mushaf pages or verses.
+6. **Fast on a weak network.** The main screen of each role opens in under two
+   seconds on a mid-range phone. Show the shell first, then the data.
+
+## 2. Each role's main screen
+
+| Role | The question it answers | Rules |
+| --- | --- | --- |
+| Student (8 to 15) | "What do I do today, and how far am I?" | Three cards at most on the home page (today's lesson and review, the student's map, the circle's goal); everything else lives one tap away. Big targets, few words, big numbers. |
+| Teacher | "Who is next, and what do they recite?" | Attendance, recitation with a grade, next: three taps. The next lesson and the due review are shown before the teacher asks. No required text fields. |
+| Examiner | "What do I ask, and where was the mistake?" | The mushaf is the screen. Tapping a word marks the mistake. The score is worked out by the server. |
+| Supervisor | "Who is falling behind?" | A short list of alerts with a suggested step each, not a wall of numbers. |
+| Parent | "Is my child doing well?" | One page, no account: attendance in words, pages, what's next, the teacher's note. No terms like XP or level. |
+| Admin | "Is the mosque set up and running?" | Lists with search, one primary action per list, settings with safe defaults. |
+
+## 3. Colors
+
+Use the tokens, never raw Tailwind colors like `bg-red-500` in new code. The
+tokens live in `apps/web/src/app/globals.css` (light and dark) and
+`apps/web/tailwind.config.js`.
+
+| Token | Use |
+| --- | --- |
+| `primary` (emerald) | The main action, links, active states, progress |
+| `success` | Done, memorized, present |
+| `attention` (calm orange) | Needs a look soon: a page "calling" for review, late, a waiting request |
+| `info` (sky) | Review, neutral information |
+| `destructive` (red) | Only for deleting and errors. **Never shown to a student about their own progress.** |
+| `muted` / `muted-foreground` | Secondary text, empty states, quiet backgrounds |
+| `accent` | Soft highlighted backgrounds |
+
+Weakness is shown in `attention` with a kind word ("يناديك للمراجعة"), never in
+red and never as a loss.
+
+## 4. Type, shape and spacing
+
+- **Font:** Cairo for Arabic (`font-cairo`, set in the locale layout), Uthmanic
+  Hafs only for Quran text. Geist for English.
+- **Sizes:** body `text-sm` on staff screens and `text-base` on student and
+  parent screens; page titles `text-2xl font-bold`; big numbers `text-2xl` to
+  `text-3xl font-bold`.
+- **Radius:** `--radius` (0.625rem) for inputs and buttons; cards `rounded-lg`
+  on staff screens, `rounded-2xl`/`rounded-3xl` on student screens.
+- **Touch targets:** the main action of a student, teacher or parent phone
+  screen is 44 to 48px tall (`h-11`/`h-12`). Other buttons keep the kit's
+  default (`h-9`) until the design pass raises the kit itself; don't go below it.
+- **Spacing:** pages `p-4 md:p-6`; stacks `space-y-4`/`space-y-6`; cards
+  `p-4`.
+- **Icons:** lucide-react, `h-4 w-4` inline, `h-5 w-5` in card titles.
+
+## 5. RTL
+
+- Use logical classes only: `ms-*`/`me-*`, `ps-*`/`pe-*`, `start-*`/`end-*`,
+  `text-start`/`text-end`. Not `ml-*`, `mr-*`, `left-*`, `right-*`.
+- Arrows and chevrons that mean "back" or "next" get `rtl:rotate-180`.
+- Numbers, codes, usernames, emails and phones sit in `dir="ltr"` spans.
+
+## 6. Components
+
+- Build from `apps/web/src/components/ui` (shadcn: Button, Card, Dialog, Sheet,
+  Select, Tabs, Input, Textarea, Progress, Skeleton, ConfirmationDialog,
+  Toast). Don't add a second component library.
+- A destructive or irreversible action always goes through
+  `ConfirmationDialog` with the thing's name in the text.
+- Lists: a Skeleton while loading, an empty state that says what to do first,
+  and an error state with a retry. Never a blank area.
+- Phone sheets (`Sheet side="bottom"`) for per-student actions in the circle;
+  dialogs for forms on desktop.
+- One feature, one folder: `components/<feature>/` (for example `plans/`,
+  `parents/`, `students/`), with hooks in `hooks/use-<feature>.ts`.
+
+## 7. Copy (Arabic and English)
+
+- **Arabic UI copy is simple formal Arabic (فصحى مبسطة)**, short and kind,
+  the same register as the rest of the app. Not dialect.
+- Say "مسجد" (not "جامع"), "حلقة", "أستاذ", "طالب", "ولي الأمر", "تسميع",
+  "حفظ جديد", "مراجعة", "ثبات".
+- Buttons start with a verb: "احفظ الخطة", "أرسل الطلب".
+- Every string lives in both `messages/ar.json` and `messages/en.json`; no
+  hard-coded text and no fallbacks in code. Arabic plurals use ICU `plural`
+  with `one`, `two`, `few`, `many`, `other`.
+- Errors from the API arrive in Arabic (`common/errors/error-messages.ts`);
+  each new API message gets its Arabic line there.
+
+## 8. Motivation (what we show students)
+
+- One earning source (XP from what the teacher witnessed), shown as a level
+  that never goes down and a store balance.
+- No luck: no mystery boxes, no wheels, no random XP. A gift shows its content
+  before it opens.
+- Cooperation first: the circle's goal before individual rankings; a ranking
+  never shows its bottom places.
+- No streak that breaks: a weekly commitment that starts fresh each Saturday,
+  with rest days the teacher declares.
+- No reward for just opening the app.
+
+## 9. Notifications
+
+- Student: at most one a day. Parent: one a week, plus exam results. Teacher:
+  the session reminder.
+- None between 9 pm and 7 am in the mosque's time zone.
+
+## 10. Checking a screen
+
+Before a screen counts as done:
+
+- [ ] It answers its role's question on a 390x844 phone without scrolling for
+      the main action.
+- [ ] Arabic, RTL, with no English text showing.
+- [ ] Loading, empty and error states are there.
+- [ ] Tokens only; no red shown to a student about their progress.
+- [ ] A browser check covers it, with a screenshot (`apps/web/e2e`).

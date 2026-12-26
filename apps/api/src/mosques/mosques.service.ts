@@ -4,11 +4,18 @@
  * Handles mosque lookup and validation for multi-tenancy.
  */
 
+import { randomInt } from "crypto";
+
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Repository } from "typeorm";
+import { EntityManager, Repository } from "typeorm";
+
 
 import { Mosque } from "./entities/mosque.entity";
+import { applyMosqueDefaults, ensurePlatformDefaults } from "./mosque-defaults";
+import { isUniqueViolation } from "../common/utils/unique-violation";
+
+const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O, 1/I
 
 @Injectable()
 export class MosquesService {
@@ -78,4 +85,37 @@ export class MosquesService {
     
     return this.mosqueRepository.save(mosque);
   }
+
+  /**
+   * Create a mosque with a fresh invite code and its starter defaults (point
+   * rules, store) in one transaction. `alsoInside` runs in the same transaction
+   * (for example to add the first admin), so if it fails no mosque is left.
+   */
+  async create(
+    name: string,
+    alsoInside?: (manager: EntityManager, mosque: Mosque) => Promise<void>,
+  ): Promise<Mosque> {
+    // A random code can clash with an existing one (unique index): try a new one.
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.mosqueRepository.manager.transaction(async (manager) => {
+          const mosque = await manager.save(manager.create(Mosque, { name, code: randomMosqueCode() }));
+          await ensurePlatformDefaults(manager);
+          await applyMosqueDefaults(manager, mosque.id);
+          if (alsoInside) await alsoInside(manager, mosque);
+          return manager.findOneByOrFail(Mosque, { id: mosque.id });
+        });
+      } catch (error) {
+        if (attempt >= 10 || !isMosqueCodeClash(error)) throw error;
+      }
+    }
+  }
+}
+
+function randomMosqueCode(): string {
+  return Array.from({ length: 6 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join("");
+}
+
+function isMosqueCodeClash(error: unknown): boolean {
+  return isUniqueViolation(error, "mosque", "code");
 }

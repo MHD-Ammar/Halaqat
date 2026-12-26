@@ -1,3 +1,5 @@
+import { STREAK_BONUS_PAUSED } from "@halaqat/types";
+
 export const STREAK_MULTIPLIER_TIERS = [
   { minDays: 3, multiplier: 1.2, label: '1.2x', labelAr: '١.٢×' },
   { minDays: 7, multiplier: 1.5, label: '1.5x', labelAr: '١.٥×' },
@@ -31,4 +33,12 @@ export function getNextMultiplierTier(streakDays: number): { daysNeeded: number;
     }
   }
   return null; // Already at max tier
+}
+
+// The switch lives in @halaqat/types so the web app follows it too
+export { STREAK_BONUS_PAUSED };
+
+/** The streak bonus that applies to XP now: none while the streak is paused. */
+export function streakBonusFor(streakDays: number): ReturnType<typeof getStreakMultiplier> {
+  return getStreakMultiplier(STREAK_BONUS_PAUSED ? 0 : streakDays);
 }

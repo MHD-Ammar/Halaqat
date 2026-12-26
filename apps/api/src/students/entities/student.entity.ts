@@ -109,13 +109,6 @@ export class Student extends BaseEntity {
   @Column({ name: "last_login_at", type: "timestamp", nullable: true })
   lastLoginAt!: Date | null;
 
-  /**
-   * Timestamp for when the student last claimed the daily login bonus
-   * Distinct from lastLoginAt which updates on every session
-   */
-  @Column({ name: "last_login_bonus_at", type: "timestamp", nullable: true })
-  lastLoginBonusAt?: Date | null;
-
   // ── Gamification ───────────────────────────────────────────────
 
   /**
@@ -151,6 +144,14 @@ export class Student extends BaseEntity {
   /** Number of streak shields the student currently owns (max 3) */
   @Column({ name: 'streak_shields', type: 'int', default: 1 })
   streakShields!: number;
+
+  /**
+   * When an admin last reset the streaks: daily-challenge submissions made
+   * before it no longer count toward a streak, in any campaign. A plain
+   * timestamp like created_at, so the two compare as written.
+   */
+  @Column({ name: 'streak_reset_at', type: 'timestamp', nullable: true })
+  streakResetAt!: Date | null;
 
   /** Date when the last streak shield was auto-consumed */
   @Column({ name: 'last_shield_used_at', type: 'timestamp', nullable: true })

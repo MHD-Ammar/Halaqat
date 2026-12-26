@@ -1,16 +1,36 @@
-import { StoreItemType } from "@halaqat/types";
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { SELLABLE_STORE_ITEM_TYPES, STREAK_BONUS_PAUSED, StoreItemType, clashesWithLevelTitle } from "@halaqat/types";
+import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Repository } from "typeorm";
+import { IsNull, Repository } from "typeorm";
 
-import { Achievement } from "./entities/achievement.entity";
+import { awardXp } from "./award-xp";
+import { Achievement, AchievementCriteriaType } from "./entities/achievement.entity";
 import { EventQuest } from "./entities/event-quest.entity";
-import { MilestoneReward } from "./entities/milestone-reward.entity";
+import { MilestoneReward, RewardType } from "./entities/milestone-reward.entity";
 import { SeasonalEvent } from "./entities/seasonal-event.entity";
 import { StoreItem } from "./entities/store-item.entity";
 import { StorePurchase } from "./entities/store-purchase.entity";
+import { STREAK_BADGES_PAUSED_MESSAGE } from "./streak-shields";
+import { Circle } from "../circles/entities/circle.entity";
+import { writableFields } from "../common/utils/writable-fields";
 import { Quest } from "../quests/entities/quest.entity";
-import { Student } from "../students/entities/student.entity";
+
+/**
+ * A title reward (store item or milestone) must not reuse a level title: the
+ * next level-up would treat it as a level title and replace it.
+ */
+function assertNotLevelTitle(type: string | undefined, rewardValue: string | undefined) {
+  if ((type === StoreItemType.TITLE || type === RewardType.TITLE) && clashesWithLevelTitle(rewardValue)) {
+    throw new BadRequestException("This title is already a level title; choose another name");
+  }
+}
+
+/** No new streak badge while the streak is paused: nobody could earn it. */
+function assertStreakBadgesOpen(criteriaType: string | undefined) {
+  if (criteriaType === AchievementCriteriaType.STREAK_DAYS && STREAK_BONUS_PAUSED) {
+    throw new BadRequestException(STREAK_BADGES_PAUSED_MESSAGE);
+  }
+}
 
 @Injectable()
 export class AdminGamificationService {
@@ -29,109 +49,143 @@ export class AdminGamificationService {
     private readonly eventQuestRepo: Repository<EventQuest>,
     @InjectRepository(StorePurchase)
     private readonly purchaseRepo: Repository<StorePurchase>,
-    @InjectRepository(Student)
-    private readonly studentRepo: Repository<Student>,
+    @InjectRepository(Circle)
+    private readonly circleRepo: Repository<Circle>,
   ) {}
 
   // --- Quests ---
-  async getQuests() {
+  async getQuests(mosqueId: string) {
+    // Platform defaults (mosque_id IS NULL) + this mosque's own quests.
     return this.questRepo.find({
+      where: [{ mosqueId: IsNull() }, { mosqueId }],
       order: { createdAt: "DESC" },
     });
   }
 
-  async createQuest(data: Partial<Quest>) {
-    const quest = this.questRepo.create(data);
+  /** A quest may only target a circle of the admin's own mosque. */
+  private async assertOwnCircle(circleId: string | null | undefined, mosqueId: string) {
+    if (!circleId) return;
+    const exists = await this.circleRepo.exists({ where: { id: circleId, mosqueId } });
+    if (!exists) throw new NotFoundException(`Circle with ID ${circleId} not found`);
+  }
+
+  async createQuest(mosqueId: string, data: Partial<Quest>) {
+    await this.assertOwnCircle(data.circleId, mosqueId);
+    const quest = this.questRepo.create({ ...writableFields(data, ["circle"]), mosqueId });
     return this.questRepo.save(quest);
   }
 
-  async updateQuest(id: string, data: Partial<Quest>) {
-    const quest = await this.questRepo.findOne({ where: { id } });
+  async updateQuest(id: string, mosqueId: string, data: Partial<Quest>) {
+    // Admins can only edit their own mosque's quests, not platform defaults.
+    const quest = await this.questRepo.findOne({ where: { id, mosqueId } });
     if (!quest) throw new NotFoundException(`Quest with ID ${id} not found`);
-    Object.assign(quest, data);
+    await this.assertOwnCircle(data.circleId, mosqueId);
+    Object.assign(quest, writableFields(data, ["circle"]));
     return this.questRepo.save(quest);
   }
 
-  async deleteQuest(id: string) {
-    const result = await this.questRepo.delete(id);
+  async deleteQuest(id: string, mosqueId: string) {
+    const result = await this.questRepo.softDelete({ id, mosqueId });
     if (result.affected === 0) {
       throw new NotFoundException(`Quest with ID ${id} not found`);
     }
   }
 
   // --- Milestones ---
-  async getMilestones() {
+  async getMilestones(mosqueId: string) {
+    // Platform defaults (mosque_id IS NULL) + this mosque's own milestones.
     return this.milestoneRepo.find({
+      where: [{ mosqueId: IsNull() }, { mosqueId }],
       order: { targetLevel: "ASC" },
     });
   }
 
-  async createMilestone(data: Partial<MilestoneReward>) {
-    const milestone = this.milestoneRepo.create(data);
+  async createMilestone(mosqueId: string, data: Partial<MilestoneReward>) {
+    const milestone = this.milestoneRepo.create({ ...writableFields(data), mosqueId });
+    assertNotLevelTitle(milestone.rewardType, milestone.rewardValue);
     return this.milestoneRepo.save(milestone);
   }
 
-  async updateMilestone(id: string, data: Partial<MilestoneReward>) {
-    const milestone = await this.milestoneRepo.findOne({ where: { id } });
+  async updateMilestone(id: string, mosqueId: string, data: Partial<MilestoneReward>) {
+    // Admins can only edit their own mosque's milestones, not platform defaults.
+    const milestone = await this.milestoneRepo.findOne({ where: { id, mosqueId } });
     if (!milestone) throw new NotFoundException(`Milestone with ID ${id} not found`);
-    Object.assign(milestone, data);
+    const before = `${milestone.rewardType}|${milestone.rewardValue}`;
+    Object.assign(milestone, writableFields(data));
+    // Only a changed reward is checked, so an older reward stays editable
+    if (`${milestone.rewardType}|${milestone.rewardValue}` !== before) {
+      assertNotLevelTitle(milestone.rewardType, milestone.rewardValue);
+    }
     return this.milestoneRepo.save(milestone);
   }
 
-  async deleteMilestone(id: string) {
-    const result = await this.milestoneRepo.delete(id);
+  async deleteMilestone(id: string, mosqueId: string) {
+    const result = await this.milestoneRepo.softDelete({ id, mosqueId });
     if (result.affected === 0) {
       throw new NotFoundException(`Milestone with ID ${id} not found`);
     }
   }
 
   // --- Achievements ---
-  async getAchievements() {
+  async getAchievements(mosqueId: string) {
+    // Platform defaults (mosque_id IS NULL) + this mosque's own achievements.
     return this.achievementRepo.find({
+      where: [{ mosqueId: IsNull() }, { mosqueId }],
       order: { createdAt: "DESC" },
     });
   }
 
-  async createAchievement(data: Partial<Achievement>) {
-    const achievement = this.achievementRepo.create(data);
+  async createAchievement(mosqueId: string, data: Partial<Achievement>) {
+    const achievement = this.achievementRepo.create({ ...writableFields(data), mosqueId });
+    assertStreakBadgesOpen(achievement.criteriaType);
     return this.achievementRepo.save(achievement);
   }
 
-  async updateAchievement(id: string, data: Partial<Achievement>) {
-    const achievement = await this.achievementRepo.findOne({ where: { id } });
+  async updateAchievement(id: string, mosqueId: string, data: Partial<Achievement>) {
+    // Admins can only edit their own mosque's achievements, not platform defaults.
+    const achievement = await this.achievementRepo.findOne({ where: { id, mosqueId } });
     if (!achievement) throw new NotFoundException(`Achievement with ID ${id} not found`);
-    Object.assign(achievement, data);
+    const before = achievement.criteriaType;
+    Object.assign(achievement, writableFields(data));
+    if (achievement.criteriaType !== before) assertStreakBadgesOpen(achievement.criteriaType);
     return this.achievementRepo.save(achievement);
   }
 
-  async deleteAchievement(id: string) {
-    const result = await this.achievementRepo.delete(id);
+  async deleteAchievement(id: string, mosqueId: string) {
+    const result = await this.achievementRepo.softDelete({ id, mosqueId });
     if (result.affected === 0) {
       throw new NotFoundException(`Achievement with ID ${id} not found`);
     }
   }
 
   // --- Store Items ---
-  async getStoreItems() {
-    return this.storeItemRepo.find({
+  async getStoreItems(mosqueId: string) {
+    const items = await this.storeItemRepo.find({
+      where: { mosqueId },
       order: { xpCost: "ASC" },
     });
+    // Kinds no longer sold (an old shield left over) aren't part of the store
+    return items.filter((item) => SELLABLE_STORE_ITEM_TYPES.includes(item.type));
   }
 
   async createStoreItem(mosqueId: string, data: Partial<StoreItem>) {
-    const item = this.storeItemRepo.create({ ...data, mosqueId });
+    const item = this.storeItemRepo.create({ ...writableFields(data), mosqueId });
+    assertNotLevelTitle(item.type, item.rewardValue);
     return this.storeItemRepo.save(item);
   }
 
   async updateStoreItem(id: string, mosqueId: string, data: Partial<StoreItem>) {
     const item = await this.storeItemRepo.findOne({ where: { id, mosqueId } });
     if (!item) throw new NotFoundException(`Store item with ID ${id} not found`);
-    Object.assign(item, data);
+    const before = `${item.type}|${item.rewardValue}`;
+    Object.assign(item, writableFields(data));
+    // Only a changed reward is checked, so an older item stays editable
+    if (`${item.type}|${item.rewardValue}` !== before) assertNotLevelTitle(item.type, item.rewardValue);
     return this.storeItemRepo.save(item);
   }
 
   async deleteStoreItem(id: string, mosqueId: string) {
-    const result = await this.storeItemRepo.delete({ id, mosqueId });
+    const result = await this.storeItemRepo.softDelete({ id, mosqueId });
     if (result.affected === 0) {
       throw new NotFoundException(`Store item with ID ${id} not found`);
     }
@@ -153,41 +207,60 @@ export class AdminGamificationService {
   }
 
   async createEvent(mosqueId: string, data: Partial<SeasonalEvent>) {
-    const event = this.eventRepo.create({ ...data, mosqueId });
+    const event = this.eventRepo.create({ ...writableFields(data), mosqueId });
     return this.eventRepo.save(event);
   }
 
   async updateEvent(id: string, mosqueId: string, data: Partial<SeasonalEvent>) {
     const event = await this.eventRepo.findOne({ where: { id, mosqueId } });
     if (!event) throw new NotFoundException(`Event with ID ${id} not found`);
-    Object.assign(event, data);
+    Object.assign(event, writableFields(data));
     return this.eventRepo.save(event);
   }
 
   async deleteEvent(id: string, mosqueId: string) {
-    const result = await this.eventRepo.delete({ id, mosqueId });
+    const result = await this.eventRepo.softDelete({ id, mosqueId });
     if (result.affected === 0) {
       throw new NotFoundException(`Event with ID ${id} not found`);
     }
   }
 
-  async addQuestToEvent(eventId: string, questId: string, bonusXp: number = 0) {
+  /** Throws unless the event belongs to the admin's mosque. */
+  private async assertOwnEvent(eventId: string, mosqueId: string) {
+    const exists = await this.eventRepo.exists({ where: { id: eventId, mosqueId } });
+    if (!exists) throw new NotFoundException(`Event with ID ${eventId} not found`);
+  }
+
+  async addQuestToEvent(eventId: string, mosqueId: string, questId: string, bonusXp: number = 0) {
+    await this.assertOwnEvent(eventId, mosqueId);
+    // Only quests this mosque can see: platform defaults or its own.
+    const questVisible = await this.questRepo.exists({
+      where: [
+        { id: questId, mosqueId: IsNull() },
+        { id: questId, mosqueId },
+      ],
+    });
+    if (!questVisible) throw new NotFoundException(`Quest with ID ${questId} not found`);
     const eventQuest = this.eventQuestRepo.create({ eventId, questId, bonusXp });
     return this.eventQuestRepo.save(eventQuest);
   }
 
-  async removeQuestFromEvent(eventId: string, questId: string) {
+  async removeQuestFromEvent(eventId: string, mosqueId: string, questId: string) {
+    await this.assertOwnEvent(eventId, mosqueId);
     const result = await this.eventQuestRepo.delete({ eventId, questId });
     if (result.affected === 0) {
       throw new NotFoundException(`Quest ${questId} not found in event ${eventId}`);
     }
   }
 
-  async getEventQuests(eventId: string) {
-    return this.eventQuestRepo.find({
+  async getEventQuests(eventId: string, mosqueId: string) {
+    await this.assertOwnEvent(eventId, mosqueId);
+    const links = await this.eventQuestRepo.find({
       where: { eventId },
       relations: ["quest"],
     });
+    // A deleted quest loads as null; its link stays for the history only
+    return links.filter((link) => link.quest);
   }
 
   // --- Store Fulfillments ---
@@ -199,9 +272,12 @@ export class AdminGamificationService {
       },
       relations: ["item", "student"],
       order: { purchasedAt: "ASC" },
+      // A deleted store item still has purchases to hand over or cancel
+      withDeleted: true,
     });
 
-    return purchases.map((p) => ({
+    // withDeleted also brings back removed students; their prizes are not handed over
+    return purchases.filter((p) => !p.student.deletedAt).map((p) => ({
       id: p.id,
       studentName: p.student.name,
       studentId: p.studentId,
@@ -219,31 +295,37 @@ export class AdminGamificationService {
     status: "fulfilled" | "cancelled",
     notes?: string,
   ) {
-    const purchase = await this.purchaseRepo.findOne({
-      where: { id },
-      relations: ["item"],
-    });
-    if (!purchase) throw new NotFoundException("Purchase not found");
-    if (purchase.item.mosqueId !== mosqueId)
-      throw new NotFoundException("Purchase not found");
-
-    purchase.fulfillmentStatus = status;
-    purchase.fulfillmentNotes = notes ?? null;
-    if (status === "fulfilled") {
-      purchase.fulfilledAt = new Date();
-    }
-
-    // If cancelled, refund XP
-    if (status === "cancelled") {
-      const student = await this.studentRepo.findOne({
-        where: { id: purchase.studentId },
+    return this.purchaseRepo.manager.transaction(async (manager) => {
+      // Lock the purchase so two cancels at the same time cannot both refund
+      const purchase = await manager.findOne(StorePurchase, {
+        where: { id },
+        lock: { mode: "pessimistic_write" },
       });
-      if (student) {
-        student.totalXp += purchase.xpSpent;
-        await this.studentRepo.save(student);
-      }
-    }
+      if (!purchase) throw new NotFoundException("Purchase not found");
+      const item = await manager.findOne(StoreItem, { where: { id: purchase.itemId }, withDeleted: true });
+      if (item?.mosqueId !== mosqueId) throw new NotFoundException("Purchase not found");
 
-    return this.purchaseRepo.save(purchase);
+      // A purchase is handled once: handed over or cancelled. So the XP is
+      // refunded once, and never for a prize that was already handed over.
+      if (purchase.fulfillmentStatus !== "pending") {
+        throw new BadRequestException("This purchase was already handled");
+      }
+      if (status === "cancelled") {
+        // The refund counts as earned XP, so it can raise the level (levels
+        // never go down, so spending never lowered it in the first place).
+        await awardXp(manager, purchase.studentId, purchase.xpSpent);
+        // The unit goes back on the shelf for another student
+        if (item.stock !== null) {
+          await manager.increment(StoreItem, { id: item.id }, "stock", 1);
+        }
+      }
+
+      purchase.fulfillmentStatus = status;
+      purchase.fulfillmentNotes = notes ?? null;
+      if (status === "fulfilled") {
+        purchase.fulfilledAt = new Date();
+      }
+      return manager.save(purchase);
+    });
   }
 }

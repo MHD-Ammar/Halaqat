@@ -1,0 +1,108 @@
+import { expect, test } from "@playwright/test";
+
+import { ar, DEMO_STUDENT_ID, shot, staffLogin, watchForErrors } from "./helpers";
+
+test.describe("admin", () => {
+  test("imports a class list pasted from Excel and gets login cards", async ({ page }) => {
+    const problems = watchForErrors(page);
+    await staffLogin(page, "admin@halaqat.test");
+    await page.goto("/ar/students");
+    await page.getByRole("button", { name: ar.StudentImport.open }).click();
+    await page.getByLabel(ar.StudentImport.circle).click();
+    await page.getByRole("option").first().click();
+    await page
+      .getByPlaceholder(ar.StudentImport.pastePlaceholder)
+      .fill("اسم الطالب\tاسم ولي الأمر\tهاتف ولي الأمر\nطالب من المتصفح\tولي أمره\t0999 333 444");
+    await page.getByRole("button", { name: ar.StudentImport.readPasted }).click();
+    await expect(page.getByRole("cell", { name: "طالب من المتصفح" })).toBeVisible();
+    await shot(page, "10-admin-import-preview");
+    await page.getByRole("button", { name: /أضف/ }).click();
+    await expect(page.getByText(ar.StudentImport.passwordsOnce)).toBeVisible();
+    await shot(page, "11-admin-import-done");
+    await page.getByRole("button", { name: ar.StudentImport.printCards }).click();
+    const cards = page.locator("#login-cards");
+    await expect(cards.getByText("طالب من المتصفح")).toBeVisible();
+    await expect(cards.locator("img").first()).toBeVisible();
+    await shot(page, "11b-admin-login-cards");
+    // The close button works (the cards aren't stuck behind the import dialog)
+    await cards.getByRole("button", { name: ar.StudentImport.closeCards }).click();
+    await expect(cards).toHaveCount(0);
+    expect(problems).toEqual([]);
+  });
+
+  test("sees a student's memorization plan and can edit it", async ({ page }) => {
+    const problems = watchForErrors(page);
+    await staffLogin(page, "admin@halaqat.test");
+    await page.goto(`/ar/students/${DEMO_STUDENT_ID}`);
+    await expect(page.getByText(ar.Plan.title)).toBeVisible();
+    await expect(page.getByText(`${ar.Plan.lesson}:`)).toBeVisible();
+    await shot(page, "12-admin-student-plan");
+    await page.getByRole("button", { name: ar.Plan.edit }).click();
+    await expect(page.getByLabel(ar.Plan.startPage)).toHaveValue(/\d+/);
+    await shot(page, "13-admin-plan-dialog");
+    await page.getByRole("button", { name: ar.Common.save }).click();
+    await expect(page.getByText(ar.Plan.saved).first()).toBeVisible();
+    expect(problems).toEqual([]);
+  });
+
+  test("approves the mosque that signed up from the web", async ({ page }) => {
+    const problems = watchForErrors(page);
+    await staffLogin(page, "admin@halaqat.test");
+    await page.goto("/ar/platform/mosque-requests");
+    await expect(page.getByText(ar.MosqueRequests.title).first()).toBeVisible();
+    await shot(page, "14-owner-mosque-requests");
+    const card = page.locator("div", { hasText: "جامع التجربة" }).filter({ has: page.getByRole("button", { name: ar.MosqueRequests.approve }) }).last();
+    if (await card.count()) {
+      await card.getByRole("button", { name: ar.MosqueRequests.approve }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: ar.MosqueRequests.approve }).click();
+      await expect(page.getByText(ar.MosqueRequests.approved).first()).toBeVisible();
+      await shot(page, "15-owner-mosque-approved");
+    }
+    expect(problems).toEqual([]);
+  });
+});
+
+test.describe("teacher on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test("sees each student's next lesson in the session and fills it in one tap", async ({ page }) => {
+    const problems = watchForErrors(page);
+    await staffLogin(page, "teacher@halaqat.test");
+    await page.goto("/ar/my-circle");
+    const start = page.getByRole("button", { name: ar.DailySession.startAction });
+    if (await start.isVisible().catch(() => false)) await start.click();
+    await expect(page.getByText(`${ar.Plan.lesson}:`).first()).toBeVisible();
+    await shot(page, "20-teacher-session-with-plan");
+
+    await page.getByText(`${ar.Plan.lesson}:`).first().click();
+    const useLesson = page.getByRole("button", { name: ar.Plan.useLesson });
+    await expect(useLesson).toBeVisible();
+    await shot(page, "21-teacher-student-sheet");
+    await useLesson.click();
+    await expect(page.locator("#startPage")).toHaveValue(/\d+/);
+    await shot(page, "22-teacher-lesson-filled");
+    expect(problems).toEqual([]);
+  });
+
+  test("can take attendance by scanning the students' cards", async ({ page }) => {
+    const problems = watchForErrors(page);
+    await staffLogin(page, "teacher@halaqat.test");
+    await page.goto("/ar/my-circle");
+    await page.getByRole("button", { name: ar.QrAttendance.open }).click();
+    await expect(page.getByText(ar.QrAttendance.title)).toBeVisible();
+    // The headless browser has no camera, so the sheet says how to go on
+    await expect(page.getByText(ar.QrAttendance.noCamera)).toBeVisible();
+    await shot(page, "23-teacher-scan-cards");
+    expect(problems).toEqual([]);
+  });
+});
+
+test("a supervisor reads the plan without an edit button", async ({ page }) => {
+  const problems = watchForErrors(page);
+  await staffLogin(page, "supervisor@halaqat.test");
+  await page.goto(`/ar/students/${DEMO_STUDENT_ID}`);
+  await expect(page.getByText(ar.Plan.title)).toBeVisible();
+  await expect(page.getByRole("button", { name: ar.Plan.edit })).toHaveCount(0);
+  await shot(page, "30-supervisor-student-plan");
+  expect(problems).toEqual([]);
+});

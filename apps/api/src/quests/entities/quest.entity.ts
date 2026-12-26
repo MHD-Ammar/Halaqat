@@ -12,6 +12,7 @@ import { Entity, Column, Index, OneToMany, ManyToOne, JoinColumn } from "typeorm
 import { QuestCompletion } from "./quest-completion.entity";
 import { Circle } from "../../circles/entities/circle.entity";
 import { BaseEntity } from "../../common/entities/base.entity";
+import { Mosque } from "../../mosques/entities/mosque.entity";
 
 @Entity("quest")
 export class Quest extends BaseEntity {
@@ -63,6 +64,16 @@ export class Quest extends BaseEntity {
   @Column({ name: "circle_id", type: "uuid", nullable: true })
   @Index()
   circleId!: string | null;
+
+  // ── Mosque scoping (tenant-aware config) ──────────────────────
+  // null = platform default (visible to every mosque), set = mosque-specific.
+  @ManyToOne(() => Mosque, { nullable: true, onDelete: "CASCADE" })
+  @JoinColumn({ name: "mosque_id" })
+  mosque!: Mosque | null;
+
+  @Column({ name: "mosque_id", type: "uuid", nullable: true })
+  @Index()
+  mosqueId!: string | null;
 
   @OneToMany(() => QuestCompletion, (completion) => completion.quest)
   completions!: QuestCompletion[];

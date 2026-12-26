@@ -50,6 +50,14 @@
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 98%;
 
+    /* Status (see docs/DESIGN.md): done, needs a look soon, information */
+    --success: 160 84% 29%;
+    --success-foreground: 0 0% 100%;
+    --attention: 28 90% 52%;
+    --attention-foreground: 0 0% 100%;
+    --info: 199 89% 40%;
+    --info-foreground: 0 0% 100%;
+
     /* Borders & Inputs */
     --border: 160 15% 90%;
     --input: 160 15% 90%;
@@ -95,6 +103,14 @@
     /* Destructive */
     --destructive: 0 62% 30%;
     --destructive-foreground: 0 0% 98%;
+
+    /* Status */
+    --success: 160 70% 45%;
+    --success-foreground: 160 15% 5%;
+    --attention: 28 85% 58%;
+    --attention-foreground: 28 30% 8%;
+    --info: 199 80% 55%;
+    --info-foreground: 199 30% 8%;
 
     /* Borders & Inputs */
     --border: 160 15% 20%;
@@ -197,4 +213,11 @@
 @keyframes h-bounce-slow {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-8px); }
+}
+
+/* Login cards: when they are open, printing prints only them */
+@media print {
+  body.printing-cards > *:not(#login-cards) {
+    display: none !important;
+  }
 }

@@ -28,6 +28,10 @@ export interface Exam {
   status: "PENDING" | "COMPLETED";
   notes?: string;
   passed?: boolean | null;
+  student?: {
+    id: string;
+    name: string;
+  };
   examiner?: {
     id: string;
     fullName: string;

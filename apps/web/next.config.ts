@@ -28,7 +28,7 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
 
   // Transpile shared packages
-  transpilePackages: ["@halaqat/types", "@halaqat/ui"],
+  transpilePackages: ["@halaqat/types"],
 
   // Environment variables exposed to the browser
   env: {

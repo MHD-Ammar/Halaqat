@@ -1,8 +1,14 @@
-import { StoreItemType } from '@halaqat/types';
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { SELLABLE_STORE_ITEM_TYPES, StoreItemType } from '@halaqat/types';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource } from 'typeorm';
+import { Repository, DataSource, IsNull, Not } from 'typeorm';
 
+import { awardXp } from './award-xp';
 import { StoreItem } from './entities/store-item.entity';
 import { StorePurchase } from './entities/store-purchase.entity';
 import { Student } from '../students/entities/student.entity';
@@ -10,7 +16,9 @@ import { Student } from '../students/entities/student.entity';
 export interface StoreItemWithStatus extends StoreItem {
   studentPurchaseCount: number;
   canAfford: boolean;
-  meetsLevel: boolean;
+  meetsLevelReq: boolean;
+  withinLimit: boolean;
+  inStock: boolean;
   canPurchase: boolean;
 }
 
@@ -44,19 +52,26 @@ export class StoreService {
       where: { studentId },
     });
 
-    return items.map(item => {
-      const studentPurchaseCount = purchases.filter(p => p.itemId === item.id).length;
+    // Only kinds still sold: an old shield row left over is never listed
+    return items.filter(item => SELLABLE_STORE_ITEM_TYPES.includes(item.type)).map(item => {
+      // A cancelled purchase was refunded, so it no longer counts toward the limit
+      const studentPurchaseCount = purchases.filter(
+        p => p.itemId === item.id && p.fulfillmentStatus !== 'cancelled',
+      ).length;
       const canAfford = student.totalXp >= item.xpCost;
-      const meetsLevel = student.currentLevel >= item.minLevel;
+      const meetsLevelReq = student.currentLevel >= item.minLevel;
       const withinLimit = item.maxPerStudent === null || studentPurchaseCount < item.maxPerStudent;
       const inStock = item.stock === null || item.stock > 0;
 
+      // Each reason is sent so the store can say why an item can't be bought
       return {
         ...item,
         studentPurchaseCount,
         canAfford,
-        meetsLevel,
-        canPurchase: canAfford && meetsLevel && withinLimit && inStock,
+        meetsLevelReq,
+        withinLimit,
+        inStock,
+        canPurchase: canAfford && meetsLevelReq && withinLimit && inStock,
       };
     });
   }
@@ -69,23 +84,34 @@ export class StoreService {
     await queryRunner.startTransaction();
 
     try {
-      const item = await queryRunner.manager.findOne(StoreItem, { where: { id: itemId } });
-      if (!item) throw new NotFoundException('Item not found');
-      if (!item.isActive) throw new BadRequestException('Item is not available');
-
       const student = await queryRunner.manager.findOne(Student, {
         where: { id: studentId },
         lock: { mode: 'pessimistic_write' },
       });
       if (!student) throw new NotFoundException('Student not found');
 
+      // Only items from the student's own mosque can be bought. Lock the row so
+      // two students can't both buy the last unit of a limited-stock item.
+      const item = await queryRunner.manager.findOne(StoreItem, {
+        where: { id: itemId, mosqueId: student.mosqueId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!item) throw new NotFoundException('Item not found');
+      if (!item.isActive || !SELLABLE_STORE_ITEM_TYPES.includes(item.type)) {
+        throw new BadRequestException('Item is not available');
+      }
+
       // Validate purchase
       if (student.totalXp < item.xpCost) throw new BadRequestException('Not enough XP');
       if (student.currentLevel < item.minLevel) throw new BadRequestException('Level too low');
 
       if (item.maxPerStudent !== null) {
+        // Cancelled purchases were refunded, so they don't count
         const count = await queryRunner.manager.count(StorePurchase, {
-          where: { studentId, itemId },
+          where: [
+            { studentId, itemId, fulfillmentStatus: IsNull() },
+            { studentId, itemId, fulfillmentStatus: Not('cancelled') },
+          ],
         });
         if (count >= item.maxPerStudent) throw new BadRequestException('Purchase limit reached');
       }
@@ -102,9 +128,6 @@ export class StoreService {
 
       // Apply the reward
       switch (item.type) {
-        case StoreItemType.STREAK_SHIELD:
-          student.streakShields = Math.min((student.streakShields ?? 0) + parseInt(item.rewardValue, 10), 3);
-          break;
         case StoreItemType.AVATAR_FRAME:
           student.activeAvatarFrame = item.rewardValue;
           break;
@@ -112,9 +135,8 @@ export class StoreService {
           student.activeTitle = item.rewardValue;
           break;
         case StoreItemType.DOUBLE_XP:
-          // Store a "double XP until" timestamp (would need a new column)
-          // For now, just grant bonus XP equal to rewardValue
-          student.totalXp += parseInt(item.rewardValue, 10);
+          // Store a "double XP until" timestamp (would need a new column).
+          // For now, bonus XP equal to rewardValue is granted after the save below.
           break;
         case StoreItemType.REAL_WORLD:
           // No automatic application — admin fulfills manually
@@ -122,6 +144,16 @@ export class StoreService {
       }
 
       await queryRunner.manager.save(student);
+
+      let newTotalXp = student.totalXp;
+      if (item.type === StoreItemType.DOUBLE_XP) {
+        const bonusXp = parseInt(item.rewardValue, 10);
+        if (isNaN(bonusXp) || bonusXp <= 0) {
+          // Rolls back the purchase so the student keeps their XP
+          throw new UnprocessableEntityException('This item is misconfigured; ask your mosque admin');
+        }
+        newTotalXp = (await awardXp(queryRunner.manager, studentId, bonusXp)).totalXp;
+      }
 
       // Record purchase
       const purchase = queryRunner.manager.create(StorePurchase, {
@@ -136,7 +168,7 @@ export class StoreService {
 
       return {
         success: true,
-        newTotalXp: student.totalXp,
+        newTotalXp,
         itemName: item.nameAr,
         itemType: item.type,
       };
@@ -154,11 +186,14 @@ export class StoreService {
       where: { studentId },
       relations: ['item'],
       order: { purchasedAt: 'DESC' },
+      // Purchases of an item the admin later deleted stay in the history
+      withDeleted: true,
     });
 
     return purchases.map(p => ({
       id: p.id,
       itemName: p.item.nameAr,
+      itemNameEn: p.item.name,
       itemIcon: p.item.icon,
       itemType: p.item.type,
       xpSpent: p.xpSpent,

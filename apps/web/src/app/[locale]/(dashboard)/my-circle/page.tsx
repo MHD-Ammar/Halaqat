@@ -6,7 +6,7 @@
  * The teacher's main view showing today's session with attendance management.
  */
 
-import { AttendanceStatus } from "@halaqat/types";
+import { AttendanceStatus, attendanceAfterScan } from "@halaqat/types";
 import {
   Check,
   X,
@@ -18,8 +18,11 @@ import {
   PlayCircle,
 } from "lucide-react";
 import { useTranslations, useFormatter } from "next-intl";
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useEffect } from "react";
 
+import { QrAttendanceScanner } from "@/components/attendance/qr-attendance-scanner";
+import { CircleSwitcher } from "@/components/circle-switcher";
+import { PlanLines } from "@/components/plans/plan-lines";
 import { StudentActionSheet } from "@/components/student-action-sheet";
 import { Button } from "@/components/ui/button";
 import {
@@ -31,12 +34,13 @@ import {
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useStartSession } from "@/hooks";
+import { useCirclePlans } from "@/hooks/use-memorization-plan";
+import { useSelectedCircle } from "@/hooks/use-selected-circle";
 import { useToast } from "@/hooks/use-toast";
 import {
   useTodaySession,
   useUpdateAttendance,
 } from "@/hooks/use-today-session";
-import { useUserProfile } from "@/hooks/use-user-profile";
 
 /**
  * Status cycle order for toggling
@@ -67,12 +71,31 @@ export default function DashboardPage() {
   const tSession = useTranslations("DailySession");
   const format = useFormatter();
 
-  // Get user profile to find their circle
-  const { data: profile, isLoading: profileLoading } = useUserProfile();
+  // Local state for tracking changes
+  const [localChanges, setLocalChanges] = useState<
+    Record<string, AttendanceStatus>
+  >({});
 
-  // For demo purposes, use first circle if available
-  // In production, you might let the teacher select their circle
-  const circleId = profile?.circles?.[0]?.id;
+  // Calculate if there are unsaved changes
+  const hasChanges = useMemo(
+    () => Object.keys(localChanges).length > 0,
+    [localChanges],
+  );
+
+  // The circle the teacher is working in (they can switch when they teach several).
+  // While attendance is unsaved the page stays on its circle, even if the choice
+  // changes in another tab; it follows the choice again once saved.
+  const {
+    circles,
+    circleId: selectedCircleId,
+    isLoading: profileLoading,
+  } = useSelectedCircle();
+  const [workingCircleId, setWorkingCircleId] = useState(selectedCircleId);
+  useEffect(() => {
+    if (!hasChanges) setWorkingCircleId(selectedCircleId);
+  }, [selectedCircleId, hasChanges]);
+  const circleId = hasChanges ? workingCircleId : selectedCircleId;
+  const circleName = circles.find((c) => c.id === circleId)?.name;
 
   // Fetch today's session
   const {
@@ -81,6 +104,9 @@ export default function DashboardPage() {
     isError,
     refetch,
   } = useTodaySession(circleId);
+
+  // Each student's next lesson and due review from their memorization plan
+  const { data: plans } = useCirclePlans(session ? circleId : null);
 
   // Mutation for saving attendance
   const updateMutation = useUpdateAttendance(session?.id);
@@ -101,21 +127,10 @@ export default function DashboardPage() {
       toast({
         variant: "destructive",
         title: tCommon("error"),
-        description: "Failed to start session",
+        description: t("sessionStartFailed"),
       });
     }
   };
-
-  // Local state for tracking changes
-  const [localChanges, setLocalChanges] = useState<
-    Record<string, AttendanceStatus>
-  >({});
-
-  // Calculate if there are unsaved changes
-  const hasChanges = useMemo(
-    () => Object.keys(localChanges).length > 0,
-    [localChanges],
-  );
 
   /**
    * Status display configuration
@@ -204,16 +219,43 @@ export default function DashboardPage() {
       setLocalChanges({});
       toast({
         title: tCommon("success"),
-        description: tCommon("success"),
+        description: t("attendanceSaved"),
       });
     } catch {
       toast({
         title: tCommon("error"),
-        description: tCommon("error"),
+        description: t("attendanceSaveFailed"),
         variant: "destructive",
       });
     }
-  }, [localChanges, updateMutation, toast, tCommon]);
+  }, [localChanges, updateMutation, toast, t, tCommon]);
+
+  /**
+   * After scanning the cards: the scanned students are present and the other
+   * students who have a card are absent; students without a card, and a
+   * status set by hand (late, excused), stay. Saved at once, with any other
+   * unsaved change.
+   */
+  const handleScanDone = useCallback(
+    async (scannedIds: string[]) => {
+      const rows = (session?.attendances ?? []).map((a) => ({
+        studentId: a.studentId,
+        hasCard: !!a.student.username,
+        status: getEffectiveStatus(a.studentId, a.status),
+      }));
+      const changes = { ...localChanges, ...attendanceAfterScan(rows, scannedIds) };
+      const updates = Object.entries(changes).map(([studentId, status]) => ({ studentId, status }));
+      try {
+        if (updates.length > 0) await updateMutation.mutateAsync(updates);
+        setLocalChanges({});
+        toast({ title: tCommon("success"), description: t("attendanceSaved") });
+      } catch {
+        setLocalChanges(changes);
+        toast({ title: tCommon("error"), description: t("attendanceSaveFailed"), variant: "destructive" });
+      }
+    },
+    [localChanges, session?.attendances, getEffectiveStatus, updateMutation, toast, t, tCommon],
+  );
 
   // Calculate stats
   const stats = useMemo(() => {
@@ -282,8 +324,9 @@ export default function DashboardPage() {
             <p className="text-muted-foreground mb-4">{tCommon("error")}</p>
             <Button onClick={() => refetch()} variant="outline">
               <RefreshCw className="w-4 h-4 me-2" />
-              {tCommon("add")}
+              {tCommon("retry")}
             </Button>
+            <CircleSwitcher className="mt-4" disabled={hasChanges} value={circleId} />
           </CardContent>
         </Card>
       </div>
@@ -293,7 +336,7 @@ export default function DashboardPage() {
   return (
     <div className="p-4 md:p-6 pb-24">
       {/* Header */}
-      <div className="mb-6">
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-foreground">
             {session
@@ -304,8 +347,9 @@ export default function DashboardPage() {
                 })
               : t("todaySession")}
           </h1>
-          <p className="text-muted-foreground">{session?.circle?.name}</p>
+          <p className="text-muted-foreground">{session?.circle?.name ?? circleName}</p>
         </div>
+        <CircleSwitcher disabled={hasChanges} value={circleId} />
       </div>
 
       {/* Start Session Card */}
@@ -344,13 +388,29 @@ export default function DashboardPage() {
         </Card>
       )}
 
+      {/* Attendance by scanning the students' cards (an extra way) */}
+      {session && session.attendances.length > 0 && (
+        <div className="mb-4 flex justify-end">
+          <QrAttendanceScanner
+            students={session.attendances.map((a) => ({
+              id: a.studentId,
+              name: a.student.name,
+              username: a.student.username,
+              status: getEffectiveStatus(a.studentId, a.status),
+            }))}
+            onDone={handleScanDone}
+            saving={updateMutation.isPending}
+          />
+        </div>
+      )}
+
       {/* Stats Cards - Only show if session exists */}
       {session && (
         <div className="grid grid-cols-2 gap-4 mb-6">
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">
-                {tCommon("name")}
+                {t("totalStudents")}
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -388,6 +448,7 @@ export default function DashboardPage() {
               student={attendance.student}
               sessionId={session.id}
               circleId={circleId}
+              plan={plans?.[attendance.studentId]}
             >
               <Card
                 className={`transition-all cursor-pointer hover:shadow-md ${hasChange ? "ring-2 ring-primary" : ""}`}
@@ -410,8 +471,14 @@ export default function DashboardPage() {
                         className="font-medium truncate hover:text-primary hover:underline block"
                         onClick={(e) => e.stopPropagation()}
                       > */}
-                      {attendance.student.name}
+                      <p className="font-medium truncate">{attendance.student.name}</p>
                       {/* </Link> */}
+                      <PlanLines
+                        today={plans?.[attendance.studentId]}
+                        compact
+                        showEmpty={false}
+                        className="mt-1"
+                      />
                     </div>
                   </div>
 

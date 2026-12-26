@@ -1,7 +1,8 @@
 "use client";
 
+import { clashesWithLevelTitle } from "@halaqat/types";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -38,13 +39,15 @@ import {
 } from "@/hooks/use-admin-gamification";
 import { useToast } from "@/hooks/use-toast";
 
+import { ConfigRowActions } from "./config-row-actions";
+
 const REWARD_TYPES: RewardType[] = ["BONUS_XP", "AVATAR_FRAME", "TITLE"];
 
 const milestoneSchema = z.object({
-  targetLevel: z.number().min(1, "Target Level must be at least 1"),
-  title: z.string().min(2, "Title is required"),
+  targetLevel: z.number().min(1, "minOne"),
+  title: z.string().min(2, "required"),
   rewardType: z.enum(["BONUS_XP", "AVATAR_FRAME", "TITLE"] as const),
-  rewardValue: z.string().min(1, "Reward Value is required"),
+  rewardValue: z.string().min(1, "required"),
 });
 
 type MilestoneFormValues = z.infer<typeof milestoneSchema>;
@@ -96,6 +99,11 @@ export function MilestonesTab() {
   };
 
   const onSubmit = async (values: MilestoneFormValues) => {
+    // A level-up would replace a title that reuses a level title's name
+    if (values.rewardType === "TITLE" && clashesWithLevelTitle(values.rewardValue)) {
+      form.setError("rewardValue", { message: t("levelTitleTaken") });
+      return;
+    }
     try {
       if (editingMilestone) {
         await updateMilestone.mutateAsync({ id: editingMilestone.id, dto: values });
@@ -150,26 +158,14 @@ export function MilestonesTab() {
       header: t("columns.actions"),
       className: "w-[120px] text-right",
       cell: (row: MilestoneReward) => (
-        <div className="flex items-center justify-end gap-2">
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={() => handleOpenEdit(row)}
-          >
-            <Pencil className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="text-destructive hover:bg-destructive/10"
-            onClick={() => {
-              setMilestoneToDelete(row.id);
-              setDeleteDialogOpen(true);
-            }}
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
-        </div>
+        <ConfigRowActions
+          mosqueId={row.mosqueId}
+          onEdit={() => handleOpenEdit(row)}
+          onDelete={() => {
+            setMilestoneToDelete(row.id);
+            setDeleteDialogOpen(true);
+          }}
+        />
       ),
     },
   ];

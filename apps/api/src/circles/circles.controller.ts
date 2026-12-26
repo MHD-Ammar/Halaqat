@@ -31,6 +31,7 @@ import {
 import { CirclesService } from "./circles.service";
 import { CreateCircleDto } from "./dto/create-circle.dto";
 import { UpdateCircleDto } from "./dto/update-circle.dto";
+import { CurrentMosqueId } from "../auth/decorators/current-mosque-id.decorator";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
@@ -62,13 +63,14 @@ export class CirclesController {
   })
   create(
     @Body() createCircleDto: CreateCircleDto,
-    @CurrentUser() user: { id: string; role: string; mosqueId?: string },
+    @CurrentUser() user: { id: string; role: string },
+    @CurrentMosqueId() mosqueId: string,
   ) {
     // If teacher is creating, force teacherId to be themselves
     if (user.role === UserRole.TEACHER) {
       createCircleDto.teacherId = user.id;
     }
-    return this.circlesService.create(createCircleDto, user.mosqueId);
+    return this.circlesService.create(createCircleDto, mosqueId);
   }
 
   /**
@@ -84,8 +86,8 @@ export class CirclesController {
   })
   @ApiResponse({ status: 200, description: "List of all circles" })
   @ApiResponse({ status: 403, description: "Forbidden - requires ADMIN role" })
-  findAll(@CurrentUser() user: { id: string; mosqueId?: string }) {
-    return this.circlesService.findAll(user.mosqueId);
+  findAll(@CurrentMosqueId() mosqueId: string) {
+    return this.circlesService.findAll(mosqueId);
   }
 
   /**
@@ -108,7 +110,8 @@ export class CirclesController {
    * GET /api/circles/:id
    */
   @Get(":id")
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.SUPERVISOR, UserRole.TEACHER, UserRole.EXAMINER)
   @ApiOperation({
     summary: "Get circle by ID",
     description: "Get a single circle with its details",
@@ -116,8 +119,11 @@ export class CirclesController {
   @ApiParam({ name: "id", description: "Circle UUID" })
   @ApiResponse({ status: 200, description: "Circle details" })
   @ApiResponse({ status: 404, description: "Circle not found" })
-  findOne(@Param("id", ParseUUIDPipe) id: string) {
-    return this.circlesService.findOne(id);
+  findOne(
+    @Param("id", ParseUUIDPipe) id: string,
+    @CurrentMosqueId() mosqueId: string,
+  ) {
+    return this.circlesService.findOne(id, mosqueId);
   }
 
   /**
@@ -138,8 +144,9 @@ export class CirclesController {
   update(
     @Param("id", ParseUUIDPipe) id: string,
     @Body() updateCircleDto: UpdateCircleDto,
+    @CurrentMosqueId() mosqueId: string,
   ) {
-    return this.circlesService.update(id, updateCircleDto);
+    return this.circlesService.update(id, mosqueId, updateCircleDto);
   }
 
   /**
@@ -157,7 +164,10 @@ export class CirclesController {
   @ApiResponse({ status: 200, description: "Circle deleted successfully" })
   @ApiResponse({ status: 404, description: "Circle not found" })
   @ApiResponse({ status: 403, description: "Forbidden - requires ADMIN role" })
-  remove(@Param("id", ParseUUIDPipe) id: string) {
-    return this.circlesService.remove(id);
+  remove(
+    @Param("id", ParseUUIDPipe) id: string,
+    @CurrentMosqueId() mosqueId: string,
+  ) {
+    return this.circlesService.remove(id, mosqueId);
   }
 }

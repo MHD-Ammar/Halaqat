@@ -11,10 +11,11 @@ import { QuestCategory, QuestFrequency } from "@halaqat/types";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
 
+import { CircleSwitcher } from "@/components/circle-switcher";
 import { DataTable } from "@/components/shared/data-table";
 import { GenericDialog } from "@/components/shared/generic-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -36,6 +37,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useSelectedCircle } from "@/hooks/use-selected-circle";
 import {
   useTeacherQuests,
   useCreateTeacherQuest,
@@ -46,19 +48,27 @@ import {
 import { useToast } from "@/hooks/use-toast";
 
 const questSchema = z.object({
-  title: z.string().min(2, "Title is required"),
+  title: z.string().min(2, "required"),
   description: z.string().optional().nullable(),
   category: z.nativeEnum(QuestCategory),
   frequency: z.nativeEnum(QuestFrequency),
-  xpReward: z.number().min(0, "XP must be at least 0"),
-  icon: z.string().min(1, "Icon is required"),
+  xpReward: z.number().min(0, "minZero"),
+  icon: z.string().min(1, "required"),
 });
 
 type QuestFormValues = z.infer<typeof questSchema>;
 
 export default function CircleQuestsPage() {
   const t = useTranslations("CircleQuests");
-  const { data: quests = [], isLoading } = useTeacherQuests();
+  const tCategory = useTranslations("QuestCategory");
+  const tFrequency = useTranslations("QuestFrequency");
+  const { data: allQuests = [], isLoading } = useTeacherQuests();
+  // A teacher with several circles sees and adds quests for the circle they chose
+  const { circleId, isLoading: circleLoading } = useSelectedCircle();
+  const quests = useMemo(
+    () => (circleId ? allQuests.filter((q) => q.circleId === circleId) : allQuests),
+    [allQuests, circleId],
+  );
   const createQuest = useCreateTeacherQuest();
   const updateQuest = useUpdateTeacherQuest();
   const deleteQuest = useDeleteTeacherQuest();
@@ -114,7 +124,7 @@ export default function CircleQuestsPage() {
         await updateQuest.mutateAsync({ id: editingQuest.id, dto: values });
         toast({ title: t("toast.updated") });
       } else {
-        await createQuest.mutateAsync(values);
+        await createQuest.mutateAsync({ ...values, circleId });
         toast({ title: t("toast.created") });
       }
       setIsDialogOpen(false);
@@ -147,12 +157,12 @@ export default function CircleQuestsPage() {
     },
     {
       header: t("columns.category"),
-      cell: (row: TeacherQuest) => <Badge variant="outline">{row.category}</Badge>,
+      cell: (row: TeacherQuest) => <Badge variant="outline">{tCategory(row.category)}</Badge>,
     },
     {
       header: t("columns.frequency"),
       cell: (row: TeacherQuest) => (
-        <Badge variant="secondary">{row.frequency}</Badge>
+        <Badge variant="secondary">{tFrequency(row.frequency)}</Badge>
       ),
     },
     {
@@ -189,17 +199,20 @@ export default function CircleQuestsPage() {
 
   return (
     <div className="p-4 md:p-6 space-y-4">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-wrap justify-between items-center gap-3">
         <h1 className="text-2xl font-bold tracking-tight">{t("title")}</h1>
-        <Button onClick={handleOpenCreate} className="flex items-center gap-2">
-          <Plus className="h-4 w-4" /> {t("createBtn")}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <CircleSwitcher />
+          <Button onClick={handleOpenCreate} disabled={circleLoading} className="flex items-center gap-2">
+            <Plus className="h-4 w-4" /> {t("createBtn")}
+          </Button>
+        </div>
       </div>
 
       <DataTable
         data={quests}
         columns={columns}
-        isLoading={isLoading}
+        isLoading={isLoading || circleLoading}
         emptyState={{
           title: t("emptyState.title"),
           description: t("emptyState.description"),
@@ -268,7 +281,7 @@ export default function CircleQuestsPage() {
                       <SelectContent>
                         {Object.values(QuestCategory).map((c) => (
                           <SelectItem key={c} value={c}>
-                            {c}
+                            {tCategory(c)}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -297,7 +310,7 @@ export default function CircleQuestsPage() {
                       <SelectContent>
                         {Object.values(QuestFrequency).map((f) => (
                           <SelectItem key={f} value={f}>
-                            {f}
+                            {tFrequency(f)}
                           </SelectItem>
                         ))}
                       </SelectContent>

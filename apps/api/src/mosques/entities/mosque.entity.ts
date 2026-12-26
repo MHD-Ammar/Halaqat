@@ -65,4 +65,19 @@ export class Mosque extends BaseEntity {
    */
   @Column({ default: 20 })
   manualPointLimit!: number;
+
+  /**
+   * When the mosque got its starter defaults (point rules, store, daily
+   * challenge). NULL = not yet; they are applied on creation or at the next
+   * app start. See mosque-defaults.ts.
+   */
+  @Column({ name: "defaults_applied_at", type: "timestamptz", nullable: true })
+  defaultsAppliedAt!: Date | null;
+
+  /**
+   * The mosque's time zone (IANA name). It decides which day "today" is for
+   * the daily challenge and its streaks.
+   */
+  @Column({ name: "time_zone", type: "varchar", length: 64, default: "Asia/Damascus" })
+  timeZone!: string;
 }

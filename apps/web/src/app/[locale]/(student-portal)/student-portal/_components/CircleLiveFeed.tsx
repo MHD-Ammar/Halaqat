@@ -5,11 +5,13 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { useLiveFeed, useToggleFeedReaction, LiveFeedItem } from "@/hooks/use-student-portal";
+import { useStudentTitle } from "@/hooks/use-student-title";
 import { soundManager } from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 
 export function CircleLiveFeed() {
   const t = useTranslations("StudentPortal");
+  const titleLabel = useStudentTitle();
   const { data: feedItems, isLoading } = useLiveFeed();
   const { mutate: toggleReaction } = useToggleFeedReaction();
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -66,7 +68,7 @@ export function CircleLiveFeed() {
     
     return t(baseKey, {
       name: liveItem.studentName,
-      title: liveItem.studentTitle ? t(`titles.${liveItem.studentTitle}`, { fallback: liveItem.studentTitle }) : "",
+      title: titleLabel(liveItem.studentTitle),
       item: liveItem.itemName
     });
   };

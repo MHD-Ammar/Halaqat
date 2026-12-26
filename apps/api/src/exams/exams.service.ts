@@ -6,18 +6,34 @@
  */
 
 import {  ExamStatus } from "@halaqat/types";
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { ConflictException, Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Repository } from "typeorm";
+import { FindOperator, Raw, Repository } from "typeorm";
 
 import { CreateExamDto } from "./dto/create-exam.dto";
 import { SubmitExamDto, ExamQuestionDto } from "./dto/submit-exam.dto";
 import { ExamQuestion } from "./entities/exam-question.entity";
 import { Exam } from "./entities/exam.entity";
+import { findInMosqueOrFail } from "../common/utils/tenant-scope";
+import { assertCanReadStudent, SessionCaller, teacherStudentIdsSql } from "../sessions/session-access";
 import { StudentsService } from "../students/students.service";
 
 /** Points deducted per mistake for scoring calculation */
 const POINTS_PER_MISTAKE = 0.5;
+
+/**
+ * The studentId condition of the exam list: the one student asked for, and
+ * for a teacher only their own students (removed ones included, as on the
+ * student's own exam page).
+ */
+export function studentFilter(studentId?: string, teacherId?: string): string | FindOperator<string> {
+  if (!teacherId) return studentId as string;
+  return Raw(
+    (alias) =>
+      `${alias} IN (${teacherStudentIdsSql(":teacherId")})${studentId ? ` AND ${alias} = :studentId` : ""}`,
+    { teacherId, studentId },
+  );
+}
 
 @Injectable()
 export class ExamsService {
@@ -34,20 +50,22 @@ export class ExamsService {
    *
    * @param examinerId - ID of the examiner creating the exam
    * @param dto - CreateExamDto with student ID and optional date/notes
-   * @param mosqueId - Optional mosque ID for tenancy
+   * @param mosqueId - The caller's mosque; the student must belong to it
    * @returns The created exam
    */
   async createExam(
     examinerId: string,
     dto: CreateExamDto,
-    mosqueId?: string | null,
+    mosqueId: string,
   ): Promise<Exam> {
-    console.log("Creating exam:", { examinerId, dto, mosqueId });
+    // The student must be in the examiner's mosque (404 otherwise)
+    await this.studentsService.findOne(dto.studentId, mosqueId);
 
     // Calculate attempt number
     const previousAttempts = await this.examRepository.count({
       where: {
         studentId: dto.studentId,
+        mosqueId,
         juzNumber: dto.juzNumber,
       },
     });
@@ -72,14 +90,7 @@ export class ExamsService {
       exam.testedParts = dto.testedParts;
     }
     
-    // Fetch student to get mosqueId if not provided
-    if (!mosqueId) {
-       const student = await this.studentsService.findOne(dto.studentId);
-       if (!student) throw new NotFoundException("Student not found");
-       exam.mosqueId = student.mosqueId;
-    } else {
-       exam.mosqueId = mosqueId;
-    }
+    exam.mosqueId = mosqueId;
 
     return this.examRepository.save(exam);
   }
@@ -87,11 +98,11 @@ export class ExamsService {
   /**
    * Submit an exam with questions and calculate the final score
    */
-  async submitExam(examId: string, dto: SubmitExamDto): Promise<Exam> {
-    const exam = await this.findOne(examId);
+  async submitExam(examId: string, mosqueId: string, dto: SubmitExamDto): Promise<Exam> {
+    const exam = await this.loadExam(examId, mosqueId);
 
     if (exam.status === ExamStatus.COMPLETED) {
-      throw new NotFoundException("Exam has already been completed");
+      throw new ConflictException("Exam has already been completed");
     }
 
     // Create question entities
@@ -134,25 +145,31 @@ export class ExamsService {
   /**
    * Find an exam by ID with all relations
    */
-  async findOne(id: string): Promise<Exam> {
-    const exam = await this.examRepository.findOne({
-      where: { id },
-      relations: ["student", "examiner", "questions"],
-    });
-
-    if (!exam) {
-      throw new NotFoundException(`Exam with ID ${id} not found`);
-    }
-
+  async findOne(id: string, mosqueId: string, caller: SessionCaller): Promise<Exam> {
+    const exam = await this.loadExam(id, mosqueId);
+    // A teacher only reads exams of their own students (403)
+    await assertCanReadStudent(this.examRepository.manager, exam.studentId, mosqueId, caller);
     return exam;
+  }
+
+  /** The exam with its student, examiner and questions, for a caller already checked. */
+  private loadExam(id: string, mosqueId: string): Promise<Exam> {
+    return findInMosqueOrFail(this.examRepository, id, mosqueId, "Exam", {
+      student: true,
+      examiner: true,
+      questions: true,
+    });
   }
 
   /**
    * Find all exams for a student
    */
-  async findByStudent(studentId: string): Promise<Exam[]> {
+  async findByStudent(studentId: string, mosqueId: string, caller: SessionCaller): Promise<Exam[]> {
+    // 404 outside the caller's mosque, 403 for another teacher's student;
+    // a removed student keeps their exam history
+    await assertCanReadStudent(this.examRepository.manager, studentId, mosqueId, caller);
     return this.examRepository.find({
-      where: { studentId },
+      where: { studentId, mosqueId },
       relations: ["examiner"],
       order: { date: "DESC" },
     });
@@ -161,13 +178,18 @@ export class ExamsService {
   /**
    * Find all exams with optional filters
    */
-  async findAll(studentId?: string, juzNumber?: number): Promise<Exam[]> {
-    const where: any = {};
-    if (studentId) where.studentId = studentId;
-    if (juzNumber) where.juzNumber = juzNumber;
-
+  async findAll(
+    mosqueId: string,
+    teacherId: string | undefined,
+    studentId?: string,
+    juzNumber?: number,
+  ): Promise<Exam[]> {
     return this.examRepository.find({
-      where,
+      where: {
+        mosqueId,
+        ...(studentId || teacherId ? { studentId: studentFilter(studentId, teacherId) } : {}),
+        ...(juzNumber ? { juzNumber } : {}),
+      },
       relations: ["examiner"],
       order: { date: "DESC" },
     });
@@ -176,18 +198,14 @@ export class ExamsService {
   /**
    * Search students for exam (scoped by mosque)
    */
-  async searchStudents(term: string, mosqueId?: string) {
+  async searchStudents(term: string, mosqueId: string) {
     if (!term) return [];
     
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(term);
     
     if (isUuid) {
       try {
-        const student = await this.studentsService.findOne(term);
-        if (mosqueId && student.mosqueId !== mosqueId) {
-          return [];
-        }
-        return [student];
+        return [await this.studentsService.findOne(term, mosqueId)];
       } catch {
         return [];
       }
@@ -204,9 +222,13 @@ export class ExamsService {
    * Get student's exam card (history grouped by Part/Juz)
    * Returns a grid structure: 30 items for 30 Juz
    */
-  async getStudentExamCard(studentId: string) {
+  async getStudentExamCard(studentId: string, mosqueId: string, caller: SessionCaller) {
+    // 404 outside the caller's mosque, 403 for another teacher's student;
+    // a removed student keeps their exam history
+    await assertCanReadStudent(this.examRepository.manager, studentId, mosqueId, caller);
+
     const exams = await this.examRepository.find({
-      where: { studentId },
+      where: { studentId, mosqueId },
       order: { date: "DESC" }, // Newest first
     });
 
@@ -263,14 +285,9 @@ export class ExamsService {
   /**
    * Get recent exams conducted
    */
-  async getRecentExams(mosqueId?: string, limit = 5) {
-    const where: any = { status: ExamStatus.COMPLETED };
-    if (mosqueId) {
-      where.mosqueId = mosqueId;
-    }
-
+  async getRecentExams(mosqueId: string, limit = 5) {
     return this.examRepository.find({
-      where,
+      where: { status: ExamStatus.COMPLETED, mosqueId },
       relations: ["student", "examiner"],
       order: { date: "DESC", createdAt: "DESC" },
       take: limit,

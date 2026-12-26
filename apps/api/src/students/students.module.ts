@@ -11,11 +11,13 @@ import { Student } from "./entities/student.entity";
 import { StudentsController } from "./students.controller";
 import { StudentsService } from "./students.service";
 import { CirclesModule } from "../circles/circles.module";
+import { ParentAccessModule } from "../parent-access/parent-access.module";
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([Student]),
     CirclesModule, // For ownership validation
+    ParentAccessModule, // Parents' links and codes for imported students
   ],
   controllers: [StudentsController],
   providers: [StudentsService],

@@ -9,13 +9,14 @@ import { Module } from "@nestjs/common";
 import { TypeOrmModule } from "@nestjs/typeorm";
 
 import { Mosque } from "./entities/mosque.entity";
+import { MosqueDefaultsService } from "./mosque-defaults.service";
 import { MosquesController } from "./mosques.controller";
 import { MosquesService } from "./mosques.service";
 
 @Module({
   imports: [TypeOrmModule.forFeature([Mosque])],
   controllers: [MosquesController],
-  providers: [MosquesService],
+  providers: [MosquesService, MosqueDefaultsService],
   exports: [MosquesService],
 })
 export class MosquesModule {}

@@ -14,23 +14,7 @@ import { useEffect } from "react";
 
 import { useAuth } from "@/hooks";
 import { useRouter, usePathname } from "@/i18n/routing";
-
-/** Role to home path mapping */
-const ROLE_HOME_PATHS: Record<string, string> = {
-  ADMIN: "/overview",
-  SUPERVISOR: "/overview",
-  TEACHER: "/my-circle",
-  EXAMINER: "/exams",
-  STUDENT: "/student-portal",
-};
-
-/**
- * Hook to get the home path for a given role
- */
-export function getHomePathForRole(role?: string): string {
-  if (!role) return "/overview"; // Default fallback
-  return ROLE_HOME_PATHS[role] || "/overview";
-}
+import { homePathForRole } from "@/lib/role-home";
 
 /**
  * RoleRedirect component - renders nothing, just handles redirect logic
@@ -46,7 +30,7 @@ export function RoleRedirect() {
     if (isLoading || !user) return;
 
     // Get the correct home path for this role
-    const homePath = getHomePathForRole(user.role);
+    const homePath = homePathForRole(user.role);
 
     // Only redirect if we're on the root dashboard path
     // (This prevents redirect loops)

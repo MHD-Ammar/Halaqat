@@ -1,5 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { IsNotEmpty, IsObject, IsString, IsUUID, IsOptional } from "class-validator";
+import { IsNotEmpty, IsObject, IsString, IsUUID, IsOptional, Matches } from "class-validator";
 
 export class SubmitDailyChallengeDto {
   @ApiProperty({
@@ -28,11 +28,12 @@ export class SubmitDailyChallengeDto {
   campaignId?: string;
 
   @ApiProperty({
-    description: "Client Local Date (YYYY-MM-DD)",
+    description: "Optional; must be the mosque's today in its time zone (YYYY-MM-DD). Any other date is refused.",
     example: "2026-03-10",
     required: false,
   })
   @IsString()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: "localDate must be a date like 2026-03-10" })
   @IsOptional()
   localDate?: string;
 

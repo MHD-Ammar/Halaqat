@@ -5,7 +5,7 @@
  * It imports and configures all feature modules, database, and configuration.
  */
 
-import { Module } from "@nestjs/common";
+import { MiddlewareConsumer, Module, NestModule } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 import { ScheduleModule } from "@nestjs/schedule";
 import { TypeOrmModule } from "@nestjs/typeorm";
@@ -15,14 +15,18 @@ import { AppController } from "./app.controller";
 import { AppService } from "./app.service";
 import { AuthModule } from "./auth/auth.module";
 import { CirclesModule } from "./circles/circles.module";
+import { RequestIdMiddleware } from "./common/middleware/request-id.middleware";
 import { envValidationSchema, typeOrmConfig } from "./config";
 import { CurriculumModule } from "./curriculum/curriculum.module";
 import { DailyChallengeModule } from "./daily-challenge/daily-challenge.module";
 import { ExamsModule } from "./exams/exams.module";
 import { GamificationModule } from "./gamification/gamification.module";
+import { MosqueRequestsModule } from "./mosque-requests/mosque-requests.module";
 import { MosquesModule } from "./mosques/mosques.module";
 import { MushafModule } from "./mushaf/mushaf.module";
 import { NotificationsModule } from "./notifications/notifications.module";
+import { ParentAccessModule } from "./parent-access/parent-access.module";
+import { PlansModule } from "./plans/plans.module";
 import { PointsModule } from "./points/points.module";
 import { ProgressModule } from "./progress/progress.module";
 import { SessionsModule } from "./sessions/sessions.module";
@@ -61,6 +65,9 @@ import { UsersModule } from "./users/users.module";
     AnalyticsModule,
     ExamsModule,
     MosquesModule,
+    MosqueRequestsModule,
+    PlansModule,
+    ParentAccessModule,
     DailyChallengeModule,
     GamificationModule,
     NotificationsModule,
@@ -69,4 +76,8 @@ import { UsersModule } from "./users/users.module";
   controllers: [AppController],
   providers: [AppService],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(RequestIdMiddleware).forRoutes("*");
+  }
+}

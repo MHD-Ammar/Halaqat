@@ -1,6 +1,6 @@
 "use client";
 
-import { StoreItemType } from "@halaqat/types";
+import { SELLABLE_STORE_ITEM_TYPES, StoreItemType, clashesWithLevelTitle } from "@halaqat/types";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -36,14 +36,14 @@ import { useAdminStoreItems, useCreateStoreItem, useUpdateStoreItem, useDeleteSt
 import { useToast } from "@/hooks/use-toast";
 
 const storeItemSchema = z.object({
-  name: z.string().min(2, "Name is required"),
-  nameAr: z.string().min(2, "Arabic name is required"),
+  name: z.string().min(2, "required"),
+  nameAr: z.string().min(2, "required"),
   description: z.string().optional().nullable(),
   descriptionAr: z.string().optional().nullable(),
-  type: z.nativeEnum(StoreItemType),
-  xpCost: z.number().min(0, "XP cost must be at least 0"),
-  rewardValue: z.string().min(1, "Reward value is required"),
-  icon: z.string().min(1, "Icon is required"),
+  type: z.enum(SELLABLE_STORE_ITEM_TYPES as [StoreItemType, ...StoreItemType[]]),
+  xpCost: z.number().min(0, "minZero"),
+  rewardValue: z.string().min(1, "required"),
+  icon: z.string().min(1, "required"),
   isActive: z.boolean(),
   minLevel: z.number().min(1),
   maxPerStudent: z.number().nullable().optional(),
@@ -54,6 +54,7 @@ type StoreItemFormValues = z.infer<typeof storeItemSchema>;
 
 export function StoreTab() {
   const t = useTranslations("GamificationHub.store");
+  const tCommon = useTranslations("Common");
   const { data: storeItems = [], isLoading } = useAdminStoreItems();
   const createItem = useCreateStoreItem();
   const updateItem = useUpdateStoreItem();
@@ -74,9 +75,9 @@ export function StoreTab() {
       nameAr: "",
       description: "",
       descriptionAr: "",
-      type: StoreItemType.STREAK_SHIELD,
+      type: StoreItemType.REAL_WORLD,
       xpCost: 100,
-      rewardValue: "1",
+      rewardValue: "",
       icon: "🎁",
       isActive: true,
       minLevel: 1,
@@ -92,9 +93,9 @@ export function StoreTab() {
       nameAr: "",
       description: "",
       descriptionAr: "",
-      type: StoreItemType.STREAK_SHIELD,
+      type: StoreItemType.REAL_WORLD,
       xpCost: 100,
-      rewardValue: "1",
+      rewardValue: "",
       icon: "🎁",
       isActive: true,
       minLevel: 1,
@@ -124,6 +125,11 @@ export function StoreTab() {
   };
 
   const onSubmit = async (values: StoreItemFormValues) => {
+    // A level-up would replace a title that reuses a level title's name
+    if (values.type === StoreItemType.TITLE && clashesWithLevelTitle(values.rewardValue)) {
+      form.setError("rewardValue", { message: t("levelTitleTaken") });
+      return;
+    }
     try {
       if (editingItem) {
         await updateItem.mutateAsync({ id: editingItem.id, dto: values });
@@ -166,11 +172,11 @@ export function StoreTab() {
     },
     {
       header: t("columns.cost"),
-      accessorFn: (row: StoreItem) => `${row.xpCost} XP`,
+      accessorFn: (row: StoreItem) => tCommon("xpAmount", { xp: row.xpCost }),
     },
     {
       header: t("columns.level"),
-      accessorFn: (row: StoreItem) => `Lvl ${row.minLevel}`,
+      accessorFn: (row: StoreItem) => tCommon("levelShort", { level: row.minLevel }),
     },
     {
       header: t("columns.stock"),
@@ -322,11 +328,12 @@ export function StoreTab() {
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {Object.values(StoreItemType).map((type) => (
-                          <SelectItem key={type} value={type}>
-                            {t(`types.${type}`)}
-                          </SelectItem>
-                        ))}
+                        {SELLABLE_STORE_ITEM_TYPES
+                          .map((type) => (
+                            <SelectItem key={type} value={type}>
+                              {t(`types.${type}`)}
+                            </SelectItem>
+                          ))}
                       </SelectContent>
                     </Select>
                     <FormMessage />

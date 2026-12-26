@@ -7,20 +7,21 @@ import { api } from "@/lib/api";
 export type StoreItemType =
   | "AVATAR_FRAME"
   | "TITLE"
-  | "STREAK_SHIELD"
   | "REAL_WORLD"
   | "DOUBLE_XP";
 
 export interface StoreItem {
   id: string;
   name: string;
-  description: string;
+  nameAr: string;
+  description: string | null;
+  descriptionAr: string | null;
   type: StoreItemType;
   xpCost: number;
   rewardValue: string | null;
   isActive: boolean;
   stock: number | null;
-  limitPerStudent: number | null;
+  maxPerStudent: number | null;
   minLevel: number;
   createdAt: string;
   updatedAt: string;
@@ -64,6 +65,8 @@ export function usePurchaseItem() {
     onSuccess: () => {
       // Invalidate store items to update limit/affordability statuses
       queryClient.invalidateQueries({ queryKey: ["student-store-items"] });
+      // The purchase history shows the new purchase straight away
+      queryClient.invalidateQueries({ queryKey: ["student-store-purchases"] });
       // Invalidate dashboard to update XP
       queryClient.invalidateQueries({ queryKey: ["student-portal-dashboard"] });
       queryClient.invalidateQueries({ queryKey: ["student-portal"] });
@@ -74,7 +77,9 @@ export function usePurchaseItem() {
 export interface PurchaseHistoryItem {
   id: string;
   itemName: string;
+  itemNameEn: string;
   itemIcon: string;
+  /** Can be STREAK_SHIELD for an old purchase: the store no longer sells shields */
   itemType: StoreItemType;
   xpSpent: number;
   purchasedAt: string;

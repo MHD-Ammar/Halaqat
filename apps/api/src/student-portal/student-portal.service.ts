@@ -7,33 +7,34 @@
  * - Atomic database transactions for data integrity
  */
 
-import { FormQuestion, QuestCategory , QuestFrequency } from "@halaqat/types";
+import { QuestCategory, QuestFrequency } from "@halaqat/types";
 import {
   BadRequestException,
   ConflictException,
   Injectable,
-  InternalServerErrorException,
   Logger,
   NotFoundException,
+  UnprocessableEntityException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { DataSource, EntityManager, In, IsNull, Repository, LessThanOrEqual, MoreThan } from "typeorm";
+import { DataSource, EntityManager, In, Repository, MoreThan } from "typeorm";
 
-import { SubmitStudentQuestDto } from "./dto/submit-student-quest.dto";
-import { calculateLevelFromXp, XP_LEVEL_CURVE } from "../common/constants/leveling-curve";
-import { getNextMultiplierTier, getStreakMultiplier } from "../common/constants/streak-multiplier";
-import { getTitleKeyForLevel } from "../common/constants/student-titles";
+import { XP_LEVEL_CURVE } from "../common/constants/leveling-curve";
+import { getNextMultiplierTier, STREAK_BONUS_PAUSED, streakBonusFor } from "../common/constants/streak-multiplier";
+import { mosqueToday, streakShownToStudent } from "../daily-challenge/daily-streak";
 import { Campaign } from "../daily-challenge/entities/campaign.entity";
 import { DailySubmission } from "../daily-challenge/entities/daily-submission.entity";
 import { AchievementService } from "../gamification/achievement.service";
+import { awardXp, AwardXpResult } from "../gamification/award-xp";
 import { Achievement } from "../gamification/entities/achievement.entity";
 import { FeedReaction } from "../gamification/entities/feed-reaction.entity";
-import { MilestoneReward, RewardType } from "../gamification/entities/milestone-reward.entity";
+import { RewardType } from "../gamification/entities/milestone-reward.entity";
 import { StudentAchievement } from "../gamification/entities/student-achievement.entity";
 import { StudentLeague } from "../gamification/entities/student-league.entity";
 import { StudentMilestone } from "../gamification/entities/student-milestone.entity";
 import { LastWeekLeagueResultResponse, LeagueService } from "../gamification/league.service";
 import { SeasonalEventService } from "../gamification/seasonal-event.service";
+import { MAX_STREAK_SHIELDS } from "../gamification/streak-shields";
 import { Recitation } from "../progress/entities/recitation.entity";
 import { QuestCompletion } from "../quests/entities/quest-completion.entity";
 import { Quest } from "../quests/entities/quest.entity";
@@ -85,37 +86,20 @@ export class StudentPortalService {
     private readonly eventService: SeasonalEventService,
   ) {}
 
-  private async processMilestoneUnlocks(
-    manager: EntityManager,
-    studentId: string,
-    newLevel: number,
-  ): Promise<StudentMilestone[]> {
-    const eligibleMilestones = await manager.find(MilestoneReward, {
-      where: { targetLevel: LessThanOrEqual(newLevel) },
-    });
-    if (eligibleMilestones.length === 0) return [];
-
-    const existing = await manager.find(StudentMilestone, {
-      where: { studentId },
-    });
-    const existingIds = new Set(existing.map((sm) => sm.milestoneId));
-
-    const missing = eligibleMilestones.filter((m) => !existingIds.has(m.id));
-    if (missing.length === 0) return [];
-
-    const newStudentMilestones = missing.map((m) =>
-      manager.create(StudentMilestone, {
-        studentId,
-        milestoneId: m.id,
-        isClaimed: false,
-        unlockedAt: new Date(),
-      }),
-    );
-    return manager.save(StudentMilestone, newStudentMilestones);
-  }
-
-  private calculateLevel(totalXp: number): number {
-    return calculateLevelFromXp(totalXp);
+  /**
+   * Tenant scope: a student may only act on quests visible to them, meaning
+   * platform defaults or their own mosque's, and global or their own circle's.
+   * Mirrors the filter in getQuests().
+   */
+  private assertQuestVisibleTo(
+    quest: Pick<Quest, "mosqueId" | "circleId">,
+    student: Pick<Student, "mosqueId" | "circleId">,
+  ): void {
+    const mosqueOk = quest.mosqueId === null || quest.mosqueId === student.mosqueId;
+    const circleOk = quest.circleId === null || quest.circleId === student.circleId;
+    if (!mosqueOk || !circleOk) {
+      throw new NotFoundException("Quest not found");
+    }
   }
 
   /**
@@ -142,7 +126,10 @@ export class StudentPortalService {
     });
     if (!student) throw new NotFoundException("Student not found");
 
-    const { multiplier: streakMultiplier } = getStreakMultiplier(student.currentStreak);
+    // The streak the student stands on (shields included) multiplies the XP,
+    // except while the streak is paused (ADR 0001; then 0, with no lookup)
+    const streak = await streakShownToStudent(manager, student);
+    const { multiplier: streakMultiplier } = streakBonusFor(streak);
     const activeEvent = await this.eventService.getActiveEvent(student.mosqueId);
     const eventMultiplier = activeEvent?.xpMultiplier ?? 1.0;
     const questBonusXp = await this.eventService.getQuestBonusXp(student.mosqueId, questId);
@@ -150,34 +137,18 @@ export class StudentPortalService {
     const baseXp = baseXpReward + questBonusXp;
     const earnedXp = Math.round(baseXp * streakMultiplier * eventMultiplier);
 
-    const oldLevel = student.currentLevel;
-    student.totalXp += earnedXp;
-    student.currentLevel = this.calculateLevel(student.totalXp);
-    const levelUp = student.currentLevel > oldLevel;
-
-    let unlockedMilestones: StudentMilestone[] = [];
-    if (levelUp) {
-      unlockedMilestones = await this.processMilestoneUnlocks(
-        manager,
-        studentId,
-        student.currentLevel,
-      );
-      const newTitle = getTitleKeyForLevel(student.currentLevel);
-      student.activeTitle = newTitle;
-    }
-
+    // awardXp writes the XP first, so TOTAL_XP achievements see this quest's XP
+    const xp = await awardXp(manager, studentId, earnedXp);
     const newAchievements = await this.achievementService.evaluateAchievements(studentId, manager);
 
-    await manager.save(student);
-    
     return {
       earnedXp,
       baseXp,
       multiplier: streakMultiplier * eventMultiplier,
-      newTotalXp: student.totalXp,
-      levelUp,
-      newLevel: student.currentLevel,
-      unlockedMilestones,
+      newTotalXp: xp.totalXp,
+      levelUp: xp.levelUp,
+      newLevel: xp.currentLevel,
+      unlockedMilestones: xp.unlockedMilestones,
       newAchievements,
     };
   }
@@ -197,29 +168,31 @@ export class StudentPortalService {
    * matching the student's circleId.
    */
   async getQuests(studentId: string): Promise<Record<QuestCategory, QuestWithCompletion[]>> {
-    // Fetch student to get their circleId
+    // Fetch student to get their circleId + mosqueId
     const student = await this.studentRepo.findOne({
       where: { id: studentId },
-      select: ["id", "circleId"],
+      select: ["id", "circleId", "mosqueId"],
     });
 
     if (!student) {
       return this.emptyGroupedQuests();
     }
 
-    // Build where conditions: global quests + circle-specific quests
-    const whereConditions: Array<Record<string, unknown>> = [
-      { isActive: true, circleId: IsNull() }, // Global quests
-    ];
-
-    if (student.circleId) {
-      whereConditions.push({ isActive: true, circleId: student.circleId });
-    }
-
-    const quests = await this.questRepo.find({
-      where: whereConditions,
-      order: { category: "ASC", title: "ASC" },
-    });
+    // Tenant-aware, additive resolution:
+    //   mosque → platform defaults (mosque_id IS NULL) + this mosque's quests
+    //   circle → global quests (circle_id IS NULL) + this student's circle quests
+    const quests = await this.questRepo
+      .createQueryBuilder("q")
+      .where("q.isActive = :isActive", { isActive: true })
+      .andWhere("(q.mosqueId IS NULL OR q.mosqueId = :mosqueId)", {
+        mosqueId: student.mosqueId,
+      })
+      .andWhere("(q.circleId IS NULL OR q.circleId = :circleId)", {
+        circleId: student.circleId ?? null,
+      })
+      .orderBy("q.category", "ASC")
+      .addOrderBy("q.title", "ASC")
+      .getMany();
 
     if (quests.length === 0) {
       return this.emptyGroupedQuests();
@@ -411,16 +384,19 @@ export class StudentPortalService {
     if (!quest) {
       throw new NotFoundException("Quest not found");
     }
+
+    const student = await this.studentRepo.findOne({ where: { id: studentId } });
+    if (!student) {
+      throw new NotFoundException("Student not found");
+    }
+    // Before any other check, so a foreign quest looks exactly like a missing one.
+    this.assertQuestVisibleTo(quest, student);
+
     if (!quest.isActive) {
       throw new BadRequestException("Quest is not active");
     }
     if (quest.target > 1) {
       throw new BadRequestException("Use log-progress for multi-step quests");
-    }
-
-    const student = await this.studentRepo.findOne({ where: { id: studentId } });
-    if (!student) {
-      throw new NotFoundException("Student not found");
     }
 
     const { todayStart, todayEnd, weekStart, weekEnd } = this.getDateBounds();
@@ -503,6 +479,17 @@ export class StudentPortalService {
 
     const quest = await this.questRepo.findOne({ where: { id: questId } });
     if (!quest) throw new NotFoundException("Quest not found");
+
+    const student = await this.studentRepo.findOne({
+      where: { id: studentId },
+      select: ["id", "mosqueId", "circleId"],
+    });
+    if (!student) {
+      throw new NotFoundException("Student not found");
+    }
+    // Before any other check, so a foreign quest looks exactly like a missing one.
+    this.assertQuestVisibleTo(quest, student);
+
     if (!quest.isActive) throw new BadRequestException("Quest is not active");
     if (quest.target <= 1) {
       throw new BadRequestException("Use complete endpoint for single-step quests");
@@ -532,22 +519,6 @@ export class StudentPortalService {
     // If frequency is DAILY or WEEKLY, ensure the in-progress completion is actually from the current period
     // (We'll assume if it's null, it's the current one for now, as per simplified logic in Task-35.md)
 
-    // Resolve the student's mosque for any new completion row *before* opening the
-    // transaction, to avoid an extra query while row locks are held. An existing
-    // completion already carries the mosque (same student → same mosque); only fall
-    // back to a student lookup when there are no prior completions at all.
-    let mosqueId = existingCompletions[0]?.mosqueId;
-    if (!mosqueId) {
-      const student = await this.studentRepo.findOne({
-        where: { id: studentId },
-        select: ["id", "mosqueId"],
-      });
-      if (!student) {
-        throw new NotFoundException("Student not found");
-      }
-      mosqueId = student.mosqueId;
-    }
-
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
@@ -557,7 +528,7 @@ export class StudentPortalService {
         completion = queryRunner.manager.create(QuestCompletion, {
           studentId,
           questId,
-          mosqueId,
+          mosqueId: student.mosqueId,
           currentProgress: 0,
           completedAt: null,
         });
@@ -620,124 +591,24 @@ export class StudentPortalService {
 
 
   /**
-   * Get today's quest status for a student
-   * Returns whether they've submitted today and earned XP, plus the active campaign config
-   */
-  async getTodayQuests(studentId: string) {
-    const student = await this.studentRepo.findOne({
-      where: { id: studentId },
-    });
-
-    if (!student) {
-      throw new NotFoundException("Student not found");
-    }
-
-    const activeCampaign = await this.campaignRepo.findOne({
-      where: { isActive: true },
-      order: { createdAt: "DESC" },
-    });
-
-    if (!activeCampaign) {
-      // If no active campaign, simply return a gracefully handled "no quests" state
-      return {
-        hasSubmittedToday: false,
-        todayXpEarned: undefined,
-        config: null,
-      };
-    }
-
-    const today = new Date().toISOString().split("T")[0];
-
-    const submission = await this.submissionRepo.findOne({
-      where: {
-        studentId,
-        submissionDate: today,
-        campaignId: activeCampaign.id,
-      },
-    });
-
-    const hasSubmittedToday = !!submission;
-    const todayXpEarned = submission?.xpEarned || undefined;
-
-    return {
-      hasSubmittedToday,
-      todayXpEarned,
-      config: activeCampaign.formConfig,
-      campaignId: activeCampaign.id,
-    };
-  }
-
-  /**
-   * Claim daily login bonus
-   * Awards 20 XP if the student hasn't claimed it today
-   */
-  async claimLoginBonus(studentId: string) {
-    const student = await this.studentRepo.findOne({
-      where: { id: studentId },
-    });
-
-    if (!student) {
-      throw new NotFoundException("Student not found");
-    }
-
-    const todayStart = new Date();
-    todayStart.setHours(0, 0, 0, 0);
-
-    // If already claimed today
-    if (student.lastLoginBonusAt && student.lastLoginBonusAt >= todayStart) {
-      return { claimed: false };
-    }
-
-    const { multiplier: streakMultiplier } = getStreakMultiplier(student.currentStreak);
-    const activeEvent = await this.eventService.getActiveEvent(student.mosqueId);
-    const eventMultiplier = activeEvent?.xpMultiplier ?? 1.0;
-
-    const baseXp = 20;
-    const xpAwarded = Math.round(baseXp * streakMultiplier * eventMultiplier);
-
-    student.totalXp += xpAwarded;
-
-    const oldLevel = student.currentLevel;
-    const newLevel = this.calculateLevel(student.totalXp);
-    const levelUp = newLevel > oldLevel;
-    student.currentLevel = newLevel;
-
-    student.lastLoginBonusAt = new Date();
-
-    await this.studentRepo.save(student);
-    try {
-      await this.leagueService.addWeeklyXp(studentId, xpAwarded);
-    } catch (error) {
-      this.logger.error(`Failed to add weekly league XP after claimLoginBonus: ${String(error)}`);
-    }
-
-    return {
-      claimed: true,
-      xpAwarded,
-      newTotalXp: student.totalXp,
-      levelUp,
-      newLevel,
-    };
-  }
-
-  /**
    * Get student dashboard aggregated data
    */
   async getDashboardData(studentId: string) {
     const student = await this.studentRepo.findOne({
       where: { id: studentId },
-      select: ["id", "totalXp", "currentLevel", "currentStreak", "streakShields", "lastShieldUsedAt", "activeTitle", "activeAvatarFrame"],
+      select: ["id", "mosqueId", "totalXp", "currentLevel", "currentStreak", "streakShields", "lastShieldUsedAt", "activeTitle", "activeAvatarFrame"],
     });
 
     if (!student) {
       throw new NotFoundException("Student not found");
     }
 
-    const today = new Date();
+    // Counted back from the mosque's day, the day submissions count for
+    const todayStr = await mosqueToday(this.submissionRepo.manager, student.mosqueId);
     const last30Days: string[] = [];
     for (let i = 0; i < 30; i++) {
-      const d = new Date(today);
-      d.setDate(today.getDate() - i);
+      const d = new Date(`${todayStr}T00:00:00Z`);
+      d.setUTCDate(d.getUTCDate() - i);
       last30Days.push(d.toISOString().split("T")[0]!);
     }
 
@@ -747,8 +618,7 @@ export class StudentPortalService {
       .andWhere("sub.submission_date IN (:...dates)", { dates: last30Days });
 
     const activeCampaign = await this.campaignRepo.findOne({
-      where: { isActive: true },
-      order: { createdAt: "DESC" },
+      where: { mosqueId: student.mosqueId, isActive: true },
     });
 
     if (activeCampaign) {
@@ -803,8 +673,9 @@ export class StudentPortalService {
         }
       : null;
 
-    const todayStr = today.toISOString().split("T")[0]!;
+    // "Done today" and the streak match what the next submission will do
     const hasSubmittedToday = streakCalendar[todayStr] ?? false;
+    const currentStreak = await streakShownToStudent(this.submissionRepo.manager, student, todayStr);
 
     const currentLevelThreshold = XP_LEVEL_CURVE[student.currentLevel - 1] ?? 0;
     const isMaxLevel = student.currentLevel >= XP_LEVEL_CURVE.length;
@@ -826,16 +697,17 @@ export class StudentPortalService {
       xpToNextLevel = Math.max(0, nextLevelXp - student.totalXp);
     }
 
-    const streakMultiplier = getStreakMultiplier(student.currentStreak);
-    const nextTier = getNextMultiplierTier(student.currentStreak);
+    const streakMultiplier = streakBonusFor(currentStreak);
+    // No next bonus to aim for while the streak is paused (ADR 0001)
+    const nextTier = STREAK_BONUS_PAUSED ? null : getNextMultiplierTier(currentStreak);
 
     const activeEvent = await this.eventService.getActiveEventWithCountdown(student.mosqueId);
 
     return {
-      streakCalendar,
+      streakCalendar: STREAK_BONUS_PAUSED ? {} : streakCalendar,
       recentRecitations: formattedRecitations,
       hasSubmittedToday,
-      currentStreak: student.currentStreak,
+      currentStreak,
       totalXp: student.totalXp,
       currentLevel: student.currentLevel,
       hasUnseenRecitationReward,
@@ -849,14 +721,17 @@ export class StudentPortalService {
       streakMultiplierTier: streakMultiplier.tier,
       nextMultiplierDaysNeeded: nextTier?.daysNeeded ?? null,
       nextMultiplierLabel: nextTier?.nextMultiplier ?? null,
-      streakShields: student.streakShields,
-      maxStreakShields: 3,
-      lastShieldUsedAt: student.lastShieldUsedAt,
+      // No streak or shields are shown while the streak is paused (ADR 0001)
+      streakShields: STREAK_BONUS_PAUSED ? 0 : student.streakShields,
+      maxStreakShields: MAX_STREAK_SHIELDS,
+      lastShieldUsedAt: STREAK_BONUS_PAUSED ? null : student.lastShieldUsedAt,
       activeTitle: student.activeTitle,
       activeAvatarFrame: student.activeAvatarFrame,
       activeEvent: activeEvent ? {
         id: activeEvent.id,
+        name: activeEvent.name,
         nameAr: activeEvent.nameAr,
+        description: activeEvent.description,
         descriptionAr: activeEvent.descriptionAr,
         icon: activeEvent.icon,
         themeColor: activeEvent.themeColor,
@@ -866,253 +741,6 @@ export class StudentPortalService {
         endsAt: activeEvent.endsAt.toISOString(),
       } : null,
     };
-  }
-
-  /**
-   * Submit a daily quest with full gamification transaction
-   *
-   * CRITICAL: Uses TypeORM transaction to ensure atomicity:
-   * 1. Validate student hasn't submitted today
-   * 2. Calculate XP earned
-   * 3. Create DailySubmission record
-   * 4. Update Student with XP, Level, and Streak
-   * 5. Save all changes atomically
-   */
-  async submitQuest(
-    studentId: string,
-    dto: SubmitStudentQuestDto,
-  ) {
-    const student = await this.studentRepo.findOne({
-      where: { id: studentId },
-    });
-
-    if (!student) {
-      throw new NotFoundException("Student not found");
-    }
-
-    // Use provided campaignId or fall back to active campaign
-    const campaign = dto.campaignId
-      ? await this.campaignRepo.findOne({ where: { id: dto.campaignId } })
-      : await this.campaignRepo.findOne({
-          where: { isActive: true },
-          order: { createdAt: "DESC" },
-        });
-
-    if (!campaign) {
-      throw new BadRequestException(dto.campaignId ? "Campaign not found" : "No active campaign found");
-    }
-
-    const campaignId = campaign.id;
-    const formConfig = campaign.formConfig;
-
-    if (!formConfig || typeof formConfig !== "object") {
-      throw new BadRequestException("Invalid campaign config");
-    }
-
-    // Use provided date or default to today
-    const today = dto.localDate ?? new Date().toISOString().split("T")[0]!;
-
-    // Check if already submitted today
-    const existingSubmission = await this.submissionRepo.findOne({
-      where: {
-        studentId,
-        submissionDate: today,
-        campaignId,
-      },
-    });
-
-    if (existingSubmission) {
-      throw new BadRequestException("You have already submitted for today!");
-    }
-
-    // Calculate XP from campaign formConfig (FormQuestion[] or legacy CampaignConfig)
-    const xpEarned = this.calculateXPFromFormConfig(dto.submissionData, formConfig);
-
-    // Calculate streak - campaignId is guaranteed to be a string at this point
-    const { newStreak, shieldUsed } = await this.calculateStreak(
-      studentId,
-      today,
-      campaignId,
-    );
-
-    // === TRANSACTION: Update Student & Create Submission ===
-    const queryRunner = this.dataSource.createQueryRunner();
-    await queryRunner.connect();
-    await queryRunner.startTransaction();
-
-    try {
-      // Create submission record
-      const submission = queryRunner.manager.create(DailySubmission, {
-        studentId,
-        mosqueId: student.mosqueId,
-        submissionDate: today,
-        submissionData: dto.submissionData,
-        xpEarned,
-        streak: newStreak,
-        campaignId,
-      });
-      await queryRunner.manager.save(submission);
-
-      // Fetch fresh student data within transaction
-      const freshStudent = await queryRunner.manager.findOne(Student, {
-        where: { id: studentId },
-        lock: { mode: "pessimistic_write" }, // Prevent concurrent updates
-      });
-
-      if (!freshStudent) {
-        throw new NotFoundException("Student not found");
-      }
-
-      const { multiplier: streakMultiplier } = getStreakMultiplier(freshStudent.currentStreak);
-      const activeEvent = await this.eventService.getActiveEvent(freshStudent.mosqueId);
-      const eventMultiplier = activeEvent?.xpMultiplier ?? 1.0;
-
-      const baseXp = xpEarned;
-      const adjustedXp = Math.round(baseXp * streakMultiplier * eventMultiplier);
-
-      // Update XP
-      freshStudent.totalXp += adjustedXp;
-
-      // Calculate new level based on updated XP
-      const oldLevel = freshStudent.currentLevel;
-      const newLevel = this.calculateLevel(freshStudent.totalXp);
-      const levelUp = newLevel > oldLevel;
-      freshStudent.currentLevel = newLevel;
-
-      // Unlock milestones if leveled up
-      let unlockedMilestones: StudentMilestone[] = [];
-      if (levelUp) {
-        unlockedMilestones = await this.processMilestoneUnlocks(
-          queryRunner.manager,
-          studentId,
-          freshStudent.currentLevel,
-        );
-        const newTitle = getTitleKeyForLevel(freshStudent.currentLevel);
-        // Auto-assign the level-based title (students can also have milestone titles)
-        freshStudent.activeTitle = newTitle;
-      }
-
-      // Update streak
-      freshStudent.currentStreak = newStreak;
-
-      // Update max streak if exceeded
-      if (newStreak > freshStudent.maxStreak) {
-        freshStudent.maxStreak = newStreak;
-      }
-
-      // Check shield reward
-      const shieldEarned = this.checkShieldReward(freshStudent, newStreak);
-
-      // Update last login
-      freshStudent.lastLoginAt = new Date();
-
-      // Save student
-      await queryRunner.manager.save(freshStudent);
-
-      await queryRunner.commitTransaction();
-      try {
-        await this.leagueService.addWeeklyXp(studentId, adjustedXp);
-      } catch (error) {
-        this.logger.error(`Failed to add weekly league XP after submitQuest: ${String(error)}`);
-      }
-
-      return {
-        success: true,
-        earnedXp: adjustedXp,
-        newTotalXp: freshStudent.totalXp,
-        levelUp,
-        newLevel,
-        currentStreak: newStreak,
-        maxStreak: freshStudent.maxStreak,
-        unlockedMilestones,
-        shieldUsed,
-        shieldEarned,
-        streakShields: freshStudent.streakShields,
-      };
-    } catch (error) {
-      await queryRunner.rollbackTransaction();
-      throw error;
-    } finally {
-      await queryRunner.release();
-    }
-  }
-
-  /**
-   * Calculate XP from submission data and campaign formConfig.
-   * Supports both:
-   * - New format: { submitted_xp, questions: FormQuestion[] }
-   * - Legacy format: { submitted_xp, questions: Record<string, QuestionScoringConfig> }
-   */
-  private calculateXPFromFormConfig(
-    submissionData: Record<string, unknown>,
-    formConfig: Record<string, unknown>,
-  ): number {
-    const submittedXp = (formConfig.submitted_xp as number) ?? 0;
-    let totalXp = submittedXp;
-
-    const questions = formConfig.questions;
-    if (!questions || typeof questions !== "object") return totalXp;
-
-    // New format: questions is FormQuestion[]
-    if (Array.isArray(questions)) {
-      for (const q of questions as FormQuestion[]) {
-        const val = submissionData[q.id];
-        if (val === undefined || val === null) continue;
-
-        switch (q.type) {
-          case "GRID":
-            if (typeof val === "object" && q.columns) {
-              const xpMap = Object.fromEntries(q.columns.map((c) => [c.value, c.xp]));
-              for (const colVal of Object.values(val)) {
-                totalXp += xpMap[colVal as string] ?? 0;
-              }
-            }
-            break;
-          case "BOOLEAN":
-            totalXp += val === true ? (q.xpYes ?? 0) : (q.xpNo ?? 0);
-            break;
-          case "NUMBER": {
-            const num = Math.min(Number(val) || 0, q.max ?? Infinity);
-            totalXp += num * (q.multiplier ?? 0);
-            break;
-          }
-          case "SELECT":
-            if (q.options) {
-              const opt = q.options.find((o) => o.value === val);
-              totalXp += opt?.xp ?? 0;
-            }
-            break;
-        }
-      }
-      return totalXp;
-    }
-
-    // Legacy format: questions is Record<string, QuestionScoringConfig>
-    const legacy = questions as Record<string, { type: string; xpMap?: Record<string, number>; xpYes?: number; xpNo?: number; multiplier?: number; max?: number }>;
-    for (const [key, qConfig] of Object.entries(legacy)) {
-      const val = submissionData[key];
-      if (val === undefined || val === null) continue;
-
-      switch (qConfig.type) {
-        case "GRID":
-          if (typeof val === "object" && qConfig.xpMap) {
-            for (const colVal of Object.values(val)) {
-              totalXp += qConfig.xpMap[colVal as string] ?? 0;
-            }
-          }
-          break;
-        case "BOOLEAN":
-          totalXp += val === true ? (qConfig.xpYes ?? 0) : (qConfig.xpNo ?? 0);
-          break;
-        case "NUMBER": {
-          const num = Math.min(Number(val) || 0, qConfig.max ?? Infinity);
-          totalXp += num * (qConfig.multiplier ?? 0);
-          break;
-        }
-      }
-    }
-
-    return totalXp;
   }
 
   /**
@@ -1143,7 +771,7 @@ export class StudentPortalService {
       relations: ["milestone"],
       order: { milestone: { targetLevel: "ASC" } },
     });
-    // Filter out orphaned records where the milestone definition is missing
+    // Hide boxes whose reward the admin deleted (soft-deleted rows load as null)
     return milestones.filter((sm) => sm.milestone);
   }
 
@@ -1158,128 +786,82 @@ export class StudentPortalService {
    * Claim a milestone reward (The Loot Box Claiming Logic).
    */
   async claimMilestone(studentId: string, milestoneId: string) {
-    const studentMilestone = await this.studentMilestoneRepo.findOne({
-      where: { id: milestoneId, studentId },
-      relations: ["milestone"],
-    });
+    return this.dataSource.transaction(async (manager) => {
+      // Flip is_claimed atomically so two concurrent claims can't both pay out.
+      const claim = await manager
+        .createQueryBuilder()
+        .update(StudentMilestone)
+        .set({ isClaimed: true })
+        .where("id = :milestoneId AND student_id = :studentId AND is_claimed = false", {
+          milestoneId,
+          studentId,
+        })
+        .execute();
 
-    if (!studentMilestone) {
-      throw new NotFoundException("Milestone not found or not unlocked yet");
-    }
+      const studentMilestone = await manager.findOne(StudentMilestone, {
+        where: { id: milestoneId, studentId },
+        relations: ["milestone"],
+      });
+      if (!studentMilestone) {
+        throw new NotFoundException("Milestone not found or not unlocked yet");
+      }
+      if (claim.affected === 0) {
+        throw new BadRequestException("Milestone already claimed");
+      }
 
-    if (studentMilestone.isClaimed) {
-      throw new BadRequestException("Milestone already claimed");
-    }
+      const milestone = studentMilestone.milestone;
+      if (!milestone) {
+        // The admin deleted this reward; throwing rolls the claim back
+        throw new NotFoundException("This reward is no longer available");
+      }
 
-    studentMilestone.isClaimed = true;
-
-    let rewardGiven = false;
-    let newTotalXp: number | undefined;
-
-    if (!studentMilestone.milestone) {
-      throw new InternalServerErrorException(
-        `Milestone definition not found for student milestone ${milestoneId}. This usually happens if the milestone_rewards table was wiped but student records remain.`,
-      );
-    }
-
-    if (studentMilestone.milestone.rewardType === RewardType.BONUS_XP) {
-      const bonusXp = parseInt(studentMilestone.milestone.rewardValue, 10);
-      if (!isNaN(bonusXp)) {
-        const student = await this.studentRepo.findOne({ where: { id: studentId } });
-        if (student) {
-          student.totalXp += bonusXp;
-          student.currentLevel = this.calculateLevel(student.totalXp);
-          await this.studentRepo.save(student);
-          newTotalXp = student.totalXp;
-          rewardGiven = true;
+      let xpResult: AwardXpResult | undefined;
+      switch (milestone.rewardType) {
+        case RewardType.BONUS_XP: {
+          const bonusXp = parseInt(milestone.rewardValue, 10);
+          if (isNaN(bonusXp)) {
+            // Throwing rolls back the claim so it can be claimed once fixed
+            throw new UnprocessableEntityException("This reward is misconfigured; ask your mosque admin");
+          }
+          xpResult = await awardXp(manager, studentId, bonusXp);
+          break;
         }
+        case RewardType.TITLE:
+          await manager.update(Student, studentId, { activeTitle: milestone.rewardValue });
+          break;
+        case RewardType.AVATAR_FRAME:
+          await manager.update(Student, studentId, { activeAvatarFrame: milestone.rewardValue });
+          break;
+        default:
+          this.logger.warn(`Unknown reward type: ${milestone.rewardType} for milestone ${milestoneId}`);
+          throw new UnprocessableEntityException("This reward is misconfigured; ask your mosque admin");
       }
-    } else if (studentMilestone.milestone.rewardType === RewardType.TITLE) {
-      const student = await this.studentRepo.findOne({ where: { id: studentId } });
-      if (student) {
-        student.activeTitle = studentMilestone.milestone.rewardValue;
-        await this.studentRepo.save(student);
-        rewardGiven = true;
-      }
-    } else if (studentMilestone.milestone.rewardType === RewardType.AVATAR_FRAME) {
-      const student = await this.studentRepo.findOne({ where: { id: studentId } });
-      if (student) {
-        student.activeAvatarFrame = studentMilestone.milestone.rewardValue;
-        await this.studentRepo.save(student);
-        rewardGiven = true;
-      }
-    } else {
-      // Unknown reward type — log a warning but don't crash
-      this.logger.warn(`Unknown reward type: ${studentMilestone.milestone.rewardType} for milestone ${milestoneId}`);
-      rewardGiven = false;
-    }
 
-    await this.studentMilestoneRepo.save(studentMilestone);
+      const newAchievements = xpResult
+        ? await this.achievementService.evaluateAchievements(studentId, manager)
+        : [];
+      // A title or frame reward leaves the XP and level as they are; still send
+      // them back so the reply has the same shape for every reward type.
+      const current =
+        xpResult ??
+        (await manager.findOneOrFail(Student, {
+          where: { id: studentId },
+          select: ["id", "totalXp", "currentLevel"],
+        }));
 
-    return {
-      success: true,
-      rewardDetails: {
-        type: studentMilestone.milestone.rewardType,
-        value: studentMilestone.milestone.rewardValue,
-        applied: rewardGiven,
-      },
-      newTotalXp,
-    };
-  }
-
-  /**
-   * Check if a student earned a new streak shield
-   */
-  private checkShieldReward(student: Student, newStreak: number): boolean {
-    const SHIELD_REWARD_STREAKS = [7, 14, 21, 30]; // Earn a shield at these streak milestones
-    const MAX_SHIELDS = 3;
-    
-    if (SHIELD_REWARD_STREAKS.includes(newStreak) && student.streakShields < MAX_SHIELDS) {
-      student.streakShields += 1;
-      return true; // Shield earned
-    }
-    return false;
-  }
-
-  /**
-   * Calculate the current streak
-   * Checks if there was a submission yesterday. If yes, increment previous streak.
-   * If no submission but student has shields > 0 and streak > 0, auto-consume a shield.
-   * If no previous submission and no shields, start at 1.
-   */
-  private async calculateStreak(
-    studentId: string,
-    todayStr: string,
-    campaignId: string,
-  ): Promise<{ newStreak: number; shieldUsed: boolean }> {
-    // Treat the input string as a UTC date to avoid local timezone shifts
-    const yesterdayDate = new Date(`${todayStr}T00:00:00Z`);
-    yesterdayDate.setUTCDate(yesterdayDate.getUTCDate() - 1);
-    const yesterdayStr = yesterdayDate.toISOString().split("T")[0]!;
-
-    const previousSubmission = await this.submissionRepo.findOne({
-      where: {
-        studentId,
-        submissionDate: yesterdayStr,
-        campaignId,
-      },
+      return {
+        success: true,
+        rewardDetails: {
+          type: milestone.rewardType,
+          value: milestone.rewardValue,
+          applied: true,
+        },
+        newTotalXp: current.totalXp,
+        newLevel: current.currentLevel,
+        unlockedMilestones: xpResult?.unlockedMilestones ?? [],
+        newAchievements,
+      };
     });
-
-    if (previousSubmission) {
-      return { newStreak: previousSubmission.streak + 1, shieldUsed: false };
-    }
-
-    // No submission yesterday — check for shield
-    const student = await this.studentRepo.findOne({ where: { id: studentId } });
-    if (student && student.streakShields > 0 && student.currentStreak > 0) {
-      // Consume a shield to protect the streak
-      student.streakShields -= 1;
-      student.lastShieldUsedAt = new Date();
-      await this.studentRepo.save(student);
-      return { newStreak: student.currentStreak + 1, shieldUsed: true };
-    }
-
-    return { newStreak: 1, shieldUsed: false };
   }
 
   async getLastWeekLeagueResult(
@@ -1438,8 +1020,8 @@ export class StudentPortalService {
           itemName: s.currentLevel.toString(),
         });
       }
-      // Streak Milestones (7, 14, 21, 30, etc.)
-      if (s.currentStreak >= 7 && (s.currentStreak % 7 === 0 || s.currentStreak === 30)) {
+      // Streak Milestones (7, 14, 21, 30, etc.); none while the streak is paused (ADR 0001)
+      if (!STREAK_BONUS_PAUSED && s.currentStreak >= 7 && (s.currentStreak % 7 === 0 || s.currentStreak === 30)) {
         feedItems.push({
           id: `strk-${s.id}-${s.currentStreak}`,
           type: "STREAK_MILESTONE",

@@ -21,6 +21,7 @@ import {
 import { ApiTags, ApiOperation, ApiBearerAuth } from "@nestjs/swagger";
 
 import { TeacherQuestsService } from "./teacher-quests.service";
+import { CurrentMosqueId } from "../auth/decorators/current-mosque-id.decorator";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
@@ -39,35 +40,38 @@ export class TeacherQuestsController {
 
   @Get()
   @ApiOperation({ summary: "List quests for teacher's circle" })
-  async getQuests(@CurrentUser() user: { id: string }) {
-    return this.teacherQuestsService.getQuests(user.id);
+  async getQuests(@CurrentUser() user: { id: string }, @CurrentMosqueId() mosqueId: string) {
+    return this.teacherQuestsService.getQuests(user.id, mosqueId);
   }
 
   @Post()
   @ApiOperation({ summary: "Create a circle-scoped quest" })
   async createQuest(
     @CurrentUser() user: { id: string },
+    @CurrentMosqueId() mosqueId: string,
     @Body() dto: Partial<Quest>,
   ) {
-    return this.teacherQuestsService.createQuest(user.id, dto);
+    return this.teacherQuestsService.createQuest(user.id, mosqueId, dto);
   }
 
   @Put(":id")
   @ApiOperation({ summary: "Update a circle-scoped quest" })
   async updateQuest(
     @CurrentUser() user: { id: string },
+    @CurrentMosqueId() mosqueId: string,
     @Param("id") id: string,
     @Body() dto: Partial<Quest>,
   ) {
-    return this.teacherQuestsService.updateQuest(user.id, id, dto);
+    return this.teacherQuestsService.updateQuest(user.id, mosqueId, id, dto);
   }
 
   @Delete(":id")
   @ApiOperation({ summary: "Delete a circle-scoped quest" })
   async deleteQuest(
     @CurrentUser() user: { id: string },
+    @CurrentMosqueId() mosqueId: string,
     @Param("id") id: string,
   ) {
-    return this.teacherQuestsService.deleteQuest(user.id, id);
+    return this.teacherQuestsService.deleteQuest(user.id, mosqueId, id);
   }
 }

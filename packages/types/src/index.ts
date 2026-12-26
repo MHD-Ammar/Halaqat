@@ -9,7 +9,7 @@
 export { UserRole, isUserRole } from "./UserRole";
 export { Gender, isGender } from "./Gender";
 export { MaterialType, isMaterialType } from "./MaterialType";
-export { AttendanceStatus, isAttendanceStatus } from "./AttendanceStatus";
+export { AttendanceStatus, attendanceAfterScan, isAttendanceStatus, type ScanAttendanceRow } from "./AttendanceStatus";
 export { SessionStatus, isSessionStatus } from "./SessionStatus";
 export { RecitationType, isRecitationType } from "./RecitationType";
 export { RecitationQuality, isRecitationQuality } from "./RecitationQuality";
@@ -18,7 +18,10 @@ export { ExamStatus, isExamStatus } from "./ExamStatus";
 export { ExamQuestionType, isExamQuestionType } from "./ExamQuestionType";
 export { QuestFrequency } from "./QuestFrequency";
 export { QuestCategory } from "./QuestCategory";
-export { StoreItemType, isStoreItemType } from "./StoreItemType";
+export { SELLABLE_STORE_ITEM_TYPES, StoreItemType, isStoreItemType } from "./StoreItemType";
+
+// Level titles
+export { LEVEL_TITLES, isLevelTitle, clashesWithLevelTitle } from "./LevelTitles";
 
 // Challenge Config
 export {
@@ -57,3 +60,4 @@ export type {
   PageScoreResult,
   MistakeCounts,
 } from "./MushafScoring";
+export { STREAK_BONUS_PAUSED } from "./StreakPause";

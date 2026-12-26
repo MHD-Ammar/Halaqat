@@ -6,7 +6,7 @@
  */
 
 import { AttendanceStatus, SessionStatus } from "@halaqat/types";
-import { Injectable, NotFoundException, ForbiddenException } from "@nestjs/common";
+import { Injectable, ForbiddenException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
 
@@ -14,6 +14,7 @@ import { BulkAttendanceDto } from "./dto/bulk-attendance.dto";
 import { Attendance } from "./entities/attendance.entity";
 import { Session } from "./entities/session.entity";
 import { CirclesService } from "../circles/circles.service";
+import { findInMosqueOrFail } from "../common/utils/tenant-scope";
 import { PointsService } from "../points/points.service";
 import { StudentsService } from "../students/students.service";
 
@@ -43,17 +44,15 @@ export class SessionsService {
    * Find today's session for a circle (Read Only)
    * Returns null if no session exists.
    */
-  async findTodaySession(circleId: string, teacherId?: string): Promise<Session | null> {
-    if (teacherId) {
-      const isOwner = await this.circlesService.validateCircleOwnership(circleId, teacherId);
-      if (!isOwner) throw new ForbiddenException("You do not have access to this circle");
-    }
+  async findTodaySession(circleId: string, mosqueId: string, teacherId?: string): Promise<Session | null> {
+    await this.assertCircleAccess(circleId, mosqueId, teacherId);
 
     const today = this.getTodayDate();
 
     const session = await this.sessionRepository.findOne({
       where: {
         circleId,
+        mosqueId,
         date: today,
       },
       relations: [
@@ -67,7 +66,7 @@ export class SessionsService {
 
     if (session) {
       // Ensure all students have attendance records (auto-sync)
-      return this.syncSessionAttendance(session);
+      return this.syncSessionAttendance(session, false);
     }
 
     return session;
@@ -78,56 +77,38 @@ export class SessionsService {
    * - Creates session if not exists
    * - Populates attendance for all students
    */
-  async createTodaySession(circleId: string, teacherId?: string): Promise<Session> {
-    if (teacherId) {
-      const isOwner = await this.circlesService.validateCircleOwnership(circleId, teacherId);
-      if (!isOwner) throw new ForbiddenException("You do not have access to this circle");
-    }
-
-    // Validate circle exists first
-    const circle = await this.circlesService
-      .findOne(circleId)
-      .catch(() => null);
-    if (!circle) {
-      throw new NotFoundException(
-        `Circle with ID "${circleId}" not found. Please verify the circle exists.`,
-      );
-    }
+  async createTodaySession(circleId: string, mosqueId: string, teacherId?: string): Promise<Session> {
+    await this.assertCircleAccess(circleId, mosqueId, teacherId);
 
     const today = this.getTodayDate();
 
-    // Check for existing session first to avoid duplicates
-    let session = await this.sessionRepository.findOne({
-      where: {
-        circleId,
-        date: today,
-      },
-      relations: ["attendances", "attendances.student", "circle"],
+    // Find or create under a lock on (circle, day): two screens opening the
+    // circle at the same moment get the same session, not one each.
+    const sessionId = await this.sessionRepository.manager.transaction(async (manager) => {
+      await manager.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`session:${circleId}:${today}`]);
+      const existing = await manager.findOne(Session, { where: { circleId, mosqueId, date: today }, select: ["id"] });
+      if (existing) return existing.id;
+      const created = await manager.save(
+        manager.create(Session, { circleId, date: today, status: SessionStatus.OPEN, mosqueId }),
+      );
+      return created.id;
     });
 
-    // If session doesn't exist, create it
-    if (!session) {
-      const newSession = new Session();
-      newSession.circleId = circle.id;
-      newSession.date = today;
-      newSession.status = SessionStatus.OPEN;
-      newSession.mosqueId = circle.mosqueId;
-
-      session = await this.sessionRepository.save(newSession);
-      // Initialize attendances collection
-      session.attendances = [];
-    }
-
-    // Ensure attendance records exist
-    return this.syncSessionAttendance(session);
+    // Add the missing attendance rows, then load the session once like any
+    // other (attendance, circle, recitations, points), so a screen that caches
+    // this answer shows the whole day.
+    const stub = await findInMosqueOrFail(this.sessionRepository, sessionId, mosqueId, "Session", { attendances: true });
+    return this.syncSessionAttendance(stub, true);
   }
 
   /**
-   * Helper to ensure all students in the circle have attendance records for the session
+   * Helper to ensure all students in the circle have attendance records for the session.
+   * Returns the fully loaded session: reloaded when rows were added or when
+   * `reload` is set (the caller passed only the attendances).
    */
-  private async syncSessionAttendance(session: Session): Promise<Session> {
+  private async syncSessionAttendance(session: Session, reload: boolean): Promise<Session> {
     // Fetch all active students in this circle
-    const students = await this.studentsService.findByCircle(session.circleId);
+    const students = await this.studentsService.findByCircle(session.circleId, session.mosqueId);
 
     // Filter students who don't have attendance records yet for this session
     const existingStudentIds = new Set(
@@ -138,64 +119,62 @@ export class SessionsService {
     );
 
     if (missingStudents.length > 0) {
-      // Create attendance records for missing students
-      const attendanceRecords = missingStudents.map((student) =>
-        this.attendanceRepository.create({
-          sessionId: session.id,
-          studentId: student.id,
-          mosqueId: session.mosqueId,
-          status: AttendanceStatus.PRESENT, // Default to PRESENT
-        }),
-      );
+      await this.attendanceRepository.manager.transaction(async (manager) => {
+        // Two screens can open today's session at the same moment: insert what
+        // is missing, skip rows the other one already added, and give the
+        // on-time points only for rows this call really created, together.
+        const result = await manager
+          .createQueryBuilder()
+          .insert()
+          .into(Attendance)
+          .values(
+            missingStudents.map((student) => ({
+              sessionId: session.id,
+              studentId: student.id,
+              mosqueId: session.mosqueId,
+              status: AttendanceStatus.PRESENT, // Default to PRESENT
+            })),
+          )
+          .orIgnore()
+          .returning(["studentId"])
+          .execute();
+        const newIds: string[] = (result.raw as Array<{ student_id: string }>).map((r) => r.student_id);
 
-      await this.attendanceRepository.save(attendanceRecords);
-
-      // Award initial points for the default PRESENT status
-      const mosqueId = session.mosqueId;
-      const bulkAwards: Array<{ studentId: string; ruleKey: string; reason?: string; multiplier?: number }> = [];
-
-      for (const record of attendanceRecords) {
-        if (record.status === AttendanceStatus.PRESENT) {
-          bulkAwards.push({
-            studentId: record.studentId,
-            ruleKey: "ATTENDANCE_ON_TIME",
-          });
-        }
-      }
-
-      if (bulkAwards.length > 0) {
         await this.pointsService.calculateAndAwardPointsBulk(
-          mosqueId,
+          session.mosqueId,
           session.id,
-          bulkAwards
+          newIds.map((studentId) => ({ studentId, ruleKey: "ATTENDANCE_ON_TIME" })),
+          manager,
         );
-      }
+      });
 
-      // Reload session with all relations to include new records
-      return this.findOne(session.id);
     }
 
+    const full = missingStudents.length > 0 || reload ? await this.findOne(session.id, session.mosqueId) : session;
+    return this.forRegister(full);
+  }
+
+  /**
+   * The session as today's register shows it: a removed (soft-deleted)
+   * student's row stays in the database and the history, but has no student
+   * to show, so it is left out of the answer. Every answer the register
+   * screen caches goes through here. Only for answers: never save the result.
+   */
+  private forRegister(session: Session): Session {
+    session.attendances = (session.attendances ?? []).filter((a) => a.student);
     return session;
   }
 
   /**
    * Get a session by ID with attendance records
    */
-  async findOne(id: string, teacherId?: string): Promise<Session> {
-    const session = await this.sessionRepository.findOne({
-      where: { id },
-      relations: [
-        "attendances",
-        "attendances.student",
-        "circle",
-        "recitations",
-        "pointTransactions",
-      ],
+  async findOne(id: string, mosqueId: string, teacherId?: string): Promise<Session> {
+    const session = await findInMosqueOrFail(this.sessionRepository, id, mosqueId, "Session", {
+      attendances: { student: true },
+      circle: true,
+      recitations: true,
+      pointTransactions: true,
     });
-
-    if (!session) {
-      throw new NotFoundException(`Session with ID ${id} not found`);
-    }
 
     if (teacherId && session.circle?.teacherId !== teacherId) {
       throw new ForbiddenException("You do not have permission to view or manage this session");
@@ -209,26 +188,32 @@ export class SessionsService {
    */
   async updateBulkAttendance(
     sessionId: string,
+    mosqueId: string,
     bulkDto: BulkAttendanceDto,
     teacherId?: string,
   ): Promise<Session> {
     // Verify session exists and get current state
-    const session = await this.findOne(sessionId, teacherId);
+    const session = await this.findOne(sessionId, mosqueId, teacherId);
 
-    // Map current attendances for easy lookup
-    const attendanceMap = new Map(session.attendances.map((a) => [a.studentId, a]));
+    await this.attendanceRepository.manager.transaction(async (manager) => {
+      // Lock this session's attendance and compare with what is saved now, so
+      // two teachers saving at once can't both take back the same points.
+      const current = await manager.find(Attendance, {
+        where: { sessionId: session.id },
+        lock: { mode: "pessimistic_write" },
+      });
+      const attendanceMap = new Map(current.map((a) => [a.studentId, a]));
 
-    // Process updates
-    const bulkAwards: Array<{ studentId: string; ruleKey: string; reason?: string; multiplier?: number }> = [];
+      const bulkAwards: Array<{ studentId: string; ruleKey: string; reason?: string; multiplier?: number }> = [];
+      const changed: Attendance[] = [];
 
-    for (const update of bulkDto.updates) {
-      const currentRecord = attendanceMap.get(update.studentId);
-
-      // Only perform logic if status is actively changing
-      if (currentRecord && currentRecord.status !== update.status) {
+      for (const update of bulkDto.updates) {
+        const currentRecord = attendanceMap.get(update.studentId);
+        // Only act when the status really changes
+        if (!currentRecord || currentRecord.status === update.status) continue;
         const studentId = update.studentId;
 
-        // 1. Revert points for the OLD status
+        // 1. Take back the points of the old status
         const oldRuleKey = STATUS_TO_RULE_KEY[currentRecord.status];
         if (oldRuleKey) {
           bulkAwards.push({
@@ -239,38 +224,24 @@ export class SessionsService {
           });
         }
 
-        // 2. Award points for the NEW status
+        // 2. Give the points of the new status
         const newRuleKey = STATUS_TO_RULE_KEY[update.status];
         if (newRuleKey) {
-          bulkAwards.push({
-            studentId,
-            ruleKey: newRuleKey,
-          });
+          bulkAwards.push({ studentId, ruleKey: newRuleKey });
         }
 
         currentRecord.status = update.status;
+        changed.push(currentRecord);
       }
-    }
 
-    if (bulkAwards.length > 0) {
-      await this.pointsService.calculateAndAwardPointsBulk(
-        session.mosqueId,
-        sessionId,
-        bulkAwards
-      );
-    }
+      if (changed.length > 0) {
+        await manager.save(changed);
+      }
+      await this.pointsService.calculateAndAwardPointsBulk(session.mosqueId, sessionId, bulkAwards, manager);
+    });
 
-    // Update the records in DB
-    const recordsToUpdate = bulkDto.updates
-      .map(update => attendanceMap.get(update.studentId))
-      .filter((record): record is Attendance => record !== undefined);
-
-    if (recordsToUpdate.length > 0) {
-      await this.attendanceRepository.save(recordsToUpdate);
-    }
-
-    // Return updated session
-    return this.findOne(sessionId, teacherId);
+    // Return the updated session as the register shows it (the screen caches it)
+    return this.forRegister(await this.findOne(sessionId, mosqueId, teacherId));
   }
 
   /**
@@ -278,19 +249,17 @@ export class SessionsService {
    */
   async getSessionHistory(
     circleId: string,
+    mosqueId: string,
     page: number = 1,
     limit: number = 30,
     teacherId?: string,
   ): Promise<{ data: Session[]; meta: { total: number; page: number; lastPage: number; limit: number } }> {
-    if (teacherId) {
-      const isOwner = await this.circlesService.validateCircleOwnership(circleId, teacherId);
-      if (!isOwner) throw new ForbiddenException("You do not have access to this circle");
-    }
+    await this.assertCircleAccess(circleId, mosqueId, teacherId);
 
     const skip = (page - 1) * limit;
 
     const [data, total] = await this.sessionRepository.findAndCount({
-      where: { circleId },
+      where: { circleId, mosqueId },
       relations: ["attendances", "attendances.student"],
       order: { date: "DESC" },
       skip,
@@ -311,10 +280,25 @@ export class SessionsService {
   /**
    * Close a session (mark as CLOSED)
    */
-  async closeSession(id: string, teacherId?: string): Promise<Session> {
-    const session = await this.findOne(id, teacherId);
+  async closeSession(id: string, mosqueId: string, teacherId?: string): Promise<Session> {
+    const session = await this.findOne(id, mosqueId, teacherId);
     session.status = SessionStatus.CLOSED;
     return this.sessionRepository.save(session);
+  }
+
+  /**
+   * The circle must be in the caller's mosque; a teacher must also own it.
+   */
+  private async assertCircleAccess(
+    circleId: string,
+    mosqueId: string,
+    teacherId?: string,
+  ): Promise<void> {
+    await this.circlesService.assertInMosque(circleId, mosqueId);
+    if (teacherId) {
+      const isOwner = await this.circlesService.validateCircleOwnership(circleId, teacherId);
+      if (!isOwner) throw new ForbiddenException("You do not have access to this circle");
+    }
   }
 
   /**

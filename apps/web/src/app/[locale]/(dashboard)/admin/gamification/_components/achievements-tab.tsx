@@ -1,8 +1,8 @@
 "use client";
 
-import { QuestCategory } from "@halaqat/types";
+import { QuestCategory, STREAK_BONUS_PAUSED } from "@halaqat/types";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -40,6 +40,8 @@ import {
 } from "@/hooks/use-admin-gamification";
 import { useToast } from "@/hooks/use-toast";
 
+import { ConfigRowActions } from "./config-row-actions";
+
 const CRITERIA_TYPES: AchievementCriteriaType[] = [
   "STREAK_DAYS",
   "TOTAL_XP",
@@ -47,11 +49,11 @@ const CRITERIA_TYPES: AchievementCriteriaType[] = [
 ];
 
 const achievementSchema = z.object({
-  title: z.string().min(2, "Title is required"),
-  description: z.string().min(2, "Description is required"),
-  badgeIcon: z.string().min(1, "Icon/URL is required"),
+  title: z.string().min(2, "required"),
+  description: z.string().min(2, "required"),
+  badgeIcon: z.string().min(1, "required"),
   criteriaType: z.enum(["STREAK_DAYS", "TOTAL_XP", "TOTAL_QUESTS_CATEGORY"] as const),
-  criteriaTarget: z.number().min(1, "Target must be at least 1"),
+  criteriaTarget: z.number().min(1, "minOne"),
   criteriaCategory: z.nativeEnum(QuestCategory).nullable().optional(),
   rarity: z.enum(["COMMON", "RARE", "EPIC", "LEGENDARY"]),
 }).refine(
@@ -63,7 +65,7 @@ const achievementSchema = z.object({
     return true;
   },
   {
-    message: "Category is required for 'TOTAL_QUESTS_CATEGORY' criteria",
+    message: "categoryRequired",
     path: ["criteriaCategory"],
   }
 );
@@ -189,26 +191,14 @@ export function AchievementsTab() {
       header: t("columns.actions"),
       className: "w-[120px] text-right",
       cell: (row: Achievement) => (
-        <div className="flex items-center justify-end gap-2">
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={() => handleOpenEdit(row)}
-          >
-            <Pencil className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="text-destructive hover:bg-destructive/10"
-            onClick={() => {
-              setAchievementToDelete(row.id);
-              setDeleteDialogOpen(true);
-            }}
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
-        </div>
+        <ConfigRowActions
+          mosqueId={row.mosqueId}
+          onEdit={() => handleOpenEdit(row)}
+          onDelete={() => {
+            setAchievementToDelete(row.id);
+            setDeleteDialogOpen(true);
+          }}
+        />
       ),
     },
   ];
@@ -293,9 +283,18 @@ export function AchievementsTab() {
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {CRITERIA_TYPES.map((t) => (
-                          <SelectItem key={t} value={t}>{t.replace(/_/g, " ")}</SelectItem>
-                        ))}
+                        {CRITERIA_TYPES
+                          // No new streak badge while the streak is paused (ADR 0001);
+                          // an existing one keeps its criterion when edited
+                          .filter(
+                            (t) =>
+                              !STREAK_BONUS_PAUSED ||
+                              t !== "STREAK_DAYS" ||
+                              editingAchievement?.criteriaType === t,
+                          )
+                          .map((t) => (
+                            <SelectItem key={t} value={t}>{t.replace(/_/g, " ")}</SelectItem>
+                          ))}
                       </SelectContent>
                     </Select>
                     <FormMessage />

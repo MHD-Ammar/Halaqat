@@ -8,21 +8,27 @@
  */
 
 import { RecitationQuality } from "@halaqat/types";
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { Injectable } from "@nestjs/common";
 import { InjectDataSource, InjectRepository } from "@nestjs/typeorm";
-import { DataSource, Repository, LessThanOrEqual } from "typeorm";
+import { DataSource, EntityManager, Repository } from "typeorm";
 
-import { calculateLevelFromXp } from "../common/constants/leveling-curve";
+import { findInMosqueOrFail } from "../common/utils/tenant-scope";
 import { CurriculumService } from "../curriculum/curriculum.service";
-import { MilestoneReward } from "../gamification/entities/milestone-reward.entity";
-import { StudentMilestone } from "../gamification/entities/student-milestone.entity";
-import { RecitationMistake } from "../mushaf/entities/recitation-mistake.entity";
+import { awardXp } from "../gamification/award-xp";
 import { PointsService } from "../points/points.service";
 import { AssessMushafDto } from "./dto/assess-mushaf.dto";
 import { BulkRecitationDto } from "./dto/bulk-recitation.dto";
 import { RecordRecitationDto } from "./dto/record-recitation.dto";
 import { Recitation } from "./entities/recitation.entity";
-import { Student } from "../students/entities/student.entity";
+import { RecitationMistake } from "../mushaf/entities/recitation-mistake.entity";
+import { PointRule } from "../points/entities/point-rule.entity";
+import {
+  assertCanReadRecitation,
+  assertCanReadSession,
+  assertCanReadStudent,
+  loadStudentForSession,
+  SessionCaller,
+} from "../sessions/session-access";
 
 /**
  * Mapping from RecitationQuality to PointRule key
@@ -60,14 +66,6 @@ export class ProgressService {
   constructor(
     @InjectRepository(Recitation)
     private recitationRepository: Repository<Recitation>,
-    @InjectRepository(Student)
-    private studentRepository: Repository<Student>,
-    @InjectRepository(MilestoneReward)
-    private milestoneRewardRepo: Repository<MilestoneReward>,
-    @InjectRepository(StudentMilestone)
-    private studentMilestoneRepo: Repository<StudentMilestone>,
-    @InjectRepository(RecitationMistake)
-    private mistakeRepository: Repository<RecitationMistake>,
     @InjectDataSource()
     private dataSource: DataSource,
     private pointsService: PointsService,
@@ -75,232 +73,72 @@ export class ProgressService {
   ) {}
 
   /**
-   * Process level-ups and milestone unlocks
-   */
-  private async processMilestoneUnlocks(
-    studentId: string,
-    newLevel: number,
-  ): Promise<StudentMilestone[]> {
-    const eligibleMilestones = await this.milestoneRewardRepo.find({
-      where: { targetLevel: LessThanOrEqual(newLevel) },
-    });
-    
-    if (eligibleMilestones.length === 0) return [];
-
-    const existing = await this.studentMilestoneRepo.find({
-      where: { studentId },
-    });
-    
-    const existingIds = new Set(existing.map((sm) => sm.milestoneId));
-    const missing = eligibleMilestones.filter((m) => !existingIds.has(m.id));
-    
-    if (missing.length === 0) return [];
-
-    const newStudentMilestones = missing.map((m) =>
-      this.studentMilestoneRepo.create({
-        studentId,
-        milestoneId: m.id,
-        isClaimed: false,
-        unlockedAt: new Date(),
-      }),
-    );
-    
-    return this.studentMilestoneRepo.save(newStudentMilestones);
-  }
-
-  /**
    * Record a single page recitation and award points automatically.
-   * Auto-links the page to its corresponding Surah.
+   * Auto-links the page to its corresponding Surah. The recitation, its
+   * points and its XP are saved together: if any part fails, none is kept.
    */
-  async recordRecitation(dto: RecordRecitationDto): Promise<Recitation> {
-    // Auto-link: Get surahId from pageNumber using cached lookup
-    const surahId = this.curriculumService.getSurahIdByPage(dto.pageNumber);
+  async recordRecitation(
+    dto: RecordRecitationDto,
+    mosqueId: string,
+    caller: SessionCaller,
+  ): Promise<Recitation> {
+    const recitationId = await this.dataSource.transaction(async (manager) => {
+      // Student and session must both be in the caller's mosque.
+      const student = await loadStudentForSession(manager, dto.studentId, dto.sessionId, mosqueId, caller, []);
 
-    // Fetch the student up-front: needed for the recitation's (NOT NULL) mosque_id
-    // and for the XP/level reward calculation below.
-    const student = await this.studentRepository.findOne({
-      where: { id: dto.studentId },
-      select: ["id", "mosqueId", "totalXp", "currentLevel"],
-    });
-    if (!student) {
-      throw new NotFoundException("Student not found");
-    }
-
-    // Create recitation record with auto-linked surahId
-    const recitation = this.recitationRepository.create({
-      studentId: dto.studentId,
-      mosqueId: student.mosqueId,
-      sessionId: dto.sessionId,
-      pageNumber: dto.pageNumber,
-      type: dto.type,
-      quality: dto.quality,
-      mistakesCount: dto.mistakesCount || 0,
-      notes: dto.notes || null,
-      surahId: surahId, // Auto-linked from page number
-    });
-
-    await this.recitationRepository.save(recitation);
-
-    let awardedXp = 0;
-
-    // Award points based on quality + per-page points
-    if (student?.mosqueId) {
-      const ruleKey = QUALITY_TO_RULE_KEY[dto.quality];
-      await this.pointsService.calculateAndAwardPoints(
-        dto.studentId,
-        ruleKey,
-        student.mosqueId,
-        dto.sessionId,
+      const recitation = await manager.save(
+        manager.create(Recitation, {
+          studentId: dto.studentId,
+          mosqueId: student.mosqueId,
+          sessionId: dto.sessionId,
+          pageNumber: dto.pageNumber,
+          type: dto.type,
+          quality: dto.quality,
+          mistakesCount: dto.mistakesCount || 0,
+          notes: dto.notes || null,
+          surahId: this.curriculumService.getSurahIdByPage(dto.pageNumber),
+          xpAwarded: await this.recitationXp(manager, dto.quality, student.mosqueId),
+          rewardSeen: false,
+        }),
       );
 
-      // Award XP
-      const xpRuleKey = QUALITY_TO_XP_RULE_KEY[dto.quality];
-      const xpRule = await this.pointsService.findRuleByKey(xpRuleKey, student.mosqueId);
-      
-      if (xpRule && xpRule.isActive) {
-        awardedXp = xpRule.points;
-      }
-
-      // Also award per-page points (RECITATION_PAGE rule)
-      await this.pointsService.calculateAndAwardPoints(
-        dto.studentId,
-        "RECITATION_PAGE",
+      // Points for the quality, plus the per-page points
+      await this.pointsService.calculateAndAwardPointsBulk(
         student.mosqueId,
         dto.sessionId,
+        [
+          { studentId: student.id, ruleKey: QUALITY_TO_RULE_KEY[dto.quality] },
+          { studentId: student.id, ruleKey: "RECITATION_PAGE" },
+        ],
+        manager,
       );
-    }
-
-    // Assign XP to recitation and update student
-    recitation.xpAwarded = awardedXp;
-    recitation.rewardSeen = false;
-    await this.recitationRepository.save(recitation);
-
-    if (student && awardedXp > 0) {
-      const newTotalXp = student.totalXp + awardedXp;
-      const newLevel = calculateLevelFromXp(newTotalXp);
-      const levelUp = newLevel > student.currentLevel;
-
-      await this.studentRepository.update(student.id, {
-        totalXp: newTotalXp,
-        currentLevel: newLevel,
-      });
-
-      if (levelUp) {
-        await this.processMilestoneUnlocks(student.id, newLevel);
-      }
-    }
+      if (recitation.xpAwarded > 0) await awardXp(manager, student.id, recitation.xpAwarded);
+      return recitation.id;
+    });
 
     // Load full recitation with relations
-    return this.findOne(recitation.id);
+    return this.loadRecitation(recitationId, mosqueId);
   }
 
   /**
    * Record multiple pages in bulk with individual quality per page.
    * Each page gets its own point transaction and auto-linked surahId.
+   * All pages, their points and their XP are saved together.
    */
   async recordBulkRecitation(
     dto: BulkRecitationDto,
+    mosqueId: string,
+    caller: SessionCaller,
   ): Promise<BulkRecitationResult> {
-    const recitations: Recitation[] = [];
-    let totalPointsAwarded = 0;
-
-    // Get student's mosqueId & current XP once for all point calculations
-    const student = await this.studentRepository.findOne({
-      where: { id: dto.studentId },
-      select: ["id", "mosqueId", "totalXp", "currentLevel"],
-    });
-    if (!student) {
-      throw new NotFoundException("Student not found");
-    }
-
-    const recitationsToSave: Recitation[] = [];
-    let totalXpToAward = 0;
-
-    // Process each page individually
-    for (const detail of dto.details) {
-      // Auto-link: Get surahId from pageNumber using cached lookup
-      const surahId = this.curriculumService.getSurahIdByPage(
-        detail.pageNumber,
-      );
-
-      let awardedXp = 0;
-      if (student?.mosqueId) {
-        const xpRuleKey = QUALITY_TO_XP_RULE_KEY[detail.quality];
-        const xpRule = await this.pointsService.findRuleByKey(xpRuleKey, student.mosqueId);
-        if (xpRule && xpRule.isActive) {
-          awardedXp = xpRule.points;
-          totalXpToAward += awardedXp;
-        }
-      }
-
-      // Create recitation record for this page with auto-linked surahId
-      const recitation = this.recitationRepository.create({
-        studentId: dto.studentId,
-        mosqueId: student.mosqueId,
-        sessionId: dto.sessionId,
-        pageNumber: detail.pageNumber,
-        type: detail.type,
-        quality: detail.quality,
-        mistakesCount: 0,
-        notes: null,
-        surahId: surahId, 
-        xpAwarded: awardedXp,
-        rewardSeen: false,
-      });
-
-      recitationsToSave.push(recitation);
-    }
-
-    const savedRecitations = await this.recitationRepository.save(recitationsToSave);
-    recitations.push(...savedRecitations);
-
-    // Award points
-    if (student?.mosqueId) {
-      const bulkAwards: Array<{ studentId: string; ruleKey: string }> = [];
-
-      for (const detail of dto.details) {
-        const ruleKey = QUALITY_TO_RULE_KEY[detail.quality];
-        bulkAwards.push({ studentId: dto.studentId, ruleKey });
-        bulkAwards.push({ studentId: dto.studentId, ruleKey: "RECITATION_PAGE" });
-      }
-
-      if (bulkAwards.length > 0) {
-        const transactions = await this.pointsService.calculateAndAwardPointsBulk(
-          student.mosqueId,
-          dto.sessionId,
-          bulkAwards
-        );
-        totalPointsAwarded = transactions.reduce((sum, t) => sum + t.amount, 0);
-      }
-
-      if (totalXpToAward > 0) {
-        const newTotalXp = student.totalXp + totalXpToAward;
-        const newLevel = calculateLevelFromXp(newTotalXp);
-        const levelUp = newLevel > student.currentLevel;
-
-        await this.studentRepository.update(student.id, {
-          totalXp: newTotalXp,
-          currentLevel: newLevel,
-        });
-
-        if (levelUp) {
-          await this.processMilestoneUnlocks(student.id, newLevel);
-        }
-      }
-    }
-
-    return {
-      recitations,
-      totalPointsAwarded,
-      pageCount: recitations.length,
-    };
+    return this.dataSource.transaction((manager) => this.saveRecitationPages(manager, dto, mosqueId, caller));
   }
 
   /**
    * Record a full Mushaf assessment: one recitation row per page (awarding
    * points / XP / milestones exactly like {@link recordBulkRecitation}) plus
    * the word-level mistakes marked on each page, linked to that page's new
-   * recitation row and reflected in its `mistakesCount`.
+   * recitation row and reflected in its `mistakesCount`. Everything is saved
+   * in one transaction, so a failure never leaves points without mistakes.
    *
    * This is the single source of truth for "recording from the Mushaf" so the
    * student earns the same achievement (إنجاز) and points they would from the
@@ -308,88 +146,143 @@ export class ProgressService {
    */
   async recordMushafAssessment(
     dto: AssessMushafDto,
+    mosqueId: string,
+    caller: SessionCaller,
   ): Promise<BulkRecitationResult> {
-    // Reuse the existing, well-tested bulk path for points / XP / milestones.
-    const bulkResult = await this.recordBulkRecitation({
-      studentId: dto.studentId,
-      sessionId: dto.sessionId,
-      details: dto.pages.map((p) => ({
-        pageNumber: p.pageNumber,
-        quality: p.quality,
-        type: p.type,
-      })),
-    });
+    return this.dataSource.transaction(async (manager) => {
+      const bulkResult = await this.saveRecitationPages(
+        manager,
+        {
+          studentId: dto.studentId,
+          sessionId: dto.sessionId,
+          details: dto.pages.map((p) => ({
+            pageNumber: p.pageNumber,
+            quality: p.quality,
+            type: p.type,
+          })),
+        },
+        mosqueId,
+        caller,
+      );
 
-    // Map page number → created recitation id so we can link mistakes. If the
-    // same page somehow appears twice, the last write wins — callers send one
-    // entry per page.
-    const recitationByPage = new Map<number, Recitation>();
-    for (const r of bulkResult.recitations) {
-      recitationByPage.set(r.pageNumber, r);
-    }
-
-    // Build mistake rows linked to the right recitation, and remember how many
-    // landed on each recitation so we can persist the count.
-    const mistakeEntities: RecitationMistake[] = [];
-    const countByRecitation = new Map<string, number>();
-
-    for (const page of dto.pages) {
-      const recitation = recitationByPage.get(page.pageNumber);
-      if (!recitation || !page.mistakes?.length) continue;
-
-      for (const m of page.mistakes) {
-        mistakeEntities.push(
-          this.mistakeRepository.create({
-            recitationId: recitation.id,
-            studentId: dto.studentId,
-            mosqueId: recitation.mosqueId,
-            wordLocation: m.wordLocation,
-            pageNumber: page.pageNumber,
-            surahNumber: m.surahNumber,
-            ayahNumber: m.ayahNumber,
-            wordPosition: m.wordPosition,
-            mistakeType: m.mistakeType,
-            notes: m.notes ?? null,
-          }),
-        );
-      }
-      countByRecitation.set(recitation.id, page.mistakes.length);
-    }
-
-    if (mistakeEntities.length > 0) {
-      // Save mistakes and update counts atomically so a partial DB failure
-      // cannot leave recitations with points awarded but no mistake records.
-      await this.dataSource.transaction(async (manager) => {
-        await manager.save(RecitationMistake, mistakeEntities);
-        for (const [id, count] of countByRecitation) {
-          await manager.update(Recitation, { id }, { mistakesCount: count });
-        }
-      });
-
-      // Reflect the counts on the returned objects too.
+      // Map page number → created recitation so we can link mistakes. If the
+      // same page somehow appears twice, the last write wins — callers send one
+      // entry per page.
+      const recitationByPage = new Map<number, Recitation>();
       for (const r of bulkResult.recitations) {
-        const count = countByRecitation.get(r.id);
-        if (count !== undefined) r.mistakesCount = count;
+        recitationByPage.set(r.pageNumber, r);
       }
-    }
 
-    return bulkResult;
+      const mistakeEntities: RecitationMistake[] = [];
+      for (const page of dto.pages) {
+        const recitation = recitationByPage.get(page.pageNumber);
+        if (!recitation || !page.mistakes?.length) continue;
+
+        for (const m of page.mistakes) {
+          mistakeEntities.push(
+            manager.create(RecitationMistake, {
+              recitationId: recitation.id,
+              studentId: dto.studentId,
+              mosqueId: recitation.mosqueId,
+              wordLocation: m.wordLocation,
+              pageNumber: page.pageNumber,
+              surahNumber: m.surahNumber,
+              ayahNumber: m.ayahNumber,
+              wordPosition: m.wordPosition,
+              mistakeType: m.mistakeType,
+              notes: m.notes ?? null,
+            }),
+          );
+        }
+        recitation.mistakesCount = page.mistakes.length;
+        await manager.update(Recitation, { id: recitation.id }, { mistakesCount: recitation.mistakesCount });
+      }
+
+      if (mistakeEntities.length > 0) await manager.save(mistakeEntities);
+      return bulkResult;
+    });
+  }
+
+  /**
+   * Saves one recitation per page with its points and XP, inside the caller's
+   * transaction. Student and session must both be in the caller's mosque.
+   */
+  private async saveRecitationPages(
+    manager: EntityManager,
+    dto: BulkRecitationDto,
+    mosqueId: string,
+    caller: SessionCaller,
+  ): Promise<BulkRecitationResult> {
+    const student = await loadStudentForSession(manager, dto.studentId, dto.sessionId, mosqueId, caller, []);
+
+    const toSave: Recitation[] = [];
+    for (const detail of dto.details) {
+      toSave.push(
+        manager.create(Recitation, {
+          studentId: dto.studentId,
+          mosqueId: student.mosqueId,
+          sessionId: dto.sessionId,
+          pageNumber: detail.pageNumber,
+          type: detail.type,
+          quality: detail.quality,
+          mistakesCount: 0,
+          notes: null,
+          surahId: this.curriculumService.getSurahIdByPage(detail.pageNumber),
+          xpAwarded: await this.recitationXp(manager, detail.quality, student.mosqueId),
+          rewardSeen: false,
+        }),
+      );
+    }
+    const recitations = await manager.save(toSave);
+
+    const transactions = await this.pointsService.calculateAndAwardPointsBulk(
+      student.mosqueId,
+      dto.sessionId,
+      dto.details.flatMap((detail) => [
+        { studentId: student.id, ruleKey: QUALITY_TO_RULE_KEY[detail.quality] },
+        { studentId: student.id, ruleKey: "RECITATION_PAGE" },
+      ]),
+      manager,
+    );
+
+    const totalXp = recitations.reduce((sum, r) => sum + r.xpAwarded, 0);
+    if (totalXp > 0) await awardXp(manager, student.id, totalXp);
+
+    return {
+      recitations,
+      totalPointsAwarded: transactions.reduce((sum, t) => sum + t.amount, 0),
+      pageCount: recitations.length,
+    };
+  }
+
+  /** XP the mosque's active rule gives for this quality (0 when off or missing). */
+  private async recitationXp(
+    manager: EntityManager,
+    quality: RecitationQuality,
+    mosqueId: string,
+  ): Promise<number> {
+    const rule = await manager.findOne(PointRule, {
+      where: { key: QUALITY_TO_XP_RULE_KEY[quality], mosqueId },
+    });
+    return rule?.isActive ? rule.points : 0;
   }
 
   /**
    * Get a single recitation by ID
    */
-  async findOne(id: string): Promise<Recitation> {
-    const recitation = await this.recitationRepository.findOne({
-      where: { id },
-      relations: ["student", "session", "surah"],
-    });
-
-    if (!recitation) {
-      throw new NotFoundException(`Recitation with ID ${id} not found`);
-    }
-
+  async findOne(id: string, mosqueId: string, caller: SessionCaller): Promise<Recitation> {
+    const recitation = await this.loadRecitation(id, mosqueId);
+    await assertCanReadRecitation(this.recitationRepository.manager, recitation, mosqueId, caller);
     return recitation;
+  }
+
+  /** The recitation with its student, session and surah, for a caller already checked. */
+  private loadRecitation(id: string, mosqueId: string): Promise<Recitation> {
+    return findInMosqueOrFail(this.recitationRepository, id, mosqueId, "Recitation", {
+      student: true,
+      session: true,
+      surah: true,
+    });
   }
 
   /**
@@ -397,10 +290,14 @@ export class ProgressService {
    */
   async getStudentRecitations(
     studentId: string,
+    mosqueId: string,
+    caller: SessionCaller,
     limit: number = 50,
   ): Promise<Recitation[]> {
+    // Another mosque's student is a 404, another teacher's student a 403
+    await assertCanReadStudent(this.recitationRepository.manager, studentId, mosqueId, caller);
     return this.recitationRepository.find({
-      where: { studentId },
+      where: { studentId, mosqueId },
       relations: ["surah", "session"],
       order: { createdAt: "DESC" },
       take: limit,
@@ -410,9 +307,15 @@ export class ProgressService {
   /**
    * Get all recitations for a session
    */
-  async getSessionRecitations(sessionId: string): Promise<Recitation[]> {
+  async getSessionRecitations(
+    sessionId: string,
+    mosqueId: string,
+    caller: SessionCaller,
+  ): Promise<Recitation[]> {
+    // Another mosque's session is a 404, another teacher's session a 403
+    await assertCanReadSession(this.recitationRepository.manager, sessionId, mosqueId, caller);
     return this.recitationRepository.find({
-      where: { sessionId },
+      where: { sessionId, mosqueId },
       relations: ["student", "surah"],
       order: { createdAt: "ASC" },
     });
@@ -421,11 +324,18 @@ export class ProgressService {
   /**
    * Get total distinct pages memorized by a student
    */
-  async getTotalPagesMemorized(studentId: string): Promise<number> {
+  async getTotalPagesMemorized(
+    studentId: string,
+    mosqueId: string,
+    caller: SessionCaller,
+  ): Promise<number> {
+    // Another mosque's student is a 404, another teacher's student a 403
+    await assertCanReadStudent(this.recitationRepository.manager, studentId, mosqueId, caller);
     const result = await this.recitationRepository
       .createQueryBuilder("r")
       .select("COUNT(DISTINCT r.pageNumber)", "count")
       .where("r.studentId = :studentId", { studentId })
+      .andWhere("r.mosqueId = :mosqueId", { mosqueId })
       .getRawOne();
 
     return parseInt(result?.count || "0", 10);

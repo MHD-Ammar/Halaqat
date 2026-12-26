@@ -40,6 +40,14 @@ export class User extends BaseEntity {
   password!: string;
 
   /**
+   * The person who runs the platform: approves mosques that sign up from the
+   * web. Set only from the server (`pnpm platform-owner <email>`), never
+   * through the API, so no mosque admin can give it to anyone.
+   */
+  @Column({ name: "is_platform_owner", type: "boolean", default: false })
+  isPlatformOwner!: boolean;
+
+  /**
    * User's full name for display purposes
    */
   @Column()

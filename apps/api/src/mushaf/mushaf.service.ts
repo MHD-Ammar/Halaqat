@@ -21,6 +21,7 @@ import { UpdateMushafStateDto } from "./dto/update-mushaf-state.dto";
 import { RecitationMistake } from "./entities/recitation-mistake.entity";
 import { StudentMushafState } from "./entities/student-mushaf-state.entity";
 import { Recitation } from "../progress/entities/recitation.entity";
+import { assertCanReadStudent, SessionCaller } from "../sessions/session-access";
 import { Student } from "../students/entities/student.entity";
 
 @Injectable()
@@ -37,6 +38,20 @@ export class MushafService {
   ) {}
 
   // ── Mushaf State ────────────────────────────────────────────────
+
+  /**
+   * Staff access to a student's mushaf: 404 outside the caller's mosque, and
+   * a teacher only works with students of their own circles (403). A write
+   * leaves out a removed student; a read still shows their history.
+   */
+  async assertCanUseStudent(
+    studentId: string,
+    mosqueId: string,
+    caller: SessionCaller,
+    options: { forWrite?: boolean } = {},
+  ): Promise<void> {
+    await assertCanReadStudent(this.studentRepo.manager, studentId, mosqueId, caller, options);
+  }
 
   /**
    * Get or create the student's Mushaf state.
@@ -243,15 +258,14 @@ export class MushafService {
    */
   async bulkCreateMistakes(
     dto: BulkCreateMistakesDto,
+    mosqueId: string,
+    caller: SessionCaller,
   ): Promise<{ count: number; mistakes: RecitationMistake[] }> {
-    // Resolve the mosque for tenant scoping. When the mistakes attach to a parent
-    // recitation, source the mosque from that recitation (and verify it belongs to
-    // the same student) so a mistake can never disagree with its parent's mosque.
-    // For standalone mistakes (no recitation), fall back to the student.
-    let mosqueId: string;
+    // The parent recitation (if any) and the student must both be in the
+    // caller's mosque, and the recitation must belong to that student.
     if (dto.recitationId) {
       const recitation = await this.recitationRepo.findOne({
-        where: { id: dto.recitationId },
+        where: { id: dto.recitationId, mosqueId },
         select: ["id", "studentId", "mosqueId"],
       });
       if (!recitation) {
@@ -262,17 +276,9 @@ export class MushafService {
           "Recitation does not belong to this student",
         );
       }
-      mosqueId = recitation.mosqueId;
-    } else {
-      const student = await this.studentRepo.findOne({
-        where: { id: dto.studentId },
-        select: ["id", "mosqueId"],
-      });
-      if (!student) {
-        throw new NotFoundException("Student not found");
-      }
-      mosqueId = student.mosqueId;
     }
+    // Same rule as recording: the student is live and in the caller's circle
+    await this.assertCanUseStudent(dto.studentId, mosqueId, caller, { forWrite: true });
 
     const entities = dto.mistakes.map((item) =>
       this.mistakeRepo.create({
@@ -306,14 +312,16 @@ export class MushafService {
    * Soft-deletes (uses deletedAt from BaseEntity) and re-derives the
    * parent recitation's mistake count so it shrinks accordingly.
    */
-  async deleteMistake(mistakeId: string): Promise<void> {
+  async deleteMistake(mistakeId: string, mosqueId: string, caller: SessionCaller): Promise<void> {
     const mistake = await this.mistakeRepo.findOne({
-      where: { id: mistakeId },
+      where: { id: mistakeId, mosqueId },
     });
 
     if (!mistake) {
       throw new NotFoundException(`Mistake with ID ${mistakeId} not found`);
     }
+    // Same rule as adding it; a removed student's history stays as it is
+    await this.assertCanUseStudent(mistake.studentId, mosqueId, caller, { forWrite: true });
 
     const parentRecitationId = mistake.recitationId;
     await this.mistakeRepo.softRemove(mistake);

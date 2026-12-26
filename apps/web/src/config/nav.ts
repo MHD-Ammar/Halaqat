@@ -13,8 +13,8 @@ import {
   ClipboardCheck,
   UserCog,
   Settings,
-  Megaphone,
   Gamepad2,
+  Inbox,
   type LucideIcon,
 } from "lucide-react";
 
@@ -32,6 +32,8 @@ export interface NavItem {
   description?: string;
   /** Roles allowed to see this nav item. If empty/undefined, all roles can see it */
   roles?: UserRole[];
+  /** Only for the platform owner, who approves new mosques */
+  platformOwnerOnly?: boolean;
 }
 
 /**
@@ -111,11 +113,11 @@ export const NAV_ITEMS: NavItem[] = [
     roles: ["ADMIN"],
   },
   {
-    titleKey: "campaigns",
-    href: "/admin/campaigns",
-    icon: Megaphone,
-    description: "Manage campaigns and dynamic forms",
-    roles: ["ADMIN"],
+    titleKey: "mosqueRequests",
+    href: "/platform/mosque-requests",
+    icon: Inbox,
+    description: "Approve mosques that signed up",
+    platformOwnerOnly: true,
   },
 ];
 
@@ -123,7 +125,11 @@ export const NAV_ITEMS: NavItem[] = [
  * Filter nav items by user role
  * Returns items that match the user's role or have no role restrictions
  */
-export function getNavItemsForRole(role?: string): NavItem[] {
+export function getNavItemsForRole(role?: string, platformOwner = false): NavItem[] {
+  return itemsForRole(role).filter((item) => !item.platformOwnerOnly || platformOwner);
+}
+
+function itemsForRole(role?: string): NavItem[] {
   // If no role, return items without role restrictions (basic items)
   if (!role) {
     return NAV_ITEMS.filter((item) => !item.roles || item.roles.length === 0);

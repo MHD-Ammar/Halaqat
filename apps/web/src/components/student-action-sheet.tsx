@@ -25,6 +25,9 @@ import { useTranslations, useLocale } from "next-intl";
 import { useState, useMemo } from "react";
 
 import { MushafAssessor } from "@/components/mushaf";
+import { PlanDialog } from "@/components/plans/plan-dialog";
+import { pageRuns } from "@/components/plans/plan-format";
+import { PlanLines } from "@/components/plans/plan-lines";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -40,6 +43,7 @@ import {
 } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToastAction } from "@/components/ui/toast";
+import type { PlanToday } from "@/hooks/use-memorization-plan";
 import {
   useRecordRecitation,
   type PageDetail,
@@ -56,6 +60,7 @@ import {
   type AwardByRuleDto,
 } from "@/hooks/use-teacher-rewards";
 import { useToast } from "@/hooks/use-toast";
+import { localizedText } from "@/lib/utils";
 
 interface StudentActionSheetProps {
   student: {
@@ -64,6 +69,8 @@ interface StudentActionSheetProps {
   };
   sessionId: string;
   circleId: string;
+  /** The student's plan for today (next lesson, due review), when the circle's plans are loaded */
+  plan?: PlanToday;
   children: React.ReactNode;
 }
 
@@ -72,6 +79,7 @@ type WizardStep = "INPUT" | "REVIEW";
 export function StudentActionSheet({
   student,
   sessionId,
+  plan,
   children,
 }: StudentActionSheetProps) {
   const { toast } = useToast();
@@ -149,6 +157,16 @@ export function StudentActionSheet({
   const [lessonType, setLessonType] = useState<RecitationType>(
     RecitationType.NEW_LESSON,
   );
+
+  const [planOpen, setPlanOpen] = useState(false);
+  const tPlan = useTranslations("Plan");
+
+  /** Fill the page range (and lesson type) from the plan's lesson or one run of its review */
+  const fillFromPlan = (from: number, to: number, type: RecitationType) => {
+    setStartPage(from);
+    setEndPage(to);
+    setLessonType(type);
+  };
 
   // Step 2: Page details state (with individual quality overrides)
   const [pageDetails, setPageDetails] = useState<PageDetail[]>([]);
@@ -400,7 +418,7 @@ export function StudentActionSheet({
    */
   const getSurahName = (pageNumber: number): string => {
     const surah = findSurahForPage(surahs, pageNumber);
-    return surah?.nameEnglish || "";
+    return localizedText(locale, surah?.nameEnglish, surah?.nameArabic);
   };
 
   return (
@@ -487,6 +505,47 @@ export function StudentActionSheet({
             {/* Step 1: Range Input */}
             {step === "INPUT" && (
               <div className="flex-1 space-y-6 p-4 overflow-auto">
+                {/* The plan's lesson and review: one tap fills the pages */}
+                {plan && (
+                  <div className="rounded-lg border bg-muted/40 p-3 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <PlanLines today={plan} />
+                      <Button variant="link" size="sm" className="h-auto p-0 shrink-0" onClick={() => setPlanOpen(true)}>
+                        {plan.plan ? tPlan("edit") : tPlan("set")}
+                      </Button>
+                    </div>
+                    {plan.plan && (
+                      <div className="flex flex-wrap gap-2">
+                        {plan.nextLesson && !plan.nextLesson.done && plan.nextLesson.pages.length > 0 && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              fillFromPlan(
+                                Math.min(...plan.nextLesson!.pages),
+                                Math.max(...plan.nextLesson!.pages),
+                                RecitationType.NEW_LESSON,
+                              )
+                            }
+                          >
+                            {tPlan("useLesson")}
+                          </Button>
+                        )}
+                        {pageRuns(plan.dueReview).map(([from, to]) => (
+                          <Button
+                            key={`${from}-${to}`}
+                            variant="outline"
+                            size="sm"
+                            onClick={() => fillFromPlan(from, to, RecitationType.REVIEW)}
+                          >
+                            {tPlan("useReview", { pages: from === to ? `${from}` : `${from}–${to}` })}
+                          </Button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {/* Page Range */}
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
@@ -787,6 +846,15 @@ export function StudentActionSheet({
           </TabsContent>
         </Tabs>
       </SheetContent>
+      {plan && (
+        <PlanDialog
+          studentId={student.id}
+          studentName={student.name}
+          plan={plan.plan}
+          open={planOpen}
+          onOpenChange={setPlanOpen}
+        />
+      )}
     </Sheet>
   );
 }

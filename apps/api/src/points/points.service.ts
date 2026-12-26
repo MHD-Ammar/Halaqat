@@ -16,7 +16,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Repository, MoreThanOrEqual } from "typeorm";
+import { EntityManager, Repository, MoreThanOrEqual } from "typeorm";
 
 import { AddManualPointsDto } from "./dto/add-manual-points.dto";
 import { AwardByRuleDto } from "./dto/award-by-rule.dto";
@@ -26,6 +26,7 @@ import { UpdatePointRuleDto } from "./dto/update-point-rule.dto";
 import { PointRule } from "./entities/point-rule.entity";
 import { PointTransaction } from "./entities/point-transaction.entity";
 import { Mosque } from "../mosques/entities/mosque.entity";
+import { assertCanReadStudent, loadStudentForSession, SessionCaller } from "../sessions/session-access";
 import { Student } from "../students/entities/student.entity";
 
 /**
@@ -40,8 +41,6 @@ export class PointsService {
     private transactionRepository: Repository<PointTransaction>,
     @InjectRepository(Student)
     private studentRepository: Repository<Student>,
-    @InjectRepository(Mosque)
-    private mosqueRepository: Repository<Mosque>,
   ) {}
 
   // ==================== POINT RULES ====================
@@ -87,42 +86,6 @@ export class PointsService {
     return this.pointRuleRepository.findOne({
       where: { key, mosqueId },
     });
-  }
-
-  /**
-   * Initialize default point rules for a mosque
-   * @param mosqueId - The mosque ID
-   */
-  async initializeDefaultRules(mosqueId: string): Promise<PointRule[]> {
-    const defaultRules = [
-      { key: "RECITATION_PAGE", description: "Points per page of recitation", points: 5 },
-      { key: "RECITATION_EXCELLENT", description: "Points for excellent recitation with no mistakes", points: 5 },
-      { key: "RECITATION_VERY_GOOD", description: "Points for very good recitation with few mistakes", points: 3 },
-      { key: "RECITATION_GOOD", description: "Points for good recitation", points: 1 },
-      { key: "RECITATION_ACCEPTABLE", description: "Points for acceptable recitation", points: 0 },
-      { key: "RECITATION_POOR", description: "Points for poor recitation (encouragement only)", points: 0 },
-      { key: "ATTENDANCE_ON_TIME", description: "حضور في الوقت", points: 5 },
-      { key: "ATTENDANCE_LATE", description: "حضور متأخر", points: 2 },
-      { key: "ATTENDANCE_ABSENT", description: "غياب", points: 0 },
-      { key: "ATTENDANCE_EXCUSED", description: "غياب بعذر", points: 0 },
-      { key: "BEHAVIOR_BAD", description: "شغب / سوء سلوك", points: -5 },
-      { key: "EXAM_EXCELLENT", description: "Points for excellent exam performance (Full Mark)", points: 20 },
-      { key: "EXAM_GOOD", description: "Points for good exam performance", points: 15 },
-    ];
-
-    const rules = defaultRules.map((rule) =>
-      this.pointRuleRepository.create({
-        ...rule,
-        mosqueId,
-        isActive: true,
-        isSystem: true,
-        isVisibleToTeacher: rule.key === "BEHAVIOR_BAD", // BEHAVIOR_BAD visible to teacher
-        isCustomEntry: false,
-        maxCustomValue: null,
-      }),
-    );
-
-    return this.pointRuleRepository.save(rules);
   }
 
   /**
@@ -246,9 +209,10 @@ export class PointsService {
     sessionId: string,
     reason?: string,
     multiplier: number = 1,
+    manager: EntityManager = this.transactionRepository.manager,
   ): Promise<PointTransaction | null> {
     // Look up the rule for this specific mosque
-    const rule = await this.findRuleByKey(ruleKey, mosqueId);
+    const rule = await manager.findOne(PointRule, { where: { key: ruleKey, mosqueId } });
 
     if (!rule || !rule.isActive || rule.points === 0) {
       return null; // No points to award
@@ -265,7 +229,7 @@ export class PointsService {
     }
 
     // Create transaction
-    const transaction = this.transactionRepository.create({
+    const transaction = manager.create(PointTransaction, {
       studentId,
       mosqueId,
       amount: multiplier * rule.points,
@@ -274,10 +238,11 @@ export class PointsService {
       sessionId,
     });
 
-    await this.transactionRepository.save(transaction);
+    await manager.save(transaction);
 
     // Update student's total points (use multiplied amount so reversals subtract correctly)
-    await this.studentRepository.increment(
+    await manager.increment(
+      Student,
       { id: studentId },
       "totalPoints",
       multiplier * rule.points,
@@ -292,12 +257,14 @@ export class PointsService {
   async calculateAndAwardPointsBulk(
     mosqueId: string,
     sessionId: string,
-    awards: { studentId: string; ruleKey: string; reason?: string; multiplier?: number }[]
+    awards: { studentId: string; ruleKey: string; reason?: string; multiplier?: number }[],
+    manager: EntityManager = this.transactionRepository.manager,
   ): Promise<PointTransaction[]> {
     if (awards.length === 0) return [];
 
     const ruleKeys = [...new Set(awards.map((a) => a.ruleKey))];
-    const rules = await this.pointRuleRepository
+    const rules = await manager
+      .getRepository(PointRule)
       .createQueryBuilder("rule")
       .where("rule.mosqueId = :mosqueId", { mosqueId })
       .andWhere("rule.key IN (:...ruleKeys)", { ruleKeys })
@@ -326,7 +293,7 @@ export class PointsService {
       }
 
       transactionsToSave.push(
-        this.transactionRepository.create({
+        manager.create(PointTransaction, {
           studentId: award.studentId,
           mosqueId,
           amount: points,
@@ -341,14 +308,14 @@ export class PointsService {
     }
 
     if (transactionsToSave.length > 0) {
-      await this.transactionRepository.save(transactionsToSave);
+      await manager.save(transactionsToSave);
 
-      // Bulk increment student points
-      const updatePromises = Array.from(studentPointsMap.entries()).map(
-        ([studentId, points]) =>
-          this.studentRepository.increment({ id: studentId }, "totalPoints", points),
-      );
-      await Promise.all(updatePromises);
+      // Increment each student's points one after another: a transaction's
+      // connection runs one query at a time.
+      // Same order every time (by id), so two bulk awards can't deadlock.
+      for (const [studentId, points] of [...studentPointsMap].sort(([a], [b]) => a.localeCompare(b))) {
+        await manager.increment(Student, { id: studentId }, "totalPoints", points);
+      }
     }
 
     return transactionsToSave;
@@ -358,12 +325,12 @@ export class PointsService {
    * Award points by rule ID (for teacher Quick Reward)
    * Supports both fixed-value and variable-input rules
    * @param dto - Award data including ruleId and optional customAmount
-   * @param teacherId - The teacher awarding points
+   * @param caller - The staff member awarding points
    * @param mosqueId - The mosque ID (for authorization)
    */
   async awardPointsByRule(
     dto: AwardByRuleDto,
-    teacherId: string,
+    caller: SessionCaller,
     mosqueId: string,
   ): Promise<PointTransaction> {
     const rule = await this.findRuleById(dto.ruleId);
@@ -376,24 +343,9 @@ export class PointsService {
       throw new BadRequestException("This reward rule is not active");
     }
 
-    // Verify the target student exists and belongs to the teacher's mosque.
-    // This closes a cross-mosque authorization gap and guarantees the
-    // transaction's mosque_id always matches the student's mosque (consistent
-    // with how historical rows are backfilled from student.mosque_id).
-    const student = await this.studentRepository.findOne({
-      where: { id: dto.studentId },
-      select: ["id", "mosqueId"],
-    });
-
-    if (!student) {
-      throw new NotFoundException("Student not found");
-    }
-
-    if (student.mosqueId !== mosqueId) {
-      throw new ForbiddenException(
-        "You cannot award points to a student from another mosque",
-      );
-    }
+    // The student and session must belong to the caller's mosque, which also
+    // guarantees the transaction's mosque_id matches the student's mosque.
+    const student = await this.loadStudentForAward(dto.studentId, dto.sessionId, mosqueId, caller);
 
     // Determine the points to award
     let pointsToAward: number;
@@ -413,48 +365,17 @@ export class PointsService {
       pointsToAward = rule.points;
     }
 
-    // Check teacher weekly budget (only for MANUAL rewards)
-    if (pointsToAward > 0) {
-      // Get config for mosque
-      const mosque = await this.mosqueRepository.findOne({ where: { id: mosqueId } });
-      const limit = mosque?.manualPointLimit ?? 20;
-
-      const currentUsage = await this.getTeacherWeeklyBudgetUsage(
-        teacherId,
-        mosqueId,
-      );
-
-      const newTotal = currentUsage + pointsToAward;
-
-      if (newTotal > limit) {
-        throw new BadRequestException(
-          `You have exceeded your weekly manual points limit. ` +
-            `Limit: ${limit}, Used: ${currentUsage}, Requested: ${pointsToAward}`,
-        );
-      }
-    }
-
-    // Create transaction (mosque_id sourced from the verified student)
-    const transaction = this.transactionRepository.create({
+    // mosque_id is taken from the verified student
+    return this.saveBudgetedAward({
       studentId: dto.studentId,
       mosqueId: student.mosqueId,
       amount: pointsToAward,
       reason: rule.description,
-      sourceType: PointSourceType.MANUAL_REWARD,
+      // A negative rule is a penalty; counting it as a reward would lower the weekly usage
+      sourceType: pointsToAward >= 0 ? PointSourceType.MANUAL_REWARD : PointSourceType.MANUAL_PENALTY,
       sessionId: dto.sessionId,
-      awardedById: teacherId,
+      caller,
     });
-
-    await this.transactionRepository.save(transaction);
-
-    // Update student's total points
-    await this.studentRepository.increment(
-      { id: dto.studentId },
-      "totalPoints",
-      pointsToAward,
-    );
-
-    return transaction;
   }
 
   // ==================== MANUAL POINTS ====================
@@ -465,69 +386,58 @@ export class PointsService {
    */
   async addManualPoints(
     dto: AddManualPointsDto,
-    teacherId: string,
+    caller: SessionCaller,
+    mosqueId: string,
   ): Promise<PointTransaction> {
-      // Get student's mosque to check limit
-      // Assuming teacher is authorized to award to this student (checked by guard/roles)
-      const student = await this.studentRepository.findOne({
-        where: { id: dto.studentId },
-        relations: ["mosque"],
-      });
-      
-      if (!student) {
-        throw new NotFoundException("Student not found");
-      }
+    // The student and session must belong to the caller's mosque
+    await this.loadStudentForAward(dto.studentId, dto.sessionId, mosqueId, caller);
 
-      const mosqueId = student.mosque.id;
-
-    // Calculate current budget usage for this teacher in this week (only if positive reward)
-    if (dto.amount > 0) {
-      // The mosque is already loaded via the student relation above — reuse it
-      // instead of issuing a second query for the same row.
-      const limit = student.mosque?.manualPointLimit ?? 20;
-
-      const currentUsage = await this.getTeacherWeeklyBudgetUsage(
-        teacherId,
-        mosqueId,
-      );
-
-      const newTotal = currentUsage + dto.amount;
-
-      if (newTotal > limit) {
-        throw new BadRequestException(
-          `You have exceeded your weekly manual points limit. ` +
-            `Limit: ${limit}, Used: ${currentUsage}, Requested: ${dto.amount}`,
-        );
-      }
-    }
-
-    // Determine source type
-    const sourceType =
-      dto.amount >= 0
-        ? PointSourceType.MANUAL_REWARD
-        : PointSourceType.MANUAL_PENALTY;
-
-    // Create transaction
-    const transaction = this.transactionRepository.create({
+    return this.saveBudgetedAward({
       studentId: dto.studentId,
       mosqueId,
       amount: dto.amount,
       reason: dto.reason,
-      sourceType,
+      sourceType: dto.amount >= 0 ? PointSourceType.MANUAL_REWARD : PointSourceType.MANUAL_PENALTY,
       sessionId: dto.sessionId,
-      awardedById: teacherId,
+      caller,
     });
+  }
 
-    await this.transactionRepository.save(transaction);
+  /**
+   * Saves a manual award and updates the student's total. A positive award is
+   * checked against the mosque's weekly limit for the caller; an advisory lock
+   * per caller makes the check-and-insert safe against parallel requests.
+   */
+  private saveBudgetedAward(award: {
+    studentId: string;
+    mosqueId: string;
+    amount: number;
+    reason: string;
+    sourceType: PointSourceType;
+    sessionId: string;
+    caller: SessionCaller;
+  }): Promise<PointTransaction> {
+    const { caller, ...fields } = award;
+    return this.transactionRepository.manager.transaction(async (manager) => {
+      if (award.amount > 0) {
+        await manager.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`manual-points:${caller.id}`]);
+        const mosque = await manager.findOne(Mosque, { where: { id: award.mosqueId } });
+        const limit = mosque?.manualPointLimit ?? 20;
+        const currentUsage = await this.getTeacherWeeklyBudgetUsage(caller.id, award.mosqueId, manager);
+        if (currentUsage + award.amount > limit) {
+          throw new BadRequestException(
+            `You have exceeded your weekly manual points limit. ` +
+              `Limit: ${limit}, Used: ${currentUsage}, Requested: ${award.amount}`,
+          );
+        }
+      }
 
-    // Update student's total points
-    await this.studentRepository.increment(
-      { id: dto.studentId },
-      "totalPoints",
-      dto.amount,
-    );
-
-    return transaction;
+      const transaction = await manager.save(
+        manager.create(PointTransaction, { ...fields, awardedById: caller.id }),
+      );
+      await manager.increment(Student, { id: award.studentId }, "totalPoints", award.amount);
+      return transaction;
+    });
   }
 
   /**
@@ -536,6 +446,7 @@ export class PointsService {
   async getTeacherWeeklyBudgetUsage(
     teacherId: string,
     _mosqueId: string, // Not strictly used for filtering transactions, but good for context if needed later
+    manager: EntityManager = this.transactionRepository.manager,
   ): Promise<number> {
     // Calculate start of week (Sunday 00:00:00)
     const now = new Date();
@@ -544,7 +455,7 @@ export class PointsService {
     const startOfWeek = new Date(now.setDate(diff));
     startOfWeek.setHours(0, 0, 0, 0);
 
-    const budgetTransactions = await this.transactionRepository.find({
+    const budgetTransactions = await manager.find(PointTransaction, {
       where: {
         awardedById: teacherId,
         createdAt: MoreThanOrEqual(startOfWeek),
@@ -570,10 +481,14 @@ export class PointsService {
    */
   async getStudentHistory(
     studentId: string,
+    mosqueId: string,
+    caller: SessionCaller,
     limit: number = 50,
   ): Promise<PointTransaction[]> {
+    // Another mosque's student is a 404, another teacher's student a 403
+    await assertCanReadStudent(this.studentRepository.manager, studentId, mosqueId, caller);
     return this.transactionRepository.find({
-      where: { studentId },
+      where: { studentId, mosqueId },
       relations: ["session"],
       order: { createdAt: "DESC" },
       take: limit,
@@ -583,12 +498,34 @@ export class PointsService {
   /**
    * Get student's total points
    */
-  async getStudentTotalPoints(studentId: string): Promise<number> {
-    const student = await this.studentRepository.findOne({
-      where: { id: studentId },
-      select: ["totalPoints"],
-    });
+  async getStudentTotalPoints(
+    studentId: string,
+    mosqueId: string,
+    caller: SessionCaller,
+  ): Promise<number> {
+    // Another mosque's student is a 404, another teacher's student a 403
+    const student = await assertCanReadStudent(this.studentRepository.manager, studentId, mosqueId, caller);
+    return student.totalPoints || 0;
+  }
 
-    return student?.totalPoints || 0;
+  /**
+   * Check that the caller may award points to this student in this session
+   * (same mosque, teacher owns the circle, student in the circle), and return
+   * the student.
+   */
+  private loadStudentForAward(
+    studentId: string,
+    sessionId: string,
+    mosqueId: string,
+    caller: SessionCaller,
+  ): Promise<Pick<Student, "id" | "mosqueId" | "circleId">> {
+    return loadStudentForSession(
+      this.transactionRepository.manager,
+      studentId,
+      sessionId,
+      mosqueId,
+      caller,
+      [],
+    );
   }
 }

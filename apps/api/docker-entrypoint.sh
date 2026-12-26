@@ -26,8 +26,9 @@ echo "Database is up!"
 echo "Running migrations..."
 npx typeorm migration:run -d dist/database.datasource.js
 
-# Run seeding (idempotent)
-if [ "$SKIP_SEEDING" != "true" ]; then
+# Demo data (demo mosque and accounts with a known password) only when asked for,
+# so a real server never gets them by accident. The seed is idempotent.
+if [ "$RUN_SEED" = "true" ]; then
   echo "Running seeding..."
   node dist/seed.js
 fi

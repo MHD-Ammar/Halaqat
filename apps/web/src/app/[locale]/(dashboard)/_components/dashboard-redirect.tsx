@@ -5,15 +5,7 @@ import { useEffect } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks";
 import { useRouter } from "@/i18n/routing";
-
-/** Role to home path mapping */
-const ROLE_HOME_PATHS: Record<string, string> = {
-  ADMIN: "/overview",
-  SUPERVISOR: "/overview",
-  TEACHER: "/my-circle",
-  EXAMINER: "/exams",
-  STUDENT: "/student-portal",
-};
+import { homePathForRole } from "@/lib/role-home";
 
 export default function DashboardRedirect() {
   const router = useRouter();
@@ -23,8 +15,7 @@ export default function DashboardRedirect() {
     if (isLoading) return;
 
     if (user?.role) {
-      const homePath = ROLE_HOME_PATHS[user.role] || "/overview";
-      router.replace(homePath);
+      router.replace(homePathForRole(user.role));
     }
   }, [user, isLoading, router]);
 

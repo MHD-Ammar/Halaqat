@@ -13,7 +13,6 @@ import { useStudentDashboard } from "@/hooks/use-student-portal";
 import { QuestWithCompletion, useCompleteQuest, useStudentQuests } from "@/hooks/use-student-quests";
 import { useToast } from "@/hooks/use-toast";
 
-import { DailyCountdownTimer } from "../_components/DailyCountdownTimer";
 import { QuestCard } from "../_components/QuestCard";
 
 export default function QuestsPage() {
@@ -23,6 +22,7 @@ export default function QuestsPage() {
   const { data: dashboardData } = useStudentDashboard("ramadan");
   const completeQuestMutation = useCompleteQuest();
 
+  // 1 while the streak is paused (ADR 0001); the API sends the bonus that applies
   const streakMultiplier = dashboardData?.streakMultiplier ?? 1.0;
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -107,14 +107,6 @@ export default function QuestsPage() {
             {t("Quests.submitTodaysQuests")}
           </p>
         </div>
-
-        {/* Daily Countdown Timer - Banner */}
-        {dashboardData && (
-          <DailyCountdownTimer 
-            hasSubmittedToday={dashboardData.hasSubmittedToday} 
-            variant="banner" 
-          />
-        )}
 
         {/* Tabs Interface */}
         <Tabs defaultValue="daily" className="w-full" dir="rtl">

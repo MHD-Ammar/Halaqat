@@ -1,0 +1,765 @@
+#!/usr/bin/env bash
+# Two-mosque isolation check for P0-3 (quests, milestones, achievements) and
+# the admin gamification endpoints. Expects a freshly seeded DB and a running API
+# started with a LOGIN_THROTTLE_LIMIT above its ~25 logins (run-all.sh uses 30).
+set -u
+API=${API:-http://127.0.0.1:3001/api}
+PSQL="psql -h ${DB_HOST:-127.0.0.1} -p ${DB_PORT:-5432} -U ${DB_USER:-postgres} -d ${DB_NAME:?set DB_NAME} -Atc"
+export PGPASSWORD="${DB_PASSWORD:-}"
+TMP=${TMP_DIR:-$(mktemp -d)}
+MA=00000000-0000-4000-a000-000000000001
+MB=00000000-0000-4000-a000-0000000000b2
+CB=00000000-0000-4000-a000-0000000000c2
+STA=f1111111-1111-4111-a111-111111111111
+STB=00000000-0000-4000-a000-0000000000d2
+UNA=00000000-0000-4000-a000-0000000000d3
+CA=11111111-2222-4333-a444-555555555555
+TCH=bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb
+pass=0; fail=0
+check() { if [ "$2" = "$3" ]; then echo "PASS  $1"; pass=$((pass+1)); else echo "FAIL  $1 (got: $2, want: $3)"; fail=$((fail+1)); fi; }
+J='content-type: application/json'
+login() { curl -s -X POST $API/auth/login -H "$J" -d "{\"email\":\"$1\",\"password\":\"password123\"}" | jq -r '.accessToken // .access_token // .token'; }
+slogin() { local c u p; c=$(curl -s -X POST $API/students/$1/generate-credentials -H "authorization: Bearer $2"); u=$(echo "$c"|jq -r .username); p=$(echo "$c"|jq -r .password)
+  curl -s -X POST $API/auth/student/login -H "$J" -d "{\"username\":\"$u\",\"password\":\"$p\"}" | jq -r '.accessToken // .access_token // .token'; }
+code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+
+# --- Setup: a second mosque with its own admin, circle and student ---
+$PSQL "
+insert into mosque(id,name,code) values ('$MB','Test Mosque B','TESTB2');
+insert into \"user\"(email,password,full_name,phone_number,role,mosque_id)
+  select 'adminb@halaqat.test', password, 'Admin B', '0999000002', 'ADMIN', '$MB' from \"user\" where email='admin@halaqat.test';
+insert into \"user\"(email,password,full_name,phone_number,role,mosque_id)
+  select 'nomosque@halaqat.test', password, 'No Mosque', '0999000003', 'ADMIN', null from \"user\" where email='admin@halaqat.test';
+insert into circle(id,name,mosque_id) values ('$CB','Circle B','$MB');
+insert into student(id,name,circle_id,mosque_id,total_xp,current_level) values ('$STB','Student B','$CB','$MB',90,1);
+insert into student(id,name,circle_id,mosque_id) values ('$UNA','Unassigned A',null,'$MA');
+update student set total_xp=90, current_level=1 where id='$STA';
+delete from student_milestones where student_id in ('$STA','$STB');
+delete from quest_completion where student_id in ('$STA','$STB');" >/dev/null
+
+AA=$(login admin@halaqat.test); AB=$(login adminb@halaqat.test); TA=$(login teacher@halaqat.test)
+check "logins (admin A, admin B, teacher A)" "$([ "$AA" != null ] && [ "$AB" != null ] && [ "$TA" != null ] && echo ok)" ok
+SA=$(slogin $STA "$AA"); SB=$(slogin $STB "$AB")
+check "student logins (A, B)" "$([ "$SA" != null ] && [ "$SB" != null ] && echo ok)" ok
+
+# --- Quests ---
+QA=$(curl -s -X POST $API/gamification/admin/quests -H "authorization: Bearer $AA" -H "$J" \
+  -d '{"title":"Mosque A quest","category":"QURAN","frequency":"DAILY","xpReward":5}' | jq -r .id)
+check "admin A creates quest -> mosque A" "$($PSQL "select mosque_id from quest where id='$QA'")" "$MA"
+check "admin B list hides A's quest" "$(curl -s $API/gamification/admin/quests -H "authorization: Bearer $AB" | jq --arg id "$QA" '[.[]|select(.id==$id)]|length')" 0
+check "admin B list shows platform defaults" "$(curl -s $API/gamification/admin/quests -H "authorization: Bearer $AB" | jq '[.[]|select(.mosqueId==null)]|length')" "$($PSQL "select count(*) from quest where mosque_id is null")"
+check "admin B cannot edit A's quest" "$(code -X PUT $API/gamification/admin/quests/$QA -H "authorization: Bearer $AB" -H "$J" -d '{"title":"hacked"}')" 404
+check "admin B cannot delete A's quest" "$(code -X DELETE $API/gamification/admin/quests/$QA -H "authorization: Bearer $AB")" 404
+QB=$(curl -s -X POST $API/gamification/admin/quests -H "authorization: Bearer $AB" -H "$J" \
+  -d "{\"id\":\"$QA\",\"mosqueId\":\"$MA\",\"title\":\"hijack\",\"category\":\"QURAN\",\"frequency\":\"DAILY\",\"xpReward\":5}" | jq -r .id)
+check "create with foreign id makes a new row" "$([ "$QB" != "$QA" ] && [ "$QB" != null ] && echo ok)" ok
+check "A's quest untouched by that create" "$($PSQL "select title||'|'||mosque_id from quest where id='$QA'")" "Mosque A quest|$MA"
+check "B's new quest is in mosque B" "$($PSQL "select mosque_id from quest where id='$QB'")" "$MB"
+curl -s -o /dev/null -X PUT $API/gamification/admin/quests/$QA -H "authorization: Bearer $AA" -H "$J" -d "{\"mosqueId\":\"$MB\",\"title\":\"Mosque A quest 2\"}"
+check "update cannot move quest to another mosque" "$($PSQL "select title||'|'||mosque_id from quest where id='$QA'")" "Mosque A quest 2|$MA"
+check "student A sees A's quest" "$(curl -s $API/student-portal/quests -H "authorization: Bearer $SA" | jq --arg id "$QA" '[.. | objects | select(.id?==$id)]|length')" 1
+check "student B does not see A's quest" "$(curl -s $API/student-portal/quests -H "authorization: Bearer $SB" | jq --arg id "$QA" '[.. | objects | select(.id?==$id)]|length')" 0
+check "student B cannot complete A's quest" "$(code -X POST $API/student-portal/quests/$QA/complete -H "authorization: Bearer $SB")" 404
+
+# --- Teacher quests get their circle's mosque ---
+TQ=$(curl -s -X POST $API/teacher/quests -H "authorization: Bearer $TA" -H "$J" \
+  -d "{\"title\":\"Teacher quest\",\"category\":\"QURAN\",\"frequency\":\"DAILY\",\"xpReward\":5,\"mosqueId\":\"$MB\"}" | jq -r .id)
+check "teacher quest -> circle's mosque" "$($PSQL "select mosque_id from quest where id='$TQ'")" "$MA"
+check "admin B list hides teacher A's quest" "$(curl -s $API/gamification/admin/quests -H "authorization: Bearer $AB" | jq --arg id "$TQ" '[.[]|select(.id==$id)]|length')" 0
+# A teacher with two circles picks the circle; only their own circles are accepted
+CA3=33333333-4444-4555-a666-777777777777; CA2=22222222-3333-4444-a555-666666666666
+TQ3=$(curl -s -X POST $API/teacher/quests -H "authorization: Bearer $TA" -H "$J" \
+  -d "{\"title\":\"Second circle quest\",\"category\":\"QURAN\",\"frequency\":\"DAILY\",\"xpReward\":5,\"circleId\":\"$CA3\"}" | jq -r .id)
+check "teacher quest lands in the circle the teacher chose" "$($PSQL "select circle_id from quest where id='$TQ3'")" "$CA3"
+check "teacher quest in another teacher's circle -> 404" "$(code -X POST $API/teacher/quests -H "authorization: Bearer $TA" -H "$J" -d "{\"title\":\"x\",\"category\":\"QURAN\",\"frequency\":\"DAILY\",\"xpReward\":5,\"circleId\":\"$CA2\"}")" 404
+check "teacher quest in another mosque's circle -> 404" "$(code -X POST $API/teacher/quests -H "authorization: Bearer $TA" -H "$J" -d "{\"title\":\"x\",\"category\":\"QURAN\",\"frequency\":\"DAILY\",\"xpReward\":5,\"circleId\":\"$CB\"}")" 404
+
+# The teacher dashboard can show one circle; the default is all of the teacher's circles
+tds() { curl -s "$API/analytics/teacher-dashboard$1" -H "authorization: Bearer $TA" | jq -r .data.totalStudents; }
+NA=$($PSQL "select count(*) from student where circle_id='$CA' and deleted_at is null"); N3=$($PSQL "select count(*) from student where circle_id='$CA3' and deleted_at is null")
+check "teacher dashboard for one circle counts only its students" "$(tds "?circleId=$CA")|$(tds "?circleId=$CA3")|$(tds "")" "$NA|$N3|$((NA + N3))"
+check "teacher dashboard for another teacher's or mosque's circle -> 404" "$(code "$API/analytics/teacher-dashboard?circleId=$CA2" -H "authorization: Bearer $TA")|$(code "$API/analytics/teacher-dashboard?circleId=$CB" -H "authorization: Bearer $TA")" "404|404"
+check "teacher dashboard with a bad circle id -> 400" "$(code "$API/analytics/teacher-dashboard?circleId=nope" -H "authorization: Bearer $TA")" 400
+
+# --- Milestones: a level-up only unlocks platform + own-mosque milestones ---
+MSA=$(curl -s -X POST $API/gamification/admin/milestones -H "authorization: Bearer $AA" -H "$J" \
+  -d '{"title":"A only box","targetLevel":2,"rewardType":"BONUS_XP","rewardValue":"50"}' | jq -r .id)
+check "admin A creates milestone -> mosque A" "$($PSQL "select mosque_id from milestone_rewards where id='$MSA'")" "$MA"
+check "admin B list hides A's milestone" "$(curl -s $API/gamification/admin/milestones -H "authorization: Bearer $AB" | jq --arg id "$MSA" '[.[]|select(.id==$id)]|length')" 0
+GQ=$($PSQL "select id from quest where mosque_id is null and circle_id is null and is_active order by xp_reward desc limit 1")
+curl -s -o /dev/null -X POST $API/student-portal/quests/$GQ/complete -H "authorization: Bearer $SB"
+check "student B levelled up" "$($PSQL "select current_level>1 from student where id='$STB'")" t
+check "student B did not get A's milestone" "$($PSQL "select count(*) from student_milestones where student_id='$STB' and milestone_id='$MSA'")" 0
+check "student B got the platform milestone" "$($PSQL "select count(*) from student_milestones sm join milestone_rewards m on m.id=sm.milestone_id where sm.student_id='$STB' and m.mosque_id is null and m.target_level=2")" 1
+curl -s -o /dev/null -X POST $API/student-portal/quests/$GQ/complete -H "authorization: Bearer $SA"
+check "student A got A's milestone" "$($PSQL "select count(*) from student_milestones where student_id='$STA' and milestone_id='$MSA'")" 1
+
+# --- Reward titles never reuse a level title, and a title reward still reports the level ---
+check "title milestone named like a level title refused" "$(code -X POST $API/gamification/admin/milestones -H "authorization: Bearer $AA" -H "$J" -d '{"title":"x box","targetLevel":3,"rewardType":"TITLE","rewardValue":" Legend "}')" 400
+check "milestone edit to a level title refused" "$(code -X PUT $API/gamification/admin/milestones/$MSA -H "authorization: Bearer $AA" -H "$J" -d '{"rewardType":"TITLE","rewardValue":"beginner"}')" 400
+check "milestone unchanged after the refused edit" "$($PSQL "select reward_type||'|'||reward_value from milestone_rewards where id='$MSA'")" "BONUS_XP|50"
+check "store title named like a level title refused" "$(code -X POST $API/gamification/admin/store-items -H "authorization: Bearer $AA" -H "$J" -d '{"name":"T","nameAr":"ت","type":"TITLE","xpCost":10,"rewardValue":"rising_hafiz","icon":"⭐"}')" 400
+ITL=$($PSQL "insert into store_item(name,name_ar,type,xp_cost,reward_value,icon,mosque_id) values ('Old','قديم','TITLE',10,'legend','⭐','$MA') returning id" | head -n1)
+check "an older clashing item stays editable" "$(code -X PUT $API/gamification/admin/store-items/$ITL -H "authorization: Bearer $AA" -H "$J" -d '{"name":"Old","nameAr":"قديم","type":"TITLE","xpCost":20,"rewardValue":"legend","icon":"⭐"}')" 200
+$PSQL "delete from store_item where id='$ITL'" >/dev/null # keep later store checks off this test row
+ISA=$(curl -s -X POST $API/gamification/admin/store-items -H "authorization: Bearer $AA" -H "$J" -d '{"name":"Hidden","nameAr":"مخفي","type":"REAL_WORLD","xpCost":10,"rewardValue":"x","icon":"🎁","isActive":false,"maxPerStudent":null,"stock":null,"minLevel":1}' | jq -r .id)
+check "admin form can create an item with isActive" "$($PSQL "select is_active from store_item where id='$ISA'")" f
+check "store title with its own name accepted" "$(code -X POST $API/gamification/admin/store-items -H "authorization: Bearer $AA" -H "$J" -d '{"name":"Knight","nameAr":"فارس","type":"TITLE","xpCost":10,"rewardValue":"فارس الحلقة","icon":"⭐"}')" 201
+MST=$(curl -s -X POST $API/gamification/admin/milestones -H "authorization: Bearer $AA" -H "$J" \
+  -d '{"title":"Title box","targetLevel":1,"rewardType":"TITLE","rewardValue":"فارس الحلقة"}' | jq -r .id)
+SMT=$($PSQL "insert into student_milestones(student_id,milestone_id,is_claimed,unlocked_at) values ('$STA','$MST',false,now()) returning id" | head -n1)
+check "title reward reply carries the XP and level" "$(curl -s -X POST $API/student-portal/milestones/$SMT/claim -H "authorization: Bearer $SA" | jq -r '"\(.newTotalXp)|\(.newLevel)"')" "$($PSQL "select total_xp||'|'||current_level from student where id='$STA'")"
+check "title reward applied" "$($PSQL "select active_title from student where id='$STA'")" "فارس الحلقة"
+
+# --- Achievements ---
+ACA=$(curl -s -X POST $API/gamification/admin/achievements -H "authorization: Bearer $AA" -H "$J" \
+  -d '{"title":"A only badge","description":"x","badgeIcon":"🏅","criteriaType":"TOTAL_XP","criteriaTarget":999999}' | jq -r .id)
+check "admin A creates achievement -> mosque A" "$($PSQL "select mosque_id from achievement where id='$ACA'")" "$MA"
+check "student B achievements hide A's" "$(curl -s $API/student-portal/achievements -H "authorization: Bearer $SB" | jq --arg id "$ACA" '[.. | objects | select(.id?==$id)]|length')" 0
+check "student A achievements show A's" "$(curl -s $API/student-portal/achievements -H "authorization: Bearer $SA" | jq --arg id "$ACA" '[.. | objects | select(.id?==$id)]|length')" 1
+check "no new streak badge while the streak is paused" "$(code -X POST $API/gamification/admin/achievements -H "authorization: Bearer $AA" -H "$J" -d '{"title":"A streak badge","description":"x","badgeIcon":"🔥","criteriaType":"STREAK_DAYS","criteriaTarget":99}')" 400
+ACS=$($PSQL "insert into achievement(mosque_id,title,description,badge_icon,criteria_type,criteria_target) values ('$MA','Old streak badge','x','🔥','STREAK_DAYS',99) returning id" | head -1)
+check "a streak badge not yet earned is hidden while the streak is paused" "$(curl -s $API/student-portal/achievements -H "authorization: Bearer $SA" | jq --arg id "$ACS" '[.. | objects | select(.id?==$id)]|length')" 0
+
+# --- Store items and seasonal events ---
+check "admin B store list hides A's items" "$(curl -s $API/gamification/admin/store-items -H "authorization: Bearer $AB" | jq "[.[]|select(.mosqueId==\"$MA\")]|length")" 0
+EVA=$(curl -s -X POST $API/gamification/admin/events -H "authorization: Bearer $AA" -H "$J" \
+  -d '{"name":"A event","nameAr":"حدث","startsAt":"2026-12-01T00:00:00Z","endsAt":"2027-01-01T00:00:00Z","xpMultiplier":1.5}' | jq -r .id)
+check "admin B cannot list A's event quests" "$(code $API/gamification/admin/events/$EVA/quests -H "authorization: Bearer $AB")" 404
+check "admin B cannot add a quest to A's event" "$(code -X POST $API/gamification/admin/events/$EVA/quests -H "authorization: Bearer $AB" -H "$J" -d "{\"questId\":\"$QB\"}")" 404
+check "admin A cannot add B's quest to own event" "$(code -X POST $API/gamification/admin/events/$EVA/quests -H "authorization: Bearer $AA" -H "$J" -d "{\"questId\":\"$QB\"}")" 404
+check "admin A adds own quest to own event" "$(code -X POST $API/gamification/admin/events/$EVA/quests -H "authorization: Bearer $AA" -H "$J" -d "{\"questId\":\"$QA\"}")" 201
+check "admin B cannot remove it" "$(code -X DELETE $API/gamification/admin/events/$EVA/quests/$QA -H "authorization: Bearer $AB")" 404
+curl -s -o /dev/null -X PUT $API/gamification/admin/events/$EVA -H "authorization: Bearer $AA" -H "$J" -d "{\"mosqueId\":\"$MB\",\"name\":\"A event 2\"}"
+check "event update cannot change mosque" "$($PSQL "select name||'|'||mosque_id from seasonal_event where id='$EVA'")" "A event 2|$MA"
+
+# --- Review fixes ---
+AN=$(login nomosque@halaqat.test)
+check "admin with no mosque is refused" "$(code $API/gamification/admin/quests -H "authorization: Bearer $AN")" 403
+check "admin with no mosque cannot create" "$(code -X POST $API/gamification/admin/quests -H "authorization: Bearer $AN" -H "$J" -d '{"title":"x","category":"QURAN","frequency":"DAILY","xpReward":5}')" 403
+check "admin A cannot target mosque B's circle" "$(code -X POST $API/gamification/admin/quests -H "authorization: Bearer $AA" -H "$J" -d "{\"title\":\"x\",\"category\":\"QURAN\",\"frequency\":\"DAILY\",\"xpReward\":5,\"circleId\":\"$CB\"}")" 404
+check "admin A cannot move own quest to B's circle" "$(code -X PUT $API/gamification/admin/quests/$QA -H "authorization: Bearer $AA" -H "$J" -d "{\"circleId\":\"$CB\"}")" 404
+curl -s -o /dev/null -X PUT $API/gamification/admin/quests/$QA -H "authorization: Bearer $AA" -H "$J" -d '{"isActive":false}'
+check "inactive foreign quest still looks missing (404)" "$(code -X POST $API/student-portal/quests/$QA/complete -H "authorization: Bearer $SB")" 404
+XPB=$($PSQL "select total_xp from student where id='$STB'")
+ACX=$(curl -s -X POST $API/gamification/admin/achievements -H "authorization: Bearer $AB" -H "$J" \
+  -d "{\"title\":\"XP badge\",\"description\":\"x\",\"badgeIcon\":\"⭐\",\"criteriaType\":\"TOTAL_XP\",\"criteriaTarget\":$((XPB+1))}" | jq -r .id)
+GQ2=$($PSQL "select id from quest where mosque_id is null and circle_id is null and is_active and target<=1 and id<>'$GQ' order by xp_reward desc limit 1")
+curl -s -o /dev/null -X POST $API/student-portal/quests/$GQ2/complete -H "authorization: Bearer $SB"
+check "TOTAL_XP badge unlocks on the quest that crosses it" "$($PSQL "select count(*) from student_achievement where student_id='$STB' and achievement_id='$ACX'")" 1
+
+# === P0-1: core modules scoped to the caller's mosque ===
+H() { echo "authorization: Bearer $1"; }
+T2=$(login teacher2@halaqat.test); EXA=$(login examiner@halaqat.test)
+
+# --- Users ---
+check "admin B user list hides A's staff" "$(curl -s $API/users -H "$(H $AB)" | jq '[.. | objects | select(.email?=="teacher@halaqat.test")]|length')" 0
+check "admin B cannot edit A's teacher" "$(code -X PATCH $API/users/$TCH -H "$(H $AB)" -H "$J" -d '{"fullName":"hacked"}')" 404
+check "admin B cannot change A's teacher role" "$(code -X PATCH $API/users/$TCH/role -H "$(H $AB)" -H "$J" -d '{"role":"ADMIN"}')" 404
+check "admin B cannot reset A's teacher password" "$(code -X PATCH $API/users/$TCH/reset-password -H "$(H $AB)" -H "$J" -d '{"password":"hacked123"}')" 404
+check "admin B cannot delete A's teacher" "$(code -X DELETE $API/users/$TCH -H "$(H $AB)")" 404
+check "A's teacher unchanged" "$($PSQL "select full_name||'|'||role||'|'||(deleted_at is null) from \"user\" where id='$TCH'")" "$($PSQL "select full_name from \"user\" where id='$TCH'")|TEACHER|true"
+NU=$(curl -s -X POST $API/users -H "$(H $AB)" -H "$J" -d "{\"email\":\"newb@halaqat.test\",\"password\":\"password123\",\"fullName\":\"New B\",\"phoneNumber\":\"0999000004\",\"role\":\"TEACHER\",\"mosqueId\":\"$MA\"}" | jq -r '.id // .user.id')
+check "admin B new user lands in mosque B" "$($PSQL "select mosque_id from \"user\" where email='newb@halaqat.test'")" "$MB"
+
+# --- Students ---
+check "admin B cannot read A's student" "$(code $API/students/$STA -H "$(H $AB)")" 404
+check "admin B cannot read A's student profile" "$(code $API/students/$STA/profile -H "$(H $AB)")" 404
+check "admin B cannot edit A's student" "$(code -X PATCH $API/students/$STA -H "$(H $AB)" -H "$J" -d '{"name":"hacked"}')" 404
+check "admin B cannot move A's student to B's circle" "$(code -X PATCH $API/students/$STA -H "$(H $AB)" -H "$J" -d "{\"circleId\":\"$CB\"}")" 404
+check "admin A cannot move own student to B's circle" "$(code -X PATCH $API/students/$STA -H "$(H $AA)" -H "$J" -d "{\"circleId\":\"$CB\"}")" 404
+check "admin B cannot reset A's student password" "$(code -X POST $API/students/$STA/generate-credentials -H "$(H $AB)")" 404
+check "other teacher cannot reset A's student password" "$(code -X POST $API/students/$STA/generate-credentials -H "$(H $T2)")" 403
+check "admin B cannot delete A's student" "$(code -X DELETE $API/students/$STA -H "$(H $AB)")" 404
+check "A's student unchanged" "$($PSQL "select circle_id||'|'||(deleted_at is null) from student where id='$STA'")" "$CA|true"
+check "admin B student list hides A's" "$(curl -s "$API/students?limit=50" -H "$(H $AB)" | jq "[.data[]|select(.mosqueId!=\"$MB\")]|length")" 0
+check "admin B search hides A's students" "$(curl -s "$API/students/search?term=a" -H "$(H $AB)" | jq "[.[]|select(.mosqueId!=\"$MB\")]|length")" 0
+check "admin B unassigned hides A's" "$(curl -s "$API/students/unassigned" -H "$(H $AB)" | jq "[.[]|select(.id==\"$UNA\")]|length")" 0
+check "admin A unassigned shows own" "$(curl -s "$API/students/unassigned" -H "$(H $AA)" | jq "[.[]|select(.id==\"$UNA\")]|length")" 1
+check "admin B by-circle on A's circle is 404" "$(code "$API/students/by-circle/$CA" -H "$(H $AB)")" 404
+check "admin B cannot add a student to A's circle" "$(code -X POST $API/students -H "$(H $AB)" -H "$J" -d "{\"name\":\"x\",\"circleId\":\"$CA\"}")" 404
+check "admin B cannot bulk-add to A's circle" "$(code -X POST $API/students/bulk -H "$(H $AB)" -H "$J" -d "{\"circleId\":\"$CA\",\"names\":[\"x\"]}")" 404
+check "admin B adds a student to own circle" "$(code -X POST $API/students -H "$(H $AB)" -H "$J" -d "{\"name\":\"New B student\",\"circleId\":\"$CB\"}")" 201
+
+# --- Circles ---
+check "admin B cannot read A's circle" "$(code $API/circles/$CA -H "$(H $AB)")" 404
+check "student cannot read a circle" "$(code $API/circles/$CA -H "$(H $SA)")" 403
+check "admin B cannot edit A's circle" "$(code -X PATCH $API/circles/$CA -H "$(H $AB)" -H "$J" -d '{"name":"hacked"}')" 404
+check "admin B cannot delete A's circle" "$(code -X DELETE $API/circles/$CA -H "$(H $AB)")" 404
+check "A's circle and students unchanged" "$($PSQL "select (c.deleted_at is null)||'|'||count(s.id) from circle c left join student s on s.circle_id=c.id where c.id='$CA' group by c.id")" "true|$($PSQL "select count(*) from student where circle_id='$CA'")"
+check "admin B cannot give a circle to A's teacher" "$(code -X POST $API/circles -H "$(H $AB)" -H "$J" -d "{\"name\":\"x\",\"gender\":\"MALE\",\"teacherId\":\"$TCH\"}")" 404
+check "admin B circle list hides A's" "$(curl -s $API/circles -H "$(H $AB)" | jq "[.[]|select(.mosqueId!=\"$MB\")]|length")" 0
+
+# --- Sessions ---
+check "admin B cannot read A's today session" "$(code "$API/sessions/today?circleId=$CA" -H "$(H $AB)")" 404
+check "admin B cannot start A's session" "$(code -X POST "$API/sessions/today?circleId=$CA" -H "$(H $AB)")" 404
+check "the today session lists each student with the username their card carries, never a password" "$(curl -s -X POST "$API/sessions/today?circleId=$CA" -H "$(H $TA)" | jq -c '[([.attendances[].student.username]|map(select(. != null))|length > 0), ([.attendances[].student|has("passwordHash")]|any)]')" "[true,false]"
+check "admin B cannot read A's history" "$(code "$API/sessions/history?circleId=$CA" -H "$(H $AB)")" 404
+NC=$(curl -s -X POST $API/circles -H "$(H $AA)" -H "$J" -d "{\"name\":\"Race circle\",\"gender\":\"MALE\",\"teacherId\":\"$TCH\"}" | jq -r .id)
+check "a new session comes back with its circle" "$(curl -s -X POST "$API/sessions/today?circleId=$NC" -H "$(H $AA)" | jq -r .circle.name)" "Race circle"
+$PSQL "update session set deleted_at=now() where circle_id='$NC'" >/dev/null
+seq 10 | xargs -P 10 -I{} curl -s -o /dev/null -X POST "$API/sessions/today?circleId=$NC" -H "$(H $AA)"
+check "ten screens starting a new circle's day make one session" "$($PSQL "select count(*) from session where circle_id='$NC' and deleted_at is null")" 1
+check "starting the day again still returns the circle" "$(curl -s -X POST "$API/sessions/today?circleId=$NC" -H "$(H $AA)" | jq -r .circle.name)" "Race circle"
+# A removed student keeps their row but must not break the register screen
+RS=$(curl -s -X POST $API/students -H "$(H $AA)" -H "$J" -d "{\"name\":\"Removed today\",\"circleId\":\"$NC\",\"phone\":\"0999000111\"}" | jq -r .id)
+NSID=$(curl -s -X POST "$API/sessions/today?circleId=$NC" -H "$(H $AA)" | jq -r .id)
+check "a new student gets a row on today's register" "$($PSQL "select count(*) from attendance where session_id='$NSID' and student_id='$RS'")" 1
+curl -s -o /dev/null -X DELETE $API/students/$RS -H "$(H $AA)"
+check "saving attendance after removing a student answers with no empty student" "$(curl -s -X PATCH $API/sessions/$NSID/attendance -H "$(H $AA)" -H "$J" -d "{\"updates\":[{\"studentId\":\"$RS\",\"status\":\"ABSENT\"}]}" | jq '[.attendances[]|select(.student==null)]|length')" 0
+check "the removed student's row stays saved" "$($PSQL "select count(*) from attendance where session_id='$NSID' and student_id='$RS'")" 1
+DC=$(curl -s -X POST $API/circles -H "$(H $AA)" -H "$J" -d "{\"name\":\"Removed circle\",\"gender\":\"MALE\",\"teacherId\":\"$TCH\"}" | jq -r .id)
+curl -s -o /dev/null -X DELETE $API/circles/$DC -H "$(H $AA)"
+check "a removed circle's list still opens, empty" "$(curl -s "$API/students/by-circle/$DC" -H "$(H $AA)" | jq -r 'length')" 0
+check "admin B still gets 404 for A's removed circle" "$(code "$API/students/by-circle/$DC" -H "$(H $AB)")" 404
+check "a removed student's point history still opens" "$(code $API/points/history/$RS -H "$(H $AA)")" 200
+check "a removed student's recitations still open" "$(code $API/progress/students/$RS/recitations -H "$(H $AA)")" 200
+check "admin B still gets 404 for A's removed student" "$(code $API/points/history/$RS -H "$(H $AB)")" 404
+check "opening a removed student's mushaf state adds no row" "$(code $API/mushaf/state/$RS -H "$(H $AA)")_$($PSQL "select count(*) from student_mushaf_state where student_id='$RS'")" 404_0
+SID=$(curl -s -X POST "$API/sessions/today?circleId=$CA" -H "$(H $TA)" | jq -r .id)
+check "teacher A starts own session" "$([ -n "$SID" ] && [ "$SID" != null ] && echo ok)" ok
+check "admin B cannot read A's session" "$(code $API/sessions/$SID -H "$(H $AB)")" 404
+check "admin B cannot mark A's attendance" "$(code -X PATCH $API/sessions/$SID/attendance -H "$(H $AB)" -H "$J" -d "{\"updates\":[{\"studentId\":\"$STA\",\"status\":\"ABSENT\"}]}")" 404
+check "admin B cannot close A's session" "$(code -X PATCH $API/sessions/$SID/close -H "$(H $AB)")" 404
+check "teacher A marks own attendance" "$(code -X PATCH $API/sessions/$SID/attendance -H "$(H $TA)" -H "$J" -d "{\"updates\":[{\"studentId\":\"$STA\",\"status\":\"LATE\"}]}")" 200
+# Attendance and its points are saved together, once, even when two screens save at once
+P1=$($PSQL "select total_points from student where id='$STA'")
+for i in 1 2; do curl -s -o /dev/null -w '%{http_code}\n' -X PATCH $API/sessions/$SID/attendance -H "$(H $TA)" -H "$J" -d "{\"updates\":[{\"studentId\":\"$STA\",\"status\":\"ABSENT\"}]}" & done > $TMP/att_codes; wait
+check "two attendance saves at once both answer" "$(sort $TMP/att_codes | tr '\n' ' ')" "200 200 "
+check "late points taken back once" "$($PSQL "select total_points from student where id='$STA'")" "$((P1-2))"
+check "one correction recorded" "$($PSQL "select count(*) from point_transaction where student_id='$STA' and session_id='$SID' and amount<0 and reason like '%to ABSENT'")" 1
+SNEW=e7777777-7777-4777-a777-777777777777
+$PSQL "insert into student(id,name,circle_id,mosque_id) values ('$SNEW','New A','$CA','$MA')" >/dev/null
+for i in 1 2; do curl -s -o /dev/null -w '%{http_code}\n' "$API/sessions/today?circleId=$CA" -H "$(H $TA)" & done > $TMP/sync_codes; wait
+check "two screens open the session at once" "$(sort $TMP/sync_codes | tr '\n' ' ')" "200 200 "
+check "new student gets one attendance row and one on-time award" "$($PSQL "select (select count(*) from attendance where student_id='$SNEW')||'|'||(select count(*) from point_transaction where student_id='$SNEW')||'|'||total_points from student where id='$SNEW'")" "1|1|5"
+$PSQL "delete from point_transaction where student_id='$SNEW'; delete from attendance where student_id='$SNEW'; delete from student where id='$SNEW'" >/dev/null
+
+# --- Exams ---
+check "admin B cannot examine A's student" "$(code -X POST $API/exams -H "$(H $AB)" -H "$J" -d "{\"studentId\":\"$STA\",\"juzNumber\":30}")" 404
+EXID=$(curl -s -X POST $API/exams -H "$(H $EXA)" -H "$J" -d "{\"studentId\":\"$STA\",\"juzNumber\":30}" | jq -r .id)
+check "examiner A creates exam -> mosque A" "$($PSQL "select mosque_id from exam where id='$EXID'")" "$MA"
+check "admin B exam list hides A's" "$(curl -s $API/exams -H "$(H $AB)" | jq "[.[]|select(.id==\"$EXID\")]|length")" 0
+check "admin B cannot read A's exam" "$(code $API/exams/$EXID -H "$(H $AB)")" 404
+check "admin B cannot submit A's exam" "$(code -X POST $API/exams/$EXID/submit -H "$(H $AB)" -H "$J" -d '{"questions":[{"type":"CURRENT_PART","mistakesCount":0,"maxScore":10}]}')" 404
+check "admin B cannot read A's exam card" "$(code $API/exams/student/$STA/card -H "$(H $AB)")" 404
+check "admin B student exams for A's student is 404" "$(code $API/exams/student/$STA -H "$(H $AB)")" 404
+check "teacher A reads own student's exams" "$(code $API/exams/student/$STA -H "$(H $TA)")" 200
+check "teacher A reads own student's exam card" "$(code $API/exams/student/$STA/card -H "$(H $TA)")" 200
+check "teacher2 cannot read teacher A's student's exams" "$(code $API/exams/student/$STA -H "$(H $T2)")" 403
+check "teacher2 cannot read teacher A's student's exam card" "$(code $API/exams/student/$STA/card -H "$(H $T2)")" 403
+check "examiner reads any student's exams" "$(code $API/exams/student/$STA -H "$(H $EXA)")" 200
+check "teacher A reads own student's exam" "$(code $API/exams/$EXID -H "$(H $TA)")" 200
+check "teacher2 cannot read teacher A's student's exam" "$(code $API/exams/$EXID -H "$(H $T2)")" 403
+check "teacher2's exam list leaves out teacher A's student" "$(curl -s "$API/exams?studentId=$STA" -H "$(H $T2)" | jq length)" 0
+check "admin A's exam list for the student matches the student's exams" "$(curl -s "$API/exams?studentId=$STA" -H "$(H $AA)" | jq length)" "$(curl -s $API/exams/student/$STA -H "$(H $AA)" | jq length)"
+check "admin B exam search by A's student id is empty" "$(curl -s "$API/exams/search?q=$STA" -H "$(H $AB)" | jq length)" 0
+
+# --- Progress (recitations) ---
+REC="{\"studentId\":\"$STA\",\"sessionId\":\"$SID\",\"pageNumber\":1,\"type\":\"NEW_LESSON\",\"quality\":\"GOOD\"}"
+check "admin B cannot record for A's student" "$(code -X POST $API/progress/recitations -H "$(H $AB)" -H "$J" -d "$REC")" 404
+check "admin B cannot use A's session for own student" "$(code -X POST $API/progress/recitations -H "$(H $AB)" -H "$J" -d "{\"studentId\":\"$STB\",\"sessionId\":\"$SID\",\"pageNumber\":1,\"type\":\"NEW_LESSON\",\"quality\":\"GOOD\"}")" 404
+check "admin B cannot bulk-record for A's student" "$(code -X POST $API/progress/recitations/bulk -H "$(H $AB)" -H "$J" -d "{\"studentId\":\"$STA\",\"sessionId\":\"$SID\",\"details\":[{\"pageNumber\":2,\"type\":\"NEW_LESSON\",\"quality\":\"GOOD\"}]}")" 404
+RID=$(curl -s -X POST $API/progress/recitations -H "$(H $TA)" -H "$J" -d "$REC" | jq -r .id)
+check "teacher A records own student" "$($PSQL "select mosque_id from recitation where id='$RID'")" "$MA"
+check "starting the day again returns the day's recitations and points" "$(curl -s -X POST "$API/sessions/today?circleId=$CA" -H "$(H $TA)" | jq -r '(.recitations|length|tostring)+"|"+(.pointTransactions|length|tostring)')" "$($PSQL "select (select count(*) from recitation where session_id='$SID' and deleted_at is null)||'|'||(select count(*) from point_transaction where session_id='$SID' and deleted_at is null)")"
+check "admin B cannot read A's recitation" "$(code $API/progress/recitations/$RID -H "$(H $AB)")" 404
+check "admin B student recitations for A's student is 404" "$(code $API/progress/students/$STA/recitations -H "$(H $AB)")" 404
+check "admin B session recitations for A's session is 404" "$(code $API/progress/sessions/$SID/recitations -H "$(H $AB)")" 404
+check "admin B total pages for A's student is 404" "$(code $API/progress/students/$STA/total-pages -H "$(H $AB)")" 404
+check "admin A reads own session's recitations" "$(code $API/progress/sessions/$SID/recitations -H "$(H $AA)")" 200
+check "admin A reads own student's recitations" "$(code $API/progress/students/$STA/recitations -H "$(H $AA)")" 200
+
+# --- Same mosque: teacher ownership and session/student match ---
+T2=$(login teacher2@halaqat.test)
+OTH=f6666666-6666-4666-a666-666666666666   # student in teacher2's circle
+check "teacher2 cannot record in teacher A's session" "$(code -X POST $API/progress/recitations -H "$(H $T2)" -H "$J" -d "$REC")" 403
+check "teacher2 cannot award points in teacher A's session" "$(code -X POST $API/points/manual -H "$(H $T2)" -H "$J" -d "{\"studentId\":\"$STA\",\"amount\":1,\"reason\":\"x\",\"sessionId\":\"$SID\"}")" 403
+check "teacher A cannot record a student from another circle" "$(code -X POST $API/progress/recitations -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$OTH\",\"sessionId\":\"$SID\",\"pageNumber\":3,\"type\":\"NEW_LESSON\",\"quality\":\"GOOD\"}")" 400
+check "admin A cannot attach another circle's student to the session" "$(code -X POST $API/points/manual -H "$(H $AA)" -H "$J" -d "{\"studentId\":\"$OTH\",\"amount\":1,\"reason\":\"x\",\"sessionId\":\"$SID\"}")" 400
+# A teacher reads history only for their own circles; a supervisor reads all
+SUP=$(login supervisor@halaqat.test)
+check "supervisor logs in" "$([ -n "$SUP" ] && [ "$SUP" != null ] && echo ok)" ok
+check "a supervisor opens any student's profile in the mosque, not another mosque's" "$(code $API/students/$STA/profile -H "$(H $SUP)")|$(code $API/students/$STB/profile -H "$(H $SUP)")" "200|404"
+check "teacher A reads own student's recitations" "$(code $API/progress/students/$STA/recitations -H "$(H $TA)")" 200
+check "teacher A reads own student's point history" "$(code $API/points/history/$STA -H "$(H $TA)")" 200
+check "teacher2 cannot read teacher A's student's recitations" "$(code $API/progress/students/$STA/recitations -H "$(H $T2)")" 403
+check "teacher2 cannot read teacher A's student's point history" "$(code $API/points/history/$STA -H "$(H $T2)")" 403
+check "teacher2 cannot read teacher A's student's total pages" "$(code $API/progress/students/$STA/total-pages -H "$(H $T2)")" 403
+check "teacher2 cannot read teacher A's session recitations" "$(code $API/progress/sessions/$SID/recitations -H "$(H $T2)")" 403
+MV=$(curl -s -X POST $API/students -H "$(H $AA)" -H "$J" -d "{\"name\":\"Moves circle\",\"circleId\":\"$CA\",\"phone\":\"0999000222\"}" | jq -r .id)
+$PSQL "update student set circle_id=(select circle_id from student where id='$OTH') where id='$MV'" >/dev/null
+check "a moved student's records go with them: the old teacher gets 403" "$(code $API/progress/students/$MV/recitations -H "$(H $TA)")" 403
+check "the new teacher reads the moved student" "$(code $API/progress/students/$MV/recitations -H "$(H $T2)")" 200
+check "teacher A's exam list answers without a student filter" "$(code $API/exams -H "$(H $TA)")" 200
+check "exam list refuses a juz outside 1-30" "$(code "$API/exams?juzNumber=31" -H "$(H $AA)")" 400
+check "exam list refuses a student id that isn't a uuid" "$(code "$API/exams?studentId=abc" -H "$(H $AA)")" 400
+check "exam list filters by juz" "$(curl -s "$API/exams?studentId=$STA&juzNumber=30" -H "$(H $AA)" | jq '[.[]|select(.juzNumber!=30)]|length')" 0
+check "supervisor reads any circle's student recitations" "$(code $API/progress/students/$STA/recitations -H "$(H $SUP)")" 200
+check "supervisor reads any circle's session recitations" "$(code $API/progress/sessions/$SID/recitations -H "$(H $SUP)")" 200
+check "supervisor reads any circle's point history" "$(code $API/points/history/$STA -H "$(H $SUP)")" 200
+check "supervisor reads any circle's total pages" "$(code $API/progress/students/$STA/total-pages -H "$(H $SUP)")" 200
+check "teacher A reads own student's total pages" "$(code $API/progress/students/$STA/total-pages -H "$(H $TA)")" 200
+check "teacher A reads own session's recitations" "$(code $API/progress/sessions/$SID/recitations -H "$(H $TA)")" 200
+check "teacher A reads own recitation" "$(code $API/progress/recitations/$RID -H "$(H $TA)")" 200
+check "teacher A reads own student's total points" "$(code $API/points/total/$STA -H "$(H $TA)")" 200
+check "teacher2 cannot read teacher A's recitation" "$(code $API/progress/recitations/$RID -H "$(H $T2)")" 403
+check "teacher2 cannot read teacher A's student's total points" "$(code $API/points/total/$STA -H "$(H $T2)")" 403
+check "a bad history limit still answers" "$(code "$API/points/history/$STA?limit=abc" -H "$(H $TA)")" 200
+check "a huge history limit still answers a list" "$(curl -s "$API/points/history/$STA?limit=1000000" -H "$(H $TA)" | jq 'type == "array" and length <= 200')" true
+
+# --- Points ---
+check "admin B cannot give manual points to A's student" "$(code -X POST $API/points/manual -H "$(H $AB)" -H "$J" -d "{\"studentId\":\"$STA\",\"amount\":1,\"reason\":\"x\",\"sessionId\":\"$SID\"}")" 404
+check "admin B point history for A's student is 404" "$(code $API/points/history/$STA -H "$(H $AB)")" 404
+check "admin A reads own student's point history" "$(code $API/points/history/$STA -H "$(H $AA)")" 200
+check "admin B cannot read A's student total" "$(code $API/points/total/$STA -H "$(H $AB)")" 404
+check "admin with no mosque cannot list point rules" "$(code $API/points/rules -H "$(H $AN)")" 403
+check "teacher A gives manual points to own student" "$(code -X POST $API/points/manual -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$STA\",\"amount\":1,\"reason\":\"good\",\"sessionId\":\"$SID\"}")" 201
+
+# Weekly manual-points limit holds under parallel requests
+$PSQL "update mosque set manual_point_limit=10 where id='$MA'; delete from point_transaction where awarded_by_id='$TCH' and source_type='MANUAL_REWARD'" >/dev/null
+for i in 1 2 3 4 5; do curl -s -o /dev/null -w '%{http_code}\n' -X POST $API/points/manual -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$STA\",\"amount\":3,\"reason\":\"p$i\",\"sessionId\":\"$SID\"}" & done > $TMP/budget_codes; wait
+check "parallel awards: 3 of 5 fit in the limit of 10" "$(grep -c 201 $TMP/budget_codes)" 3
+check "weekly usage stays within limit" "$($PSQL "select coalesce(sum(amount),0) from point_transaction where awarded_by_id='$TCH' and source_type='MANUAL_REWARD'")" 9
+XPB=$($PSQL "select total_xp from student where id='$STA'")
+curl -s -o /dev/null -X POST $API/progress/recitations -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$STA\",\"sessionId\":\"$SID\",\"pageNumber\":5,\"type\":\"NEW_LESSON\",\"quality\":\"EXCELLENT\"}"
+check "recitation still adds XP" "$([ "$($PSQL "select total_xp from student where id='$STA'")" -gt "$XPB" ] && echo ok)" ok
+
+# --- Mushaf ---
+MK="{\"studentId\":\"$STA\",\"recitationId\":\"$RID\",\"mistakes\":[{\"wordLocation\":\"1:1:1\",\"pageNumber\":1,\"surahNumber\":1,\"ayahNumber\":1,\"wordPosition\":1,\"mistakeType\":\"MEMORIZATION\"}]}"
+check "admin B cannot add mistakes to A's recitation" "$(code -X POST $API/mushaf/mistakes/bulk -H "$(H $AB)" -H "$J" -d "$MK")" 404
+MKID=$(curl -s -X POST $API/mushaf/mistakes/bulk -H "$(H $TA)" -H "$J" -d "$MK" | jq -r '.mistakes[0].id')
+check "teacher A adds a mistake" "$($PSQL "select mosque_id from recitation_mistake where id='$MKID'")" "$MA"
+check "admin B cannot read A's student mistakes" "$(code $API/mushaf/mistakes/$STA -H "$(H $AB)")" 404
+check "student B cannot read A's student mistakes" "$(code $API/mushaf/mistakes/$STA -H "$(H $SB)")" 403
+check "student A reads own mistakes" "$(code $API/mushaf/mistakes/$STA -H "$(H $SA)")" 200
+check "student B cannot read A's page history" "$(code "$API/mushaf/history/$STA?pageNumber=1" -H "$(H $SB)")" 403
+check "admin B cannot read A's mushaf state" "$(code $API/mushaf/state/$STA -H "$(H $AB)")" 404
+check "admin B cannot move A's mushaf page" "$(code -X PATCH $API/mushaf/state/$STA -H "$(H $AB)" -H "$J" -d '{"pageNumber":5}')" 404
+check "teacher A reads own student's mushaf state" "$(code $API/mushaf/state/$STA -H "$(H $TA)")" 200
+check "teacher A reads own student's mistakes" "$(code $API/mushaf/mistakes/$STA -H "$(H $TA)")" 200
+check "teacher2 cannot read teacher A's student's mushaf state" "$(code $API/mushaf/state/$STA -H "$(H $T2)")" 403
+check "teacher2 cannot move teacher A's student's mushaf page" "$(code -X PATCH $API/mushaf/state/$STA -H "$(H $T2)" -H "$J" -d '{"pageNumber":5}')" 403
+check "teacher2 cannot read teacher A's student's mistakes" "$(code $API/mushaf/mistakes/$STA -H "$(H $T2)")" 403
+check "teacher2 cannot read teacher A's student's page history" "$(code "$API/mushaf/history/$STA?pageNumber=1" -H "$(H $T2)")" 403
+check "teacher2 cannot add mistakes for teacher A's student" "$(code -X POST $API/mushaf/mistakes/bulk -H "$(H $T2)" -H "$J" -d "$MK")" 403
+check "teacher2 cannot delete teacher A's student's mistake" "$(code -X DELETE $API/mushaf/mistakes/$MKID -H "$(H $T2)")" 403
+check "admin B cannot delete A's mistake" "$(code -X DELETE $API/mushaf/mistakes/$MKID -H "$(H $AB)")" 404
+check "A's mistake still there" "$($PSQL "select deleted_at is null from recitation_mistake where id='$MKID'")" t
+
+# --- Daily challenge (staff routes) ---
+SUBA=$($PSQL "select id from daily_submission where mosque_id='$MA' limit 1")
+WK=$($PSQL "select to_char(submission_date,'YYYY-MM-DD') from daily_submission where id='$SUBA'")
+check "admin B cannot read A's weekly board" "$(code "$API/daily-challenge/submissions/weekly?circleId=$CA&startDate=$WK" -H "$(H $AB)")" 404
+check "admin A weekly board shows own students" "$(curl -s "$API/daily-challenge/submissions/weekly?circleId=$CA&startDate=$WK" -H "$(H $AA)" | jq 'length>0')" true
+check "admin B cannot read A's submission" "$(code $API/daily-challenge/submission/$SUBA -H "$(H $AB)")" 404
+check "admin B cannot override A's submission" "$(code -X PATCH $API/daily-challenge/submissions/$SUBA -H "$(H $AB)" -H "$J" -d '{"xpEarned":999}')" 404
+check "admin B admin-list hides A's students" "$(curl -s "$API/daily-challenge/submissions/admin-list?startDate=2020-01-01&endDate=2030-01-01" -H "$(H $AB)" | jq "[.data[]|select(.student.id==\"$STA\")]|length")" 0
+curl -s -o $TMP/exB.xlsx "$API/daily-challenge/export/excel?startDate=2020-01-01&endDate=2030-01-01" -H "$(H $AB)"
+check "admin B Excel export has no A students" "$(unzip -p $TMP/exB.xlsx xl/sharedStrings.xml 2>/dev/null | grep -c "$($PSQL "select name from student where id='$STA'")")" 0
+curl -s -o $TMP/exA.xlsx "$API/daily-challenge/export/excel?startDate=2020-01-01&endDate=2030-01-01" -H "$(H $AA)"
+check "admin A Excel export has own students" "$(unzip -p $TMP/exA.xlsx xl/sharedStrings.xml 2>/dev/null | grep -c "$($PSQL "select name from student where id='$STA'")")" 1
+$PSQL "update student set current_streak=5 where id='$STA'" >/dev/null
+curl -s -o /dev/null -X POST $API/daily-challenge/campaigns/reset-streaks -H "$(H $AB)" -H "$J" -d "{\"mosqueId\":\"$MA\"}"
+curl -s -o /dev/null -X POST $API/daily-challenge/campaigns/reset-streaks -H "$(H $AB)" -H "$J" -d "{\"circleId\":\"$CA\"}"
+check "admin B streak reset leaves A's students alone" "$($PSQL "select current_streak from student where id='$STA'")" 5
+
+# --- Daily challenge form routes need a staff login and stay in the caller's mosque ---
+for r in active-campaign circles students/$CA student-info/$STA leaderboard; do
+  check "daily-challenge/$r needs a login" "$(code $API/daily-challenge/$r)" 401
+done
+check "daily-challenge submit needs a login" "$(code -X POST $API/daily-challenge/submit -H "$J" -d "{\"studentId\":\"$STA\",\"submissionData\":{}}")" 401
+check "student cannot use the staff challenge form" "$(code $API/daily-challenge/circles -H "$(H $SA)")" 403
+check "admin B circles list hides A's circles" "$(curl -s "$API/daily-challenge/circles?mosqueId=$MA" -H "$(H $AB)" | jq "[.[]|select(.id==\"$CA\")]|length")" 0
+check "admin A circles list shows own circle" "$(curl -s $API/daily-challenge/circles -H "$(H $AA)" | jq "[.[]|select(.id==\"$CA\")]|length")" 1
+check "admin B cannot list A's circle students" "$(code $API/daily-challenge/students/$CA -H "$(H $AB)")" 404
+check "admin B cannot read A's student info" "$(code $API/daily-challenge/student-info/$STA -H "$(H $AB)")" 404
+# The daily challenge only takes the mosque's today (its time zone), so these
+# checks use dates around it and lay down earlier days in the database.
+TODAY=$($PSQL "select to_char(now() at time zone time_zone, 'YYYY-MM-DD') from mosque where id='$MA'")
+day() { date -u -d "$TODAY $1 day" +%F; }
+CAMPA0=$($PSQL "select id from campaign where mosque_id='$MA' and is_active limit 1")
+$PSQL "update daily_submission set submission_date='2020-01-01' where id='$SUBA'" >/dev/null
+# lastday <date> <streak> <shields>: STA's only recent submission was on <date>
+lastday() { $PSQL "delete from daily_submission where student_id='$STA' and id<>'$SUBA'; update student set current_streak=$2, streak_shields=$3 where id='$STA'; insert into daily_submission(student_id,mosque_id,campaign_id,submission_date,submission_data,xp_earned,streak) values ('$STA','$MA','$CAMPA0','$1','{}',5,$2)" >/dev/null; }
+lastday "$(day -10)" 1 0
+check "admin B cannot submit for A's student" "$(code -X POST $API/daily-challenge/submit -H "$(H $AB)" -H "$J" -d "{\"studentId\":\"$STA\",\"localDate\":\"$TODAY\",\"submissionData\":{}}")" 404
+check "no submission made by that attempt" "$($PSQL "select count(*) from daily_submission where student_id='$STA' and submission_date='$TODAY'")" 0
+check "teacher A submits for own student" "$(code -X POST $API/daily-challenge/submit -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$STA\",\"localDate\":\"$TODAY\",\"submissionData\":{}}")" 201
+check "that submission is in mosque A" "$($PSQL "select mosque_id from daily_submission where student_id='$STA' and submission_date='$TODAY'")" "$MA"
+check "teacher2 cannot submit for teacher A's student" "$(code -X POST $API/daily-challenge/submit -H "$(H $T2)" -H "$J" -d "{\"studentId\":\"$STA\",\"localDate\":\"$TODAY\",\"submissionData\":{}}")" 403
+# --- Daily challenge: points reach the student; shields do nothing while the streak is paused ---
+dc() { curl -s -X POST $API/daily-challenge/submit -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$STA\",\"localDate\":\"$1\",\"submissionData\":{}}"; }
+dccode() { code -X POST $API/daily-challenge/submit -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$STA\",\"localDate\":\"$1\",\"submissionData\":{}}"; }
+lastday "$(day -2)" 1 1
+XP0=$($PSQL "select total_xp from student where id='$STA'")
+WXP0=$($PSQL "select coalesce(sum(weekly_xp),0) from student_league where student_id='$STA'")
+R=$(dc "$TODAY")
+check "while paused a missed day uses no shield and the streak starts again" "$(echo "$R" | jq -r '"\(.streak)|\(.shieldsUsed)|\(.streakShields)"')" "1|0|0"
+check "the student gets the challenge's points" "$($PSQL "select total_xp from student where id='$STA'")" "$((XP0 + $(echo "$R" | jq .xpEarned)))"
+check "the points count in the weekly league" "$($PSQL "select coalesce(sum(weekly_xp),0) from student_league where student_id='$STA'")" "$((WXP0 + $(echo "$R" | jq .xpEarned)))"
+check "the student's streak and shields are saved" "$($PSQL "select current_streak||'|'||streak_shields from student where id='$STA'")" "1|1"
+lastday "$(day -3)" 1 0
+check "two missed days with no shield start the streak again" "$(dc "$TODAY" | jq -r '"\(.streak)|\(.shieldsUsed)"')" "1|0"
+lastday "$(day -3)" 1 1
+check "two missed days with one shield start again and keep the shield" "$(dc "$TODAY" | jq -r '"\(.streak)|\(.shieldsUsed)"')|$($PSQL "select streak_shields from student where id='$STA'")" "1|0|1"
+lastday "$(day -3)" 1 3
+check "while paused three shields are kept and not used" "$(dc "$TODAY" | jq -r '"\(.streak)|\(.shieldsUsed)|\(.streakShields)"')|$($PSQL "select streak_shields from student where id='$STA'")" "1|0|0|3"
+check "while paused the teacher sees no shields that count" "$(curl -s "$API/daily-challenge/student-info/$STA?localDate=$TODAY" -H "$(H $TA)" | jq -r '"\(.streakShields)|\(.hasSubmittedToday)"')" "0|true"
+check "the same day twice is refused" "$(dccode "$TODAY")" 400
+check "a date that isn't a date is refused" "$(dccode tomorrow)" 400
+check "a day that doesn't exist is refused" "$(dccode 2026-02-30)" 400
+check "an old day can't be filled in later" "$(dccode "$(day -5)")" 400
+check "a day ahead can't be recorded" "$(dccode "$(day +3)")" 400
+# A seventh day in a row unlocks no streak badge while the streak is paused
+lastday "$(day -1)" 6 0
+$PSQL "update student set max_streak=6 where id='$STA'; delete from student_achievement where student_id='$STA' and achievement_id='91111111-1111-4111-a111-111111111111'" >/dev/null
+check "the seventh day recorded by the teacher" "$(dc "$TODAY" | jq .streak)" 7
+check "while paused the 7-day streak badge stays locked" "$($PSQL "select count(*) from student_achievement where student_id='$STA' and achievement_id='91111111-1111-4111-a111-111111111111'")" 0
+lastday "$(day -1)" 5 2
+check "admin A resets the circle's streaks" "$(code -X POST $API/daily-challenge/campaigns/reset-streaks -H "$(H $AA)" -H "$J" -d "{\"circleId\":\"$CA\"}")" 201
+check "after an admin reset the teacher sees no streak" "$(curl -s "$API/daily-challenge/student-info/$STA?localDate=$TODAY" -H "$(H $TA)" | jq .currentStreak)" 0
+check "after an admin reset the streak starts again" "$(dc "$TODAY" | jq -r '"\(.streak)|\(.shieldsUsed)"')" "1|0"
+check "yesterday can't be filled in after the day has passed" "$(dc "$(day -1)" | jq -r .message)" "The daily challenge can only be recorded for today"
+$PSQL "update campaign set is_active=false where id='$CAMPA0'" >/dev/null
+check "a campaign that isn't running takes no new days" "$(code -X POST $API/daily-challenge/submit -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$STA\",\"campaignId\":\"$CAMPA0\",\"submissionData\":{}}")" 400
+check "students can't record the daily challenge themselves (staff only)" "$(code -X POST $API/student-portal/quests/submit -H "$(H $SA)" -H "$J" -d "{\"submissionData\":{}}")|$(code $API/student-portal/quests/today -H "$(H $SA)")" "404|404"
+check "a campaign that isn't running shows no streak to the teacher" "$(curl -s "$API/daily-challenge/student-info/$STA?campaign=$CAMPA0" -H "$(H $TA)" | jq -r '"\(.currentStreak)|\(.hasSubmittedToday)"')" "0|false"
+$PSQL "update campaign set is_active=true where id='$CAMPA0'" >/dev/null
+# Shields aren't sold any more: rest days come from the teacher
+check "a mosque can't put a shield in its store" "$(code -X POST $API/gamification/admin/store-items -H "$(H $AA)" -H "$J" -d '{"name":"Shield","nameAr":"درع","type":"STREAK_SHIELD","xpCost":10,"rewardValue":"1","icon":"🛡️"}')" 400
+check "an item can't be changed into a shield" "$(code -X PUT $API/gamification/admin/store-items/$ITL -H "$(H $AA)" -H "$J" -d '{"name":"Old","nameAr":"قديم","type":"STREAK_SHIELD","xpCost":20,"rewardValue":"1","icon":"🛡️"}')" 400
+# A shield row left over (restored backup, hand insert) is never listed or sold
+ITSH=$($PSQL "insert into store_item(mosque_id,name,name_ar,type,xp_cost,reward_value,icon,is_active) values ('$MA','Old shield','درع قديم','STREAK_SHIELD',10,'1','🛡️',true) returning id" | head -1)
+XPSH=$($PSQL "select total_xp from student where id='$STA'")
+check "a left-over shield isn't in the student's store" "$(curl -s $API/student-portal/store -H "$(H $SA)" | jq "[.[]|select(.id==\"$ITSH\")]|length")" 0
+check "a left-over shield can't be bought, and no XP is taken" "$(code -X POST $API/student-portal/store/$ITSH/purchase -H "$(H $SA)")|$($PSQL "select total_xp from student where id='$STA'")" "400|$XPSH"
+$PSQL "update store_item set deleted_at=now() where id='$ITSH'" >/dev/null
+check "while paused the student dashboard shows no streak" "$(curl -s "$API/student-portal/dashboard?localDate=$TODAY" -H "$(H $SA)" | jq -r '"\(.currentStreak)|\(.hasSubmittedToday)"')" "0|true"
+# A row dated after today (saved by an older app) doesn't hold the shown streak up
+lastday "$(day -1)" 3 0
+$PSQL "insert into daily_submission(student_id,mosque_id,campaign_id,submission_date,submission_data,xp_earned,streak) values ('$STA','$MA','$CAMPA0','$(day +2)','{}',5,9)" >/dev/null
+check "while paused the dashboard still shows no streak" "$(curl -s "$API/student-portal/dashboard" -H "$(H $SA)" | jq .currentStreak)" 0
+check "a future-dated row doesn't change the teacher's view" "$(curl -s "$API/daily-challenge/student-info/$STA" -H "$(H $TA)" | jq .currentStreak)" 3
+check "while paused the student's profile shows no streak" "$(curl -s $API/auth/profile -H "$(H $SA)" | jq .user.currentStreak)" 0
+# No XP for only opening the app (reference study): the daily login bonus is gone
+check "there is no daily login bonus" "$(code -X POST $API/student-portal/claim-login-bonus -H "$(H $SA)")" 404
+check "teacher2 circle list hides teacher A's circle" "$(curl -s $API/daily-challenge/circles -H "$(H $T2)" | jq "[.[]|select(.id==\"$CA\")]|length")" 0
+check "admin A circle list shows teacher A's circle" "$(curl -s $API/daily-challenge/circles -H "$(H $AA)" | jq "[.[]|select(.id==\"$CA\")]|length")" 1
+check "teacher2 cannot list teacher A's circle students" "$(code $API/daily-challenge/students/$CA -H "$(H $T2)")" 403
+check "teacher2 cannot read teacher A's weekly board" "$(code "$API/daily-challenge/submissions/weekly?circleId=$CA&startDate=$WK" -H "$(H $T2)")" 403
+check "teacher2 cannot read teacher A's student info" "$(code $API/daily-challenge/student-info/$STA -H "$(H $T2)")" 403
+check "teacher2 cannot read teacher A's submission" "$(code $API/daily-challenge/submission/$SUBA -H "$(H $T2)")" 403
+check "teacher A reads own circle's weekly board" "$(code "$API/daily-challenge/submissions/weekly?circleId=$CA&startDate=$WK" -H "$(H $TA)")" 200
+check "examiner cannot use the daily challenge" "$(code $API/daily-challenge/active-campaign -H "$(H $EXA)")" 403
+check "admin B leaderboard ignores ?mosqueId and hides A" "$(curl -s "$API/daily-challenge/leaderboard?mosqueId=$MA" -H "$(H $AB)" | jq "[.students[]|select(.studentId==\"$STA\")]|length")" 0
+check "admin A leaderboard shows own student" "$(curl -s $API/daily-challenge/leaderboard -H "$(H $AA)" | jq "[.students[]|select(.studentId==\"$STA\")]|length")" 1
+
+# --- Campaigns belong to one mosque ---
+CAMPA=$($PSQL "select id from campaign where mosque_id='$MA' and is_active limit 1")
+check "seeded active campaign is mosque A's" "$([ -n "$CAMPA" ] && echo ok)" ok
+check "seeded campaign is running today with a form" "$($PSQL "select start_date <= current_date and end_date >= current_date and jsonb_array_length(form_config->'questions') > 0 from campaign where id='$CAMPA'")" t
+check "demo mosque's daily challenge page has a form" "$(curl -s $API/daily-challenge/active-campaign -H "$(H $AA)" | jq -r '(.campaignId!=null) and ((.config.questions|length)>0)')" true
+NCA=$(curl -s -X POST $API/admin/campaigns -H "$(H $AA)" -H "$J" -d "{\"title\":\"A extra\",\"startDate\":\"2030-01-01\",\"endDate\":\"2030-02-01\",\"formConfig\":{},\"mosqueId\":\"$MB\"}" | jq -r .id)
+check "admin A's new campaign lands in mosque A (body mosqueId ignored)" "$($PSQL "select mosque_id from campaign where id='$NCA'")" "$MA"
+CAMPB=$(curl -s -X POST $API/admin/campaigns -H "$(H $AB)" -H "$J" -d '{"title":"B camp","startDate":"2030-01-01","endDate":"2030-12-31","isActive":true,"formConfig":{"submitted_xp":7}}' | jq -r .id)
+# Two campaigns switched on at the same time: both requests succeed, one stays active
+C1=$(curl -s -X POST $API/admin/campaigns -H "$(H $AB)" -H "$J" -d '{"title":"B race 1","startDate":"2030-01-01","endDate":"2030-12-31","formConfig":{}}' | jq -r .id)
+C2=$(curl -s -X POST $API/admin/campaigns -H "$(H $AB)" -H "$J" -d '{"title":"B race 2","startDate":"2030-01-01","endDate":"2030-12-31","formConfig":{}}' | jq -r .id)
+for c in $C1 $C2; do curl -s -o /dev/null -w '%{http_code}\n' -X PUT $API/admin/campaigns/$c -H "$(H $AB)" -H "$J" -d '{"isActive":true}' & done > $TMP/camp_codes; wait
+check "both activations answered 200" "$(grep -c 200 $TMP/camp_codes)" 2
+check "mosque B has one active campaign" "$($PSQL "select count(*) from campaign where mosque_id='$MB' and is_active")" 1
+curl -s -o /dev/null -X PUT $API/admin/campaigns/$CAMPB -H "$(H $AB)" -H "$J" -d '{"isActive":true}'
+check "admin B's campaign is in mosque B" "$($PSQL "select mosque_id from campaign where id='$CAMPB'")" "$MB"
+check "B activating its campaign leaves A's active one alone" "$($PSQL "select is_active from campaign where id='$CAMPA'")" t
+check "admin B campaign list hides A's campaigns" "$(curl -s $API/admin/campaigns -H "$(H $AB)" | jq "[.[]|select(.mosqueId==\"$MA\")]|length")" 0
+check "admin A campaign list shows own campaigns" "$(curl -s $API/admin/campaigns -H "$(H $AA)" | jq "[.[]|select(.id==\"$CAMPA\")]|length")" 1
+check "admin B cannot update A's campaign" "$(code -X PUT $API/admin/campaigns/$CAMPA -H "$(H $AB)" -H "$J" -d '{"title":"hijack","isActive":false}')" 404
+check "A's campaign unchanged" "$($PSQL "select title||'|'||is_active from campaign where id='$CAMPA'")" "التحدي اليومي|true"
+curl -s -o /dev/null -X PUT $API/admin/campaigns/$NCA -H "$(H $AA)" -H "$J" -d "{\"mosqueId\":\"$MB\",\"title\":\"A extra 2\"}"
+check "update cannot move a campaign to another mosque" "$($PSQL "select title||'|'||mosque_id from campaign where id='$NCA'")" "A extra 2|$MA"
+check "admin B active campaign is B's" "$(curl -s $API/daily-challenge/active-campaign -H "$(H $AB)" | jq -r .campaignId)" "$CAMPB"
+check "admin A active campaign is A's" "$(curl -s $API/daily-challenge/active-campaign -H "$(H $AA)" | jq -r .campaignId)" "$CAMPA"
+check "admin B cannot submit into A's campaign" "$(code -X POST $API/daily-challenge/submit -H "$(H $AB)" -H "$J" -d "{\"studentId\":\"$STB\",\"campaignId\":\"$CAMPA\",\"localDate\":\"$TODAY\",\"submissionData\":{}}")" 404
+check "admin B submits for own student into B's campaign" "$(curl -s -X POST $API/daily-challenge/submit -H "$(H $AB)" -H "$J" -d "{\"studentId\":\"$STB\",\"localDate\":\"$TODAY\",\"submissionData\":{}}" | jq -r '.campaignId+"|"+(.xpEarned|tostring)')" "$CAMPB|7"
+check "admin B cannot export A's campaign" "$(code "$API/daily-challenge/export/excel?campaign=$CAMPA&startDate=2020-01-01&endDate=2040-01-01" -H "$(H $AB)")" 404
+check "no B submission in A's campaign" "$($PSQL "select count(*) from daily_submission where campaign_id='$CAMPA' and mosque_id='$MB'")" 0
+
+# --- A recitation, its points and its XP are saved together ---
+AS="{\"studentId\":\"$STA\",\"sessionId\":\"$SID\",\"pages\":[{\"pageNumber\":10,\"quality\":\"EXCELLENT\",\"type\":\"NEW_LESSON\",\"mistakes\":[{\"wordLocation\":\"2:5:1\",\"surahNumber\":2,\"ayahNumber\":5,\"wordPosition\":1,\"mistakeType\":\"TAJWEED\"}]},{\"pageNumber\":11,\"quality\":\"GOOD\",\"type\":\"NEW_LESSON\"}]}"
+XP0=$($PSQL "select total_xp from student where id='$STA'")
+check "assessment saves both pages" "$(curl -s -X POST $API/progress/recitations/assess -H "$(H $TA)" -H "$J" -d "$AS" | jq .pageCount)" 2
+check "assessment saves the page's mistake" "$($PSQL "select r.mistakes_count||'|'||count(m.id) from recitation r left join recitation_mistake m on m.recitation_id=r.id where r.session_id='$SID' and r.page_number=10 group by r.id")" "1|1"
+check "assessment adds the pages' XP" "$($PSQL "select total_xp - $XP0 = (select sum(xp_awarded) from recitation where session_id='$SID' and page_number in (10,11)) from student where id='$STA'")" t
+# Make the XP step fail for student A: nothing of the recitation may stay behind
+$PSQL "$(cat <<'SQL'
+create function e2e_block_xp() returns trigger language plpgsql as $f$
+begin
+  if new.total_xp <> old.total_xp then raise exception 'e2e: XP update blocked'; end if;
+  return new;
+end $f$;
+create trigger e2e_block_xp before update on student for each row
+  when (new.id = 'f1111111-1111-4111-a111-111111111111') execute function e2e_block_xp();
+SQL
+)" >/dev/null
+R0=$($PSQL "select count(*) from recitation where student_id='$STA'")
+P0=$($PSQL "select total_points||'|'||(select count(*) from point_transaction where student_id='$STA') from student where id='$STA'")
+check "recitation refused when its XP fails" "$(code -X POST $API/progress/recitations -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$STA\",\"sessionId\":\"$SID\",\"pageNumber\":12,\"type\":\"NEW_LESSON\",\"quality\":\"EXCELLENT\"}" | grep -vc 201)" 1
+check "bulk recitation refused when its XP fails" "$(code -X POST $API/progress/recitations/bulk -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$STA\",\"sessionId\":\"$SID\",\"details\":[{\"pageNumber\":13,\"type\":\"NEW_LESSON\",\"quality\":\"EXCELLENT\"}]}" | grep -vc 201)" 1
+check "assessment refused when its XP fails" "$(code -X POST $API/progress/recitations/assess -H "$(H $TA)" -H "$J" -d "${AS//\"pageNumber\":1/\"pageNumber\":2}" | grep -vc 201)" 1
+check "no recitation kept after the failures" "$($PSQL "select count(*) from recitation where student_id='$STA'")" "$R0"
+check "no points kept after the failures" "$($PSQL "select total_points||'|'||(select count(*) from point_transaction where student_id='$STA') from student where id='$STA'")" "$P0"
+$PSQL "drop trigger e2e_block_xp on student; drop function e2e_block_xp()" >/dev/null
+
+# --- Store, mosque settings, analytics ---
+ITA=$($PSQL "select id from store_item where mosque_id='$MA' limit 1")
+$PSQL "update student set total_xp=100000, current_level=50 where id='$STB'" >/dev/null
+check "student B cannot buy A's store item" "$(code -X POST $API/student-portal/store/$ITA/purchase -H "$(H $SB)")" 404
+# Limited stock: two students buy the last unit at the same time, only one gets it
+S2=f2222222-2222-4222-a222-222222222222
+$PSQL "update store_item set stock=1, max_per_student=null, min_level=1, is_active=true where id='$ITA'; update student set total_xp=100000, current_level=50 where id in ('$STA','$S2')" >/dev/null
+SA2=$(slogin $S2 "$AA")
+for tok in "$SA" "$SA2"; do curl -s -o /dev/null -w '%{http_code}\n' -X POST $API/student-portal/store/$ITA/purchase -H "$(H $tok)" & done > $TMP/stock_codes; wait
+check "last unit sold once" "$(grep -c 201 $TMP/stock_codes)" 1
+check "stock never negative" "$($PSQL "select stock from store_item where id='$ITA'")" 0
+check "one purchase recorded" "$($PSQL "select count(*) from store_purchase where item_id='$ITA'")" 1
+
+# --- Shields, refunds and admin edits change only the fields they need ---
+ITC=$(curl -s -X POST $API/gamification/admin/store-items -H "$(H $AA)" -H "$J" -d '{"name":"Pen","nameAr":"قلم","type":"REAL_WORLD","xpCost":200,"rewardValue":"pen","icon":"🖊️"}' | jq -r .id)
+$PSQL "update student set total_xp=1200, current_level=50 where id='$STA'" >/dev/null
+check "student buys the pen" "$(code -X POST $API/student-portal/store/$ITC/purchase -H "$(H $SA)")" 201
+PUR=$($PSQL "select id from store_purchase where item_id='$ITC'"); BUYER=$STA
+SPENT=$($PSQL "select xp_spent from store_purchase where id='$PUR'")
+check "the purchase spent the item's price" "$SPENT" 200
+for i in 1 2; do curl -s -o /dev/null -w '%{http_code}\n' -X PATCH $API/gamification/admin/fulfillments/$PUR -H "$(H $AA)" -H "$J" -d '{"status":"cancelled"}' & done > $TMP/cancel_codes; wait
+check "two cancels at once: only one goes through" "$(sort $TMP/cancel_codes | tr '\n' ' ')" "200 400 "
+check "cancelled purchase refunds its XP once" "$($PSQL "select total_xp||'|'||current_level from student where id='$BUYER'")" "$((1000+SPENT))|50"
+check "admin B cannot cancel A's purchase" "$(code -X PATCH $API/gamification/admin/fulfillments/$PUR -H "$(H $AB)" -H "$J" -d '{"status":"cancelled"}')" 404
+# Cancelling puts the unit back in stock and frees the student's purchase limit
+ITS=$(curl -s -X POST $API/gamification/admin/store-items -H "$(H $AA)" -H "$J" -d '{"name":"Mug","nameAr":"كاسة","type":"REAL_WORLD","xpCost":10,"rewardValue":"mug","icon":"☕","stock":1,"maxPerStudent":1}' | jq -r .id)
+check "student buys the last mug" "$(code -X POST $API/student-portal/store/$ITS/purchase -H "$(H $SA)")" 201
+check "mug sold out" "$($PSQL "select stock from store_item where id='$ITS'")" 0
+PMUG=$($PSQL "select id from store_purchase where item_id='$ITS'")
+check "admin cancels the mug" "$(code -X PATCH $API/gamification/admin/fulfillments/$PMUG -H "$(H $AA)" -H "$J" -d '{"status":"cancelled"}')" 200
+check "cancelled mug back in stock" "$($PSQL "select stock from store_item where id='$ITS'")" 1
+check "store shows the mug can be bought again" "$(curl -s $API/student-portal/store -H "$(H $SA)" | jq -r ".[]|select(.id==\"$ITS\")|.canPurchase")" true
+check "student can buy the mug again" "$(code -X POST $API/student-portal/store/$ITS/purchase -H "$(H $SA)")" 201
+lastday "$(day -10)" 1 0
+for i in 1 2; do { dccode "$TODAY"; echo; } & done > $TMP/dsub_codes; wait
+check "double-tap submit: one saved, one told it is done" "$(sort $TMP/dsub_codes | tr '\n' ' ')" "201 400 "
+# While paused a submit after a missed day spends no shield, and the XP is kept.
+lastday "$(day -2)" 2 2
+$PSQL "update student set total_xp=500, current_level=50 where id='$STA'" >/dev/null
+SUB=$(dc "$TODAY")
+check "while paused a submit after a missed day uses no shield" "$(echo "$SUB" | jq -r .shieldsUsed)" 0
+check "shields kept, streak starts again, XP added" "$($PSQL "select streak_shields||'|'||current_streak||'|'||total_xp from student where id='$STA'")" "2|1|$((500+$(echo "$SUB" | jq -r .xpEarned)))"
+# An admin lowering a submission's XP takes the XP back but never the level
+DSID=$($PSQL "select id from daily_submission where student_id='$STA' and submission_date='$TODAY'")
+$PSQL "update daily_submission set xp_earned=40 where id='$DSID'; update student set total_xp=1000, current_level=50 where id='$STA'" >/dev/null
+WXP1=$($PSQL "select coalesce((select weekly_xp from student_league where student_id='$STA' order by week_start desc limit 1),0)")
+check "admin lowers a submission's XP" "$(code -X PATCH $API/daily-challenge/submissions/$DSID -H "$(H $AA)" -H "$J" -d '{"xpEarned":10}')" 200
+check "XP goes down by the difference, level stays" "$($PSQL "select total_xp||'|'||current_level from student where id='$STA'")" "970|50"
+check "the weekly league goes down by the same difference" "$($PSQL "select coalesce((select weekly_xp from student_league where student_id='$STA' order by week_start desc limit 1),0)")" "$(( WXP1 >= 30 ? WXP1 - 30 : 0 ))"
+# Editing a student's profile or login writes only those fields
+$PSQL "update student set total_xp=777, total_points=55 where id='$STA'" >/dev/null
+check "teacher edits own student's profile" "$(curl -s -X PATCH $API/students/$STA -H "$(H $TA)" -H "$J" -d '{"notes":"e2e note"}' | jq -r '.notes+"|"+(.totalXp|tostring)')" "e2e note|777"
+check "new login keeps XP and points" "$(code -X POST $API/students/$STA/generate-credentials -H "$(H $AA)")|$($PSQL "select total_xp||'|'||total_points from student where id='$STA'")" "201|777|55"
+SA=$(slogin $STA "$AA")
+check "admin with no mosque cannot read my-mosque" "$(code $API/mosques/my-mosque -H "$(H $AN)")" 403
+check "admin with no mosque cannot edit a mosque" "$(code -X PATCH $API/mosques/my-mosque -H "$(H $AN)" -H "$J" -d '{"name":"hacked"}')" 403
+check "first mosque name unchanged" "$($PSQL "select count(*) from mosque where name='hacked'")" 0
+check "admin with no mosque cannot read analytics" "$(code $API/analytics/overview -H "$(H $AN)")" 403
+
+# --- Deleting a reward, quest or badge keeps the students' history ---
+ITR=$(curl -s -X POST $API/gamification/admin/store-items -H "$(H $AA)" -H "$J" -d '{"name":"Book","nameAr":"كتاب","type":"REAL_WORLD","xpCost":10,"rewardValue":"book","icon":"📕"}' | jq -r .id)
+$PSQL "update student set total_xp=1000, current_level=50 where id='$STA'" >/dev/null
+check "student A buys the prize" "$(code -X POST $API/student-portal/store/$ITR/purchase -H "$(H $SA)")" 201
+check "admin A deletes the prize" "$(code -X DELETE $API/gamification/admin/store-items/$ITR -H "$(H $AA)")" 200
+check "deleted prize hidden from the store" "$(curl -s $API/student-portal/store -H "$(H $SA)" | jq --arg id "$ITR" '[.. | objects | select(.id?==$id)]|length')" 0
+check "its purchase still waits to be handed over" "$(curl -s $API/gamification/admin/pending-fulfillments -H "$(H $AA)" | jq -r '[.[]|select(.itemName=="كتاب")]|length')" 1
+check "student still sees it in purchase history" "$(curl -s $API/student-portal/store/purchases -H "$(H $SA)" | jq -r '[.[]|select(.itemName=="كتاب")]|length')" 1
+PRR=$($PSQL "select id from store_purchase where item_id='$ITR'")
+check "admin hands the prize over" "$(code -X PATCH $API/gamification/admin/fulfillments/$PRR -H "$(H $AA)" -H "$J" -d '{"status":"fulfilled"}')" 200
+XPH=$($PSQL "select total_xp from student where id='$STA'")
+check "a handed-over prize cannot be cancelled" "$(code -X PATCH $API/gamification/admin/fulfillments/$PRR -H "$(H $AA)" -H "$J" -d '{"status":"cancelled"}')" 400
+check "so no XP is refunded for it" "$($PSQL "select total_xp from student where id='$STA'")" "$XPH"
+QD=$(curl -s -X POST $API/gamification/admin/quests -H "$(H $AA)" -H "$J" -d '{"title":"Quest to delete","category":"QURAN","frequency":"DAILY","xpReward":5}' | jq -r .id)
+curl -s -o /dev/null -X POST $API/student-portal/quests/$QD/complete -H "$(H $SA)"
+curl -s -o /dev/null -X POST $API/gamification/admin/events/$EVA/quests -H "$(H $AA)" -H "$J" -d "{\"questId\":\"$QD\"}"
+check "admin A deletes a completed quest" "$(code -X DELETE $API/gamification/admin/quests/$QD -H "$(H $AA)")" 200
+check "deleted quest hidden from the student" "$(curl -s $API/student-portal/quests -H "$(H $SA)" | jq --arg id "$QD" '[.. | objects | select(.id?==$id)]|length')" 0
+check "its completion is kept" "$($PSQL "select count(*) from quest_completion where quest_id='$QD'")" 1
+check "event quest list drops the deleted quest" "$(curl -s $API/gamification/admin/events/$EVA/quests -H "$(H $AA)" | jq --arg id "$QD" '[.[]|select(.questId==$id or .quest==null)]|length')" 0
+check "deleted quest cannot be edited" "$(code -X PUT $API/gamification/admin/quests/$QD -H "$(H $AA)" -H "$J" -d '{"title":"back"}')" 404
+$PSQL "insert into student_achievement(student_id,achievement_id,unlocked_at) values ('$STA','$ACA',now()) on conflict do nothing" >/dev/null
+check "admin A deletes a badge" "$(code -X DELETE $API/gamification/admin/achievements/$ACA -H "$(H $AA)")" 200
+check "the student's badge record is kept" "$($PSQL "select count(*) from student_achievement where achievement_id='$ACA'")" 1
+$PSQL "update student_milestones set is_claimed=false where student_id='$STA' and milestone_id='$MSA'" >/dev/null
+SMA=$($PSQL "select id from student_milestones where student_id='$STA' and milestone_id='$MSA'")
+check "admin A deletes a milestone" "$(code -X DELETE $API/gamification/admin/milestones/$MSA -H "$(H $AA)")" 200
+check "the student's milestone record is kept" "$($PSQL "select count(*) from student_milestones where milestone_id='$MSA'")" 1
+check "a deleted milestone cannot be claimed" "$(code -X POST $API/student-portal/milestones/$SMA/claim -H "$(H $SA)")" 404
+check "refused claim left it unclaimed" "$($PSQL "select is_claimed from student_milestones where id='$SMA'")" f
+check "admin B cannot delete A's prize" "$(code -X DELETE $API/gamification/admin/store-items/$ITA -H "$(H $AB)")" 404
+
+# --- New mosques start with ready defaults ---
+MC=$(cd "$(dirname "$0")/../../apps/api" && node dist/create-mosque.js "Mosque C" | tail -n1 | jq -r .id)
+check "mosque C created with an invite code" "$($PSQL "select length(code) from mosque where id='$MC'")" 6
+check "mosque C defaults marked as applied" "$($PSQL "select defaults_applied_at is not null from mosque where id='$MC'")" t
+check "mosque C has every point rule" "$($PSQL "select count(*) from point_rule where mosque_id='$MC'")" "$($PSQL "select count(*) from point_rule where mosque_id='$MA'")"
+check "mosque C has a starter store (no shield)" "$($PSQL "select count(*) from store_item where mosque_id='$MC' and is_active")|$($PSQL "select count(*) from store_item where mosque_id='$MC' and type='STREAK_SHIELD'")" "3|0"
+check "mosque C gets no daily challenge (out of the app, ADR 0001)" "$($PSQL "select count(*) from campaign where mosque_id='$MC'")" 0
+$PSQL "insert into \"user\"(email,password,full_name,phone_number,role,mosque_id)
+  select 'adminc@halaqat.test', password, 'Admin C', '0999000005', 'ADMIN', '$MC' from \"user\" where email='admin@halaqat.test'" >/dev/null
+AC=$(login adminc@halaqat.test)
+check "admin C sees the platform quests" "$(curl -s $API/gamification/admin/quests -H "$(H $AC)" | jq '[.[]|select(.mosqueId==null)]|length')" "$($PSQL "select count(*) from quest where mosque_id is null")"
+check "admin C sees the starter store" "$(curl -s $API/gamification/admin/store-items -H "$(H $AC)" | jq length)" 3
+check "admin C sees no active challenge" "$(curl -s $API/daily-challenge/active-campaign -H "$(H $AC)" | jq -r .campaignId)" null
+check "admin C sees its point rules" "$(curl -s $API/points/rules -H "$(H $AC)" | jq length)" "$($PSQL "select count(*) from point_rule where mosque_id='$MC'")"
+check "demo mosque defaults applied once" "$($PSQL "select defaults_applied_at is not null from mosque where id='$MA'")" t
+check "demo mosque kept its own campaign only" "$($PSQL "select count(*) from campaign where mosque_id='$MA' and title='التحدي اليومي' and id <> 'c1111111-1111-4111-a111-111111111111'")" 0
+check "platform quests are not duplicated" "$($PSQL "select count(*) - count(distinct title) from quest where mosque_id is null")" 0
+# A platform quest made by hand under another id is kept, not copied again
+check "platform quest moved to a hand-made id" "$($PSQL "with moved as (update quest set id=uuid_generate_v4() where id='95555555-5555-4555-a555-555555555555' returning 1) select count(*) from moved")" 1
+check "mosque D created" "$(cd "$(dirname "$0")/../../apps/api" && node dist/create-mosque.js "Mosque D" | tail -n1 | jq -r .name)" "Mosque D"
+# A new mosque can get its first admin from ADMIN_* variables (how a real server starts)
+ME=$(cd "$(dirname "$0")/../../apps/api" && ADMIN_EMAIL=Admin.E@halaqat.test ADMIN_NAME="Admin E" ADMIN_PHONE=0999000111 ADMIN_PASSWORD=first-admin-pass node dist/create-mosque.js "Mosque E" | tail -n1)
+check "mosque E created with its first admin (email kept in lower case)" "$(echo "$ME" | jq -r '.name+"|"+.adminEmail')" "Mosque E|admin.e@halaqat.test"
+AE=$(curl -s -X POST $API/auth/login -H "$J" -d '{"email":"Admin.E@halaqat.test","password":"first-admin-pass"}' | jq -r .accessToken)
+check "the first admin logs in as the admin of mosque E" "$(curl -s $API/auth/profile -H "$(H $AE)" | jq -r '.user.role+"|"+.user.mosqueId')" "ADMIN|$(echo "$ME" | jq -r .id)"
+check "an email logs in in any letter case" "$(curl -s -o /dev/null -w '%{http_code}' -X POST $API/auth/login -H "$J" -d '{"email":"ADMIN.e@HALAQAT.test","password":"first-admin-pass"}')" 200
+check "a taken admin email (any case) makes no mosque" "$(cd "$(dirname "$0")/../../apps/api" && ADMIN_EMAIL=ADMIN.E@halaqat.test ADMIN_NAME="Admin E" ADMIN_PHONE=0999000111 ADMIN_PASSWORD=first-admin-pass node dist/create-mosque.js "Mosque F" >/dev/null 2>&1; echo $?)|$($PSQL "select count(*) from mosque where name='Mosque F'")" "1|0"
+check "an admin email login would refuse is refused" "$(cd "$(dirname "$0")/../../apps/api" && ADMIN_EMAIL=admin@mosque.x ADMIN_NAME="Admin H" ADMIN_PHONE=0999000111 ADMIN_PASSWORD=first-admin-pass node dist/create-mosque.js "Mosque H" >/dev/null 2>&1; echo $?)|$($PSQL "select count(*) from mosque where name='Mosque H'")" "1|0"
+check "a short admin password is refused" "$(cd "$(dirname "$0")/../../apps/api" && ADMIN_EMAIL=g@halaqat.test ADMIN_NAME="Admin G" ADMIN_PHONE=0999000111 ADMIN_PASSWORD=short node dist/create-mosque.js "Mosque G" >/dev/null 2>&1; echo $?)|$($PSQL "select count(*) from mosque where name='Mosque G'")" "1|0"
+check "a first admin with no phone is refused" "$(cd "$(dirname "$0")/../../apps/api" && ADMIN_EMAIL=h@halaqat.test ADMIN_NAME="Admin H" ADMIN_PASSWORD=first-admin-pass node dist/create-mosque.js "Mosque H" >/dev/null 2>&1; echo $?)|$($PSQL "select count(*) from mosque where name='Mosque H'")" "1|0"
+# An admin can't give a user an email another account has in another letter case
+EU=$($PSQL "select id from \"user\" where email='teacher2@halaqat.test'")
+check "changing an email to one taken in another case -> 409" "$(code -X PATCH $API/users/$EU -H "$(H $AA)" -H "$J" -d '{"email":"Teacher@Halaqat.test"}')" 409
+check "the user's own email in another case is accepted and kept in lower case" "$(code -X PATCH $API/users/$EU -H "$(H $AA)" -H "$J" -d '{"email":"Teacher2@Halaqat.TEST"}')|$($PSQL "select email from \"user\" where id='$EU'")" "200|teacher2@halaqat.test"
+check "hand-made platform quest not duplicated" "$($PSQL "select count(*) from quest where mosque_id is null and title='مراجعة المحفوظ'")" 1
+
+# --- Importing a class list (Excel or CSV) with the guardians' details ---
+CSV64=$(printf 'اسم الطالب,اسم ولي الأمر,هاتف ولي الأمر\nطالب مستورد,ولي أمر,0999 123 456\nب,x,1\nطالب تاني,,ليس رقماً\n' | base64 -w0)
+PV=$(curl -s -X POST $API/students/import-preview -H "$(H $AA)" -H "$J" -d "{\"fileName\":\"list.csv\",\"contentBase64\":\"$CSV64\"}")
+check "a CSV class list is read by its column titles" "$(echo "$PV" | jq -c '[.rows[0].name,.rows[0].guardianPhone,(.rows|length),.skipped[0].line,.droppedPhones[0]]')" '["طالب مستورد","0999 123 456",2,3,4]'
+XLSX64=$(cd "$(dirname "$0")/../../apps/api" && node -e 'const E=require("exceljs");const w=new E.Workbook();const s=w.addWorksheet("s");s.addRow(["name","guardian name","guardian phone"]);s.addRow(["Excel Student","Excel Parent","0999000444"]);w.xlsx.writeBuffer().then(b=>process.stdout.write(Buffer.from(b).toString("base64")))')
+check "an Excel class list is read too" "$(curl -s -X POST $API/students/import-preview -H "$(H $AA)" -H "$J" -d "{\"fileName\":\"list.xlsx\",\"contentBase64\":\"$XLSX64\"}" | jq -c '.rows[0]')" '{"name":"Excel Student","guardianName":"Excel Parent","guardianPhone":"0999000444"}'
+check "a file that isn't Excel or CSV is refused" "$(code -X POST $API/students/import-preview -H "$(H $AA)" -H "$J" -d '{"fileName":"list.pdf","contentBase64":"aGVsbG8="}')|$(code -X POST $API/students/import-preview -H "$(H $AA)" -H "$J" -d '{"fileName":"list.xlsx","contentBase64":"aGVsbG8="}')" "400|400"
+check "only an admin can read a class list" "$(code -X POST $API/students/import-preview -H "$(H $TA)" -H "$J" -d "{\"fileName\":\"list.csv\",\"contentBase64\":\"$CSV64\"}")" 403
+IMP=$(curl -s -X POST $API/students/bulk -H "$(H $AA)" -H "$J" -d "{\"circleId\":\"$CA\",\"students\":[{\"name\":\"طالب مستورد\",\"guardianName\":\"ولي أمر\",\"guardianPhone\":\"0999 123 456\"},{\"name\":\"طالب تاني\"}]}")
+IMPID=$(echo "$IMP" | jq -r '.created[0].id')
+check "importing saves the students with their guardians and gives each a password once" "$(echo "$IMP" | jq -r '"\(.count)|\(.created[0].rawPassword|length > 0)|\(.created[0].username|length > 0)"')|$($PSQL "select guardian_name||'|'||guardian_phone||'|'||circle_id from student where id='$IMPID'")" "2|true|true|ولي أمر|0999 123 456|$CA"
+check "an import with a bad phone or another mosque's circle is refused" "$(code -X POST $API/students/bulk -H "$(H $AA)" -H "$J" -d "{\"circleId\":\"$CA\",\"students\":[{\"name\":\"طالب\",\"guardianPhone\":\"abc\"}]}")|$(code -X POST $API/students/bulk -H "$(H $AB)" -H "$J" -d "{\"circleId\":\"$CA\",\"students\":[{\"name\":\"طالب\"}]}")" "400|404"
+SAME=$(printf '"محمد",%.0s' $(seq 1 40)); SAME="[${SAME%,}]"
+check "a list with many students of the same name gets each a different username" "$(curl -s -X POST $API/students/bulk -H "$(H $AA)" -H "$J" -d "{\"circleId\":\"$CA\",\"names\":$SAME}" | jq '[.count, (.created|map(.username)|unique|length)]|tostring' -r)" "[40,40]"
+check "the older list of names still works" "$(curl -s -X POST $API/students/bulk -H "$(H $AA)" -H "$J" -d "{\"circleId\":\"$CA\",\"names\":[\"طالب بالاسم\"]}" | jq .count)" 1
+
+# --- Memorization plan: next lesson and due review, per student and per circle ---
+STC=$($PSQL "select circle_id from student where id='$STA'")
+PLAN='{"direction":"backward","startPage":604,"targetPage":582,"newPages":1,"reviewPages":2,"studyDays":[6,0,1,2,3,4]}'
+check "the teacher sets a plan for a student in their circle" "$(curl -s -X PUT $API/plans/student/$STA -H "$(H $TA)" -H "$J" -d "$PLAN" | jq -r '"\(.plan.direction)|\(.plan.startPage)|\(.plan.newPages)|\(.progress.total)"')" "backward|604|1|23"
+check "the plan is saved in the student's mosque, once" "$($PSQL "select mosque_id||'|'||count(*) over () from memorization_plan where student_id='$STA' and deleted_at is null")" "$MA|1"
+NL=$($PSQL "select max(p) from generate_series(582,604) p where p not in (select page_number from recitation where student_id='$STA' and type='NEW_LESSON' and quality<>'POOR')")
+check "the next lesson is the first page of the plan not memorized yet" "$(curl -s $API/plans/student/$STA -H "$(H $TA)" | jq -c '.nextLesson.pages')" "[$NL]"
+check "a target behind the start, an amount other than half a page or whole pages, and a bad day are refused" "$(code -X PUT $API/plans/student/$STA -H "$(H $TA)" -H "$J" -d '{"direction":"backward","startPage":580,"targetPage":600,"newPages":1,"reviewPages":2,"studyDays":[1]}')|$(code -X PUT $API/plans/student/$STA -H "$(H $TA)" -H "$J" -d '{"direction":"forward","startPage":1,"newPages":1.5,"reviewPages":2,"studyDays":[1]}')|$(code -X PUT $API/plans/student/$STA -H "$(H $TA)" -H "$J" -d '{"direction":"forward","startPage":1,"newPages":1,"reviewPages":2,"studyDays":[7]}')" "400|400|400"
+check "another mosque's admin can't read or set the plan" "$(code $API/plans/student/$STA -H "$(H $AB)")|$(code -X PUT $API/plans/student/$STA -H "$(H $AB)" -H "$J" -d "$PLAN")" "404|404"
+check "a teacher of another circle can't read or set the plan" "$(code $API/plans/student/$STA -H "$(H $T2)")|$(code -X PUT $API/plans/student/$STA -H "$(H $T2)" -H "$J" -d "$PLAN")" "403|403"
+check "a supervisor reads the plan but can't change it" "$(code $API/plans/student/$STA -H "$(H $SUP)")|$(code -X PUT $API/plans/student/$STA -H "$(H $SUP)" -H "$J" -d "$PLAN")" "200|403"
+check "the circle's list gives the student's next lesson" "$(curl -s $API/plans/circle/$STC -H "$(H $TA)" | jq -c --arg id "$STA" '.[$id].nextLesson.pages')|$(code $API/plans/circle/$STC -H "$(H $AB)")|$(code $API/plans/circle/$STC -H "$(H $T2)")" "[$NL]|404|403"
+check "the student sees their own plan, and student B doesn't see A's" "$(curl -s $API/student-portal/plan -H "$(H $SA)" | jq -r '.plan.studentId')|$(curl -s $API/student-portal/plan -H "$(H $SB)" | jq -r --arg id "$STA" '(.plan.studentId // "none") != $id')" "$STA|true"
+PLAN2='{"direction":"backward","startPage":604,"targetPage":582,"newPages":2,"reviewPages":3,"studyDays":[6,0,1,2,3,4]}'
+curl -s -o /dev/null -X PUT $API/plans/student/$STA -H "$(H $TA)" -H "$J" -d "$PLAN"
+curl -s -o /dev/null -X PUT $API/plans/student/$STA -H "$(H $TA)" -H "$J" -d "$PLAN2"
+check "changing a plan keeps the old one as an earlier version; saving the same plan adds none" "$($PSQL "select string_agg(version||':'||new_pages||':'||(deleted_at is null), ',' order by version) from memorization_plan where student_id='$STA'" | sed -E 's/^.*,([0-9]+:[0-9.]+:(true|false)),([0-9]+:[0-9.]+:(true|false))$/\1,\3/')" "$($PSQL "select max(version)-1 from memorization_plan where student_id='$STA'"):1.0:false,$($PSQL "select max(version) from memorization_plan where student_id='$STA'"):2.0:true"
+check "removing a plan works once, then it's gone" "$(code -X DELETE $API/plans/student/$STA -H "$(H $TA)")|$(code -X DELETE $API/plans/student/$STA -H "$(H $TA)")|$(curl -s $API/plans/student/$STA -H "$(H $TA)" | jq -r .plan)" "204|404|null"
+check "setting a plan again after removing it works" "$(code -X PUT $API/plans/student/$STA -H "$(H $AA)" -H "$J" -d "$PLAN")" 200
+
+# --- Parent report: a secret link and a 6-digit code ---
+PA=$(curl -s -X POST $API/parent-access/student/$STA -H "$(H $TA)")
+PTOK=$(echo "$PA" | jq -r .token); PCODE=$(echo "$PA" | jq -r .code)
+check "the teacher makes a parent link with a 6-digit code" "$([ ${#PTOK} = 43 ] && echo "$PCODE" | grep -Eq '^[0-9]{6}$' && echo ok)|$($PSQL "select mosque_id||'|'||count(*) over () from parent_access where student_id='$STA' and deleted_at is null")" "ok|$MA|1"
+check "the link alone, a wrong code or a bad token doesn't open the report" "$(code -X POST $API/parent/report -H "$J" -d "{\"token\":\"$PTOK\"}")|$(code -X POST $API/parent/report -H "$J" -d "{\"token\":\"$PTOK\",\"code\":\"000000\"}")|$(code -X POST $API/parent/report -H "$J" -d '{"token":"nope","code":"123456"}')" "401|401|404"
+REP=$(curl -s -X POST $API/parent/report -H "$J" -d "{\"token\":\"$PTOK\",\"code\":\"$PCODE\"}")
+check "the right code opens the report, with the student, the plan and a key for this device" "$(echo "$REP" | jq -r '"\(.report.studentName|length > 0)|\(.report.plan|has("nextLesson"))|\(.report.attendance.lastFourWeeks|has("present"))|\(.remember|length > 10)"')" "true|true|true|true"
+PREM=$(echo "$REP" | jq -r .remember)
+check "the device key opens it again without the code" "$(code -X POST $API/parent/report -H "$J" -d "{\"token\":\"$PTOK\",\"remember\":\"$PREM\"}")" 200
+for _ in 1 2 3 4 5; do curl -s -o /dev/null -X POST $API/parent/report -H "$J" -d "{\"token\":\"$PTOK\",\"code\":\"000000\"}"; done
+check "five wrong codes lock the link, even for the right code; a remembered device still gets in" "$(code -X POST $API/parent/report -H "$J" -d "{\"token\":\"$PTOK\",\"code\":\"$PCODE\"}")|$(code -X POST $API/parent/report -H "$J" -d "{\"token\":\"$PTOK\",\"remember\":\"$PREM\"}")" "429|200"
+check "the teacher's note for the parents shows on the report" "$(code -X PUT $API/parent-access/student/$STA/note -H "$(H $TA)" -H "$J" -d '{"note":"  ماشاء الله، التزام ممتاز  "}')|$(curl -s -X POST $API/parent/report -H "$J" -d "{\"token\":\"$PTOK\",\"remember\":\"$PREM\"}" | jq -r .report.teacherNote)" "204|ماشاء الله، التزام ممتاز"
+check "another mosque's admin can't see, make, stop or annotate the link" "$(code $API/parent-access/student/$STA -H "$(H $AB)")|$(code -X POST $API/parent-access/student/$STA -H "$(H $AB)")|$(code -X DELETE $API/parent-access/student/$STA -H "$(H $AB)")|$(code -X PUT $API/parent-access/student/$STA/note -H "$(H $AB)" -H "$J" -d '{"note":"x"}')" "404|404|404|404"
+check "a teacher of another circle can't see or make the link; a supervisor sees it but can't make one" "$(code $API/parent-access/student/$STA -H "$(H $T2)")|$(code -X POST $API/parent-access/student/$STA -H "$(H $T2)")|$(code $API/parent-access/student/$STA -H "$(H $SUP)")|$(code -X POST $API/parent-access/student/$STA -H "$(H $SUP)")" "403|403|200|403"
+check "staff see the link (not the code) and the guardian's WhatsApp number when there is one" "$(curl -s $API/parent-access/student/$STA -H "$(H $AA)" | jq -r '"\(.token == "'"$PTOK"'")|\(has("code"))"')" "true|false"
+check "a remembered device keeps its key rather than getting a newer one" "$(curl -s -X POST $API/parent/report -H "$J" -d "{\"token\":\"$PTOK\",\"remember\":\"$PREM\"}" | jq -r .remember)" "$PREM"
+curl -s -o /dev/null -X DELETE $API/parent-access/student/$STA -H "$(H $TA)"
+NEW=$(curl -s -X POST $API/parent-access/student/$STA -H "$(H $AA)")
+check "a new link (also after stopping one) stops the old one and its remembered devices, and keeps the note" "$(code -X POST $API/parent/report -H "$J" -d "{\"token\":\"$PTOK\",\"remember\":\"$PREM\"}")|$(curl -s -X POST $API/parent/report -H "$J" -d "{\"token\":\"$(echo "$NEW" | jq -r .token)\",\"code\":\"$(echo "$NEW" | jq -r .code)\"}" | jq -r .report.teacherNote)" "404|ماشاء الله، التزام ممتاز"
+check "stopping the link works once" "$(code -X DELETE $API/parent-access/student/$STA -H "$(H $TA)")|$(code -X DELETE $API/parent-access/student/$STA -H "$(H $TA)")" "204|404"
+check "imported students come with their parents' links and codes for the cards" "$(curl -s -X POST $API/students/bulk -H "$(H $AA)" -H "$J" -d "{\"circleId\":\"$CA\",\"students\":[{\"name\":\"طالب مع أهله\"}]}" | jq -r '.created[0] | "\(.parentToken|length)|\(.parentCode|test("^[0-9]{6}$"))"')" "43|true"
+DEMO_TOK=$($PSQL "select token from parent_access where student_id='f6666666-6666-4666-a666-666666666666' and deleted_at is null")
+check "demo students have parent links that open with the demo code" "$(code -X POST $API/parent/report -H "$J" -d "{\"token\":\"$DEMO_TOK\",\"code\":\"123456\"}")" 200
+
+# --- A mosque signs up from the web and waits for the platform owner (admin A here) ---
+MRQ='{"mosqueName":"مسجد الطلب","adminName":"Admin R","email":"Admin.R@halaqat.test","phoneNumber":"0999000222","password":"request-pass-1"}'
+RQ=$(curl -s -X POST $API/mosque-requests -H "$J" -d "$MRQ")
+check "a mosque request is saved as waiting, with no login yet" "$(echo "$RQ" | jq -c .)|$(code -X POST $API/auth/login -H "$J" -d '{"email":"admin.r@halaqat.test","password":"request-pass-1"}')" '{"status":"pending"}|401'
+RQID=$($PSQL "select id from mosque_request where email='admin.r@halaqat.test'")
+check "the same email asking again while waiting saves nothing more" "$(curl -s -X POST $API/mosque-requests -H "$J" -d "$MRQ" | jq -r .status)|$($PSQL "select count(*) from mosque_request where email='admin.r@halaqat.test'")" "pending|1"
+check "an email that already has an account gets the same answer, and nothing is saved" "$(curl -s -X POST $API/mosque-requests -H "$J" -d '{"mosqueName":"x mosque","adminName":"Admin X","email":"ADMIN@halaqat.test","phoneNumber":"0999000222","password":"request-pass-1"}' | jq -r .status)|$($PSQL "select count(*) from mosque_request where email='admin@halaqat.test'")" "pending|0"
+check "a request with only spaces for a name, or no digits for a phone, is refused" "$(code -X POST $API/mosque-requests -H "$J" -d '{"mosqueName":"x mosque","adminName":"   ","email":"x2@halaqat.test","phoneNumber":"0999000222","password":"request-pass-1"}')|$(code -X POST $API/mosque-requests -H "$J" -d '{"mosqueName":"x mosque","adminName":"Admin X","email":"x3@halaqat.test","phoneNumber":"( )","password":"request-pass-1"}')" "400|400"
+check "a request needs a real password and phone" "$(code -X POST $API/mosque-requests -H "$J" -d '{"mosqueName":"x mosque","adminName":"Admin X","email":"x1@halaqat.test","phoneNumber":"abc","password":"short"}')" 400
+check "a mosque admin who isn't the platform owner can't see or approve requests" "$(code $API/mosque-requests -H "$(H $AB)")|$(code -X POST $API/mosque-requests/$RQID/approve -H "$(H $AB)")" "403|403"
+check "the platform owner sees the waiting request, without its password" "$(curl -s $API/mosque-requests -H "$(H $AA)" | jq -r --arg id "$RQID" '.[]|select(.id==$id)|"\(.status)|\(has("passwordHash"))"')" "pending|false"
+check "the profile tells the platform owner apart, and never holds the password hash" "$(curl -s $API/auth/profile -H "$(H $AA)" | jq -c '[.user.isPlatformOwner, (.user|has("password"))]')|$(curl -s $API/auth/profile -H "$(H $AB)" | jq .user.isPlatformOwner)" "[true,false]|false"
+check "no one can make themselves platform owner through the API" "$(code -X PATCH $API/users/$($PSQL "select id from \"user\" where email='adminb@halaqat.test'") -H "$(H $AB)" -H "$J" -d '{"isPlatformOwner":true}')|$($PSQL "select is_platform_owner from \"user\" where email='adminb@halaqat.test'")" "400|f"
+check "approving makes the mosque" "$(curl -s -X POST $API/mosque-requests/$RQID/approve -H "$(H $AA)" | jq -r .status)" approved
+MR=$($PSQL "select mosque_id from mosque_request where id='$RQID'")
+check "the new mosque has its name, starter settings and one admin" "$($PSQL "select name from mosque where id='$MR'")|$($PSQL "select count(*) from store_item where mosque_id='$MR'")|$($PSQL "select role||'|'||email from \"user\" where mosque_id='$MR'")" "مسجد الطلب|3|ADMIN|admin.r@halaqat.test"
+check "the new admin logs in with the password from the request" "$(code -X POST $API/auth/login -H "$J" -d '{"email":"Admin.R@halaqat.test","password":"request-pass-1"}')" 200
+check "the request no longer keeps the password" "$($PSQL "select password_hash is null from mosque_request where id='$RQID'")" t
+check "a decided request can't be approved or rejected again" "$(code -X POST $API/mosque-requests/$RQID/approve -H "$(H $AA)")|$(code -X POST $API/mosque-requests/$RQID/reject -H "$(H $AA)")" "400|400"
+curl -s -o /dev/null -X POST $API/mosque-requests -H "$J" -d '{"mosqueName":"مسجد مرفوض","adminName":"Admin S","email":"s@halaqat.test","phoneNumber":"0999000333","password":"request-pass-2"}'
+RQ2=$($PSQL "select id from mosque_request where email='s@halaqat.test'")
+check "rejecting makes no mosque and drops the password" "$(curl -s -X POST $API/mosque-requests/$RQ2/reject -H "$(H $AA)" | jq -r .status)|$($PSQL "select count(*) from mosque where name='مسجد مرفوض'")|$($PSQL "select password_hash is null from mosque_request where id='$RQ2'")" "rejected|0|t"
+check "an unknown request is not found" "$(code -X POST $API/mosque-requests/00000000-0000-4000-8000-000000000000/approve -H "$(H $AA)")" 404
+
+# --- Demo data: four weeks of history and a second demo mosque ---
+M2=00000000-0000-4000-a000-000000000002
+check "demo mosque has four weeks of closed sessions" "$($PSQL "select count(distinct date) >= 20 from session where mosque_id='$MA' and status='CLOSED'")" t
+check "demo totals follow the point log" "$($PSQL "select count(*) from student s where mosque_id='$M2' and total_points <> (select coalesce(sum(amount),0) from point_transaction p where p.student_id=s.id)")" 0
+check "demo students have league weeks" "$($PSQL "select count(distinct week_start) >= 4 from student_league where mosque_id='$M2'")" t
+A2=$(login admin2@halaqat.test)
+check "second demo mosque admin logs in" "$([ -n "$A2" ] && [ "$A2" != null ] && echo ok)" ok
+check "second demo mosque admin sees only its 4 students" "$(curl -s "$API/students?limit=50" -H "$(H $A2)" | jq -r '[.data[].mosqueId]|(unique|length|tostring)+"|"+(length|tostring)')" "1|4"
+check "second demo mosque admin cannot read the first mosque's circle" "$(code $API/circles/$CA -H "$(H $A2)")" 404
+
+# --- Error responses: one shape, Arabic message, request id ---
+E=$(curl -s $API/circles/$CA -H "$(H $A2)")
+check "404 has a code and an Arabic message" "$(echo "$E" | jq -r '.code+"|"+(.messageAr|length>0|tostring)')" "NOT_FOUND|true"
+check "error carries a request id" "$(echo "$E" | jq -r '.requestId|length>=8')" true
+check "safe x-request-id is echoed back" "$(curl -s -o /dev/null -D - $API/circles/$CA -H "$(H $A2)" -H 'x-request-id: test-req-0001' | tr -d '\r' | awk -F': ' 'tolower($1)=="x-request-id"{print $2}')" "test-req-0001"
+check "unsafe x-request-id is replaced" "$(curl -s -o /dev/null -D - $API/circles/$CA -H "$(H $A2)" -H 'x-request-id: bad id;drop' | tr -d '\r' | awk -F': ' 'tolower($1)=="x-request-id"{print ($2=="bad id;drop")?"kept":"replaced"}')" replaced
+V=$(curl -s -X POST $API/auth/login -H "$J" -d '{"email":"x@y.z","password":"password123","isAdmin":true}')
+check "unknown field is a validation error with details" "$(echo "$V" | jq -r '.statusCode|tostring' )|$(echo "$V" | jq -r '.code')|$(echo "$V" | jq -r '.details|length>0')" "400|VALIDATION_FAILED|true"
+
+# --- HTTP hardening: security headers, CORS, login limit (kept last: it uses up the login limit) ---
+HDR=$(curl -s -o /dev/null -D - $API/circles/$CA -H "$(H $A2)" | tr -d '\r' | tr 'A-Z' 'a-z')
+check "security headers are set (helmet)" "$(echo "$HDR" | grep -c '^x-content-type-options: nosniff')|$(echo "$HDR" | grep -c '^x-powered-by')" "1|0"
+check "CORS allows the web app" "$(curl -s -o /dev/null -D - -X OPTIONS $API/auth/login -H 'Origin: http://localhost:3000' -H 'Access-Control-Request-Method: POST' | tr -d '\r' | awk -F': ' 'tolower($1)=="access-control-allow-origin"{print $2}')" "http://localhost:3000"
+check "CORS refuses another site" "$(curl -s -o /dev/null -D - -X OPTIONS $API/auth/login -H 'Origin: https://evil.example' -H 'Access-Control-Request-Method: POST' | tr -d '\r' | grep -ci '^access-control-allow-origin')" 0
+if [ -n "${LOGIN_THROTTLE_LIMIT:-}" ]; then
+  LIM=$LOGIN_THROTTLE_LIMIT
+  LH=$(curl -s -o /dev/null -D - -X POST $API/auth/student/login -H "$J" -d '{"username":"nobody","password":"wrong-pass"}' | tr -d '\r' | tr 'A-Z' 'a-z')
+  check "student login carries both limits (per account, per address)" "$(echo "$LH" | awk -F': ' '$1=="x-ratelimit-limit"{a=$2} $1=="x-ratelimit-limit-address"{b=$2} END{print a"|"b}')" "$LIM|$((LIM * 50))"
+  check "staff login allows fewer tries per address" "$(curl -s -o /dev/null -D - -X POST $API/auth/login -H "$J" -d '{"email":"nobody2@halaqat.test","password":"wrong-pass"}' | tr -d '\r' | awk -F': ' 'tolower($1)=="x-ratelimit-limit-address"{print $2}')" "$((LIM * 10))"
+  check "other routes have no rate limit" "$(curl -s -o /dev/null -D - $API/circles/$CA -H "$(H $A2)" | tr -d '\r' | grep -ci '^x-ratelimit-limit')" 0
+  for _ in $(seq 1 "$LIM"); do curl -s -o /dev/null -X POST $API/auth/login -H "$J" -d '{"email":"nobody@halaqat.test","password":"wrong-pass"}'; done
+  TL=$(curl -s -X POST $API/auth/login -H "$J" -d '{"email":"NoBody@halaqat.test","password":"wrong-pass"}')
+  check "too many tries on one account -> 429 with an Arabic message" "$(echo "$TL" | jq -r '(.statusCode|tostring)+"|"+.code+"|"+.messageAr')" "429|TOO_MANY_REQUESTS|محاولات كثيرة، انتظر دقيقة ثم حاول مرة أخرى"
+  check "another account still logs in from the same address" "$(curl -s -o /dev/null -w '%{http_code}' -X POST $API/auth/login -H "$J" -d '{"email":"admin@halaqat.test","password":"password123"}')" 200
+else
+  echo "SKIP  login limit checks (set LOGIN_THROTTLE_LIMIT, as run-all.sh does)"
+fi
+
+echo "RESULT: $pass passed, $fail failed"
+
+exit $(( fail > 0 ))

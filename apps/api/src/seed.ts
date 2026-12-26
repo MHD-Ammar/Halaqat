@@ -2,7 +2,9 @@
  * Database Seeder
  *
  * Comprehensive seed script that creates test data for development.
- * Includes: Mosque, Users (all roles), Circles, Students, Sessions, Exams.
+ * Includes: Mosque, Users (all roles), Circles, Students, Sessions, Exams,
+ * four weeks of history (attendance, recitations, points, XP, leagues) and a
+ * second mosque (see seed-demo-history.ts).
  *
  * Usage: pnpm run seed
  *
@@ -16,6 +18,16 @@ import * as bcrypt from "bcrypt";
 import { DataSource } from "typeorm";
 
 import { AppModule } from "./app.module";
+import { starterCampaign } from "./mosques/data/mosque-starter-kit";
+import { applyMosqueDefaults, ensurePlatformDefaults } from "./mosques/mosque-defaults";
+import {
+  DEMO_PARENT_CODE,
+  SECOND_MOSQUE_ID,
+  seedFourWeeksOfHistory,
+  seedMemorizationPlans,
+  seedParentLinks,
+  seedSecondMosque,
+} from "./seed-demo-history";
 
 // Test data constants
 const TEST_PASSWORD = "password123";
@@ -110,6 +122,11 @@ async function seed() {
         ],
       );
       console.log(`   ✓ ${user.role}: ${user.email}`);
+    }
+    // The demo admin also runs the platform (approves mosques that sign up),
+    // but never on a production database, where its password is public
+    if (process.env.NODE_ENV !== "production") {
+      await dataSource.query(`UPDATE "user" SET is_platform_owner = true WHERE email = 'admin@halaqat.test'`);
     }
     console.log("");
 
@@ -307,8 +324,8 @@ async function seed() {
       await dataSource.query(
         `
         INSERT INTO "session" (id, date, status, circle_id, mosque_id, created_at, updated_at)
-        VALUES ($1, $2, $3, $4, $5, NOW(), NOW())
-        ON CONFLICT DO NOTHING
+        SELECT $1, $2, $3, $4, $5, NOW(), NOW()
+        WHERE NOT EXISTS (SELECT 1 FROM "session" WHERE circle_id = $4 AND date = $2 AND deleted_at IS NULL)
       `,
         [sessionId, today, SessionStatus.OPEN, circle.id, MOSQUE_ID],
       );
@@ -369,118 +386,11 @@ async function seed() {
     console.log("");
 
     // ========================================
-    // 7. Gamification: Quests, Milestones, Achievements
+    // 7-8. Platform defaults: quests, milestones, achievements, league tiers
     // ========================================
-    console.log("🎮 Seeding gamification (Quests, Milestones, Achievements)...");
-
-    const quests = [
-      { id: "q1111111-1111-4111-a111-111111111111", title: "صلاة الفجر في المسجد", category: "PRAYER", frequency: "DAILY", xpReward: 20, icon: "🕌" },
-      { id: "q2222222-2222-4222-a222-222222222222", title: "ورد القرآن اليومي", category: "QURAN", frequency: "DAILY", xpReward: 15, icon: "📖" },
-      { id: "q3333333-3333-4333-a333-333333333333", title: "أذكار الصباح والمساء", category: "ADHKAR", frequency: "DAILY", xpReward: 10, icon: "📿" },
-      { id: "q4444444-4444-4444-a444-444444444444", title: "حفظ سورة الكهف", category: "QURAN", frequency: "WEEKLY", xpReward: 100, icon: "🌟" },
-    ];
-
-    for (const quest of quests) {
-      // NOTE: Using a real UUID for Postgres to avoid error if 'q11...' is rejected.
-      // Replacing 'q' with '9' to make it a valid UUID format:
-      const questId = quest.id.replace('q', '9');
-      await dataSource.query(
-        `
-        INSERT INTO "quest" (id, title, category, frequency, xp_reward, icon, is_active, created_at, updated_at)
-        VALUES ($1, $2, $3, $4, $5, $6, true, NOW(), NOW())
-        ON CONFLICT (id) DO UPDATE SET
-          title = EXCLUDED.title,
-          category = EXCLUDED.category,
-          frequency = EXCLUDED.frequency,
-          xp_reward = EXCLUDED.xp_reward,
-          icon = EXCLUDED.icon
-      `,
-        [questId, quest.title, quest.category, quest.frequency, quest.xpReward, quest.icon],
-      );
-      console.log(`   ✓ Quest: ${quest.title}`);
-    }
-
-    const milestones = [
-      { id: "m1111111-1111-4111-a111-111111111111", targetLevel: 2, title: "صندوق المبتدئين", rewardType: "BONUS_XP", rewardValue: "100" },
-      { id: "m2222222-2222-4222-a222-222222222222", targetLevel: 5, title: "صندوق المثابر", rewardType: "BONUS_XP", rewardValue: "300" },
-      { id: "m3333333-3333-4333-a333-333333333333", targetLevel: 10, title: "الصندوق الفضي", rewardType: "BONUS_XP", rewardValue: "500" },
-    ];
-
-    for (const m of milestones) {
-      const milestoneId = m.id.replace('m', '9');
-      await dataSource.query(
-        `
-        INSERT INTO "milestone_rewards" (id, target_level, title, reward_type, reward_value, created_at, updated_at)
-        VALUES ($1, $2, $3, $4, $5, NOW(), NOW())
-        ON CONFLICT (id) DO UPDATE SET
-          target_level = EXCLUDED.target_level,
-          title = EXCLUDED.title,
-          reward_type = EXCLUDED.reward_type,
-          reward_value = EXCLUDED.reward_value
-      `,
-        [milestoneId, m.targetLevel, m.title, m.rewardType, m.rewardValue],
-      );
-      console.log(`   ✓ Milestone: ${m.title}`);
-    }
-
-    const achievements = [
-      { id: "a1111111-1111-4111-a111-111111111111", title: "فارس الفجر", badgeIcon: "🏅", criteriaType: "STREAK_DAYS", criteriaTarget: 7, criteriaCategory: null, description: "واظب على أداء المهام 7 أيام متتالية" },
-      { id: "a2222222-2222-4222-a222-222222222222", title: "القارئ الماهر", badgeIcon: "📚", criteriaType: "TOTAL_QUESTS_CATEGORY", criteriaTarget: 50, criteriaCategory: "QURAN", description: "أكمل 50 مهمة في القرآن الكريم" },
-      { id: "a3333333-3333-4333-a333-333333333333", title: "شعلة النشاط", badgeIcon: "🔥", criteriaType: "TOTAL_XP", criteriaTarget: 1000, criteriaCategory: null, description: "اجمع 1000 نقطة خبرة" },
-    ];
-
-    for (const a of achievements) {
-      const achievementId = a.id.replace('a', '9');
-      await dataSource.query(
-        `
-        INSERT INTO "achievement" (id, title, description, badge_icon, criteria_type, criteria_target, criteria_category, created_at, updated_at)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())
-        ON CONFLICT (id) DO UPDATE SET
-          title = EXCLUDED.title,
-          description = EXCLUDED.description,
-          badge_icon = EXCLUDED.badge_icon,
-          criteria_type = EXCLUDED.criteria_type,
-          criteria_target = EXCLUDED.criteria_target,
-          criteria_category = EXCLUDED.criteria_category
-      `,
-        [achievementId, a.title, a.description, a.badgeIcon, a.criteriaType, a.criteriaTarget, a.criteriaCategory],
-      );
-      console.log(`   ✓ Achievement: ${a.title}`);
-    }
-    console.log("");
-
-    // ========================================
-    // 8. League Tiers
-    // ========================================
-    console.log("🏆 Seeding league tiers...");
-
-    const leagueTiers = [
-      { rank: 1, name: "Bronze", nameAr: "البرونزي", icon: "🥉", color: "amber", promotionSlots: 10, relegationSlots: 0, xpBonus: 0 },
-      { rank: 2, name: "Silver", nameAr: "الفضي", icon: "🥈", color: "slate", promotionSlots: 8, relegationSlots: 5, xpBonus: 50 },
-      { rank: 3, name: "Gold", nameAr: "الذهبي", icon: "🥇", color: "yellow", promotionSlots: 5, relegationSlots: 5, xpBonus: 100 },
-      { rank: 4, name: "Diamond", nameAr: "الماسي", icon: "💎", color: "cyan", promotionSlots: 3, relegationSlots: 5, xpBonus: 250 },
-      { rank: 5, name: "Champions", nameAr: "الأبطال", icon: "👑", color: "violet", promotionSlots: 0, relegationSlots: 5, xpBonus: 500 },
-    ];
-
-    for (const tier of leagueTiers) {
-      await dataSource.query(
-        `
-        INSERT INTO "league_tier" (rank, name, name_ar, icon, color, promotion_slots, relegation_slots, xp_bonus)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-        ON CONFLICT (rank) DO UPDATE SET
-          name = EXCLUDED.name,
-          name_ar = EXCLUDED.name_ar,
-          icon = EXCLUDED.icon,
-          color = EXCLUDED.color,
-          promotion_slots = EXCLUDED.promotion_slots,
-          relegation_slots = EXCLUDED.relegation_slots,
-          xp_bonus = EXCLUDED.xp_bonus
-      `,
-        [tier.rank, tier.name, tier.nameAr, tier.icon, tier.color, tier.promotionSlots, tier.relegationSlots, tier.xpBonus],
-      );
-      console.log(`   ✓ Tier: ${tier.nameAr}`);
-    }
-    console.log("");
+    console.log("🎮 Ensuring platform defaults (quests, milestones, achievements, league tiers)...");
+    await ensurePlatformDefaults(dataSource.manager);
+    console.log("   ✓ Platform defaults\n");
 
     // ========================================
     // 9. Store Items
@@ -489,7 +399,6 @@ async function seed() {
 
     // Use static UUIDs for store items so they don't multiply on re-seed
     const storeItems = [
-      { id: "s1111111-1111-4111-a111-111111111111", name: "Streak Shield", nameAr: "درع الحماية", type: "STREAK_SHIELD", xpCost: 200, rewardValue: "1", icon: "🛡️", minLevel: 3, maxPerStudent: 3 },
       { id: "s2222222-2222-4222-a222-222222222222", name: "Gold Frame", nameAr: "إطار ذهبي", type: "AVATAR_FRAME", xpCost: 500, rewardValue: "gold", icon: "🖼️", minLevel: 5, maxPerStudent: 1 },
       { id: "s3333333-3333-4333-a333-333333333333", name: "Emerald Frame", nameAr: "إطار زمردي", type: "AVATAR_FRAME", xpCost: 750, rewardValue: "emerald", icon: "💚", minLevel: 7, maxPerStudent: 1 },
       { id: "s4444444-4444-4444-a444-444444444444", name: "Scholar Title", nameAr: "لقب العالم", type: "TITLE", xpCost: 300, rewardValue: "العالم", icon: "⭐", minLevel: 5, maxPerStudent: 1 },
@@ -524,13 +433,23 @@ async function seed() {
     console.log("📅 Seeding campaigns and daily submissions...");
 
     const campaignId = "c1111111-1111-4111-a111-111111111111";
+    const demoCampaign = starterCampaign();
+    // Only one active campaign per mosque: the demo campaign takes that place.
+    await dataSource.query(
+      `UPDATE "campaign" SET is_active = false WHERE mosque_id = $1 AND id <> $2 AND is_active`,
+      [MOSQUE_ID, campaignId],
+    );
     await dataSource.query(
       `
-      INSERT INTO "campaign" (id, title, start_date, end_date, is_active, form_config, created_at, updated_at)
-      VALUES ($1, $2, $3, $4, true, '[]', NOW(), NOW())
-      ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title
+      INSERT INTO "campaign" (id, title, start_date, end_date, is_active, form_config, mosque_id, created_at, updated_at)
+      VALUES ($1, $2, $3, $4, true, $5, $6, NOW(), NOW())
+      ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title, start_date = EXCLUDED.start_date,
+        end_date = EXCLUDED.end_date, form_config = EXCLUDED.form_config,
+        mosque_id = EXCLUDED.mosque_id, is_active = true
     `,
-      [campaignId, "Ramadan 2024", "2024-03-11", "2024-04-10"],
+      // The same running campaign and form a new mosque starts with, so the demo
+      // mosque's daily challenge page has a form to fill in today.
+      [campaignId, demoCampaign.title, demoCampaign.startDate, demoCampaign.endDate, JSON.stringify(demoCampaign.formConfig), MOSQUE_ID],
     );
 
     for (const student of students.slice(0, 5)) {
@@ -554,18 +473,42 @@ async function seed() {
     console.log("");
 
     // ========================================
+    // 11. Starter defaults (point rules; store and campaign are already seeded above)
+    // ========================================
+    await dataSource.transaction((manager) => applyMosqueDefaults(manager, MOSQUE_ID));
+    console.log("   ✓ Mosque starter defaults\n");
+
+    // ========================================
+    // 12. Four weeks of history and a second mosque
+    // ========================================
+    console.log("🗓️ Seeding four weeks of history...");
+    await seedSecondMosque(dataSource, hashedPassword);
+    for (const [mosqueId, seedNumber] of [[MOSQUE_ID, 24], [SECOND_MOSQUE_ID, 7]] as const) {
+      const added = await seedFourWeeksOfHistory(dataSource, mosqueId, seedNumber);
+      console.log(`   ${added ? "✓" : "↷ already there for"} ${mosqueId}`);
+      const plans = await seedMemorizationPlans(dataSource, mosqueId);
+      console.log(`   ✓ ${plans} memorization plans for ${mosqueId}`);
+      const links = await seedParentLinks(dataSource, mosqueId);
+      console.log(`   ✓ ${links} parent links (code ${DEMO_PARENT_CODE}) for ${mosqueId}`);
+    }
+    console.log("");
+
+    // ========================================
     // Summary
     // ========================================
     console.log("═══════════════════════════════════════════");
     console.log("✅ Database seeding completed successfully!");
     console.log("═══════════════════════════════════════════\n");
     console.log("📋 Test Credentials (password for all: password123):\n");
-    console.log("   ADMIN:      admin@halaqat.test");
+    console.log("   ADMIN:      admin@halaqat.test (also the platform owner)");
     console.log("   TEACHER:    teacher@halaqat.test");
     console.log("   TEACHER 2:  teacher2@halaqat.test");
     console.log("   EXAMINER:   examiner@halaqat.test");
     console.log("   SUPERVISOR: supervisor@halaqat.test");
-    console.log("\n   Mosque Code: NOOR24\n");
+    console.log("\n   Mosque Code: NOOR24");
+    console.log("\n   Second mosque (مسجد الرحمة, code RAHMA2):");
+    console.log("   ADMIN:      admin2@halaqat.test");
+    console.log("   TEACHER:    teacher3@halaqat.test\n");
   } catch (error) {
     console.error("❌ Seeding failed:", error);
     throw error;

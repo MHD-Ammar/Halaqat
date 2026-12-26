@@ -4,7 +4,13 @@ import {
   Column,
   CreateDateColumn,
   UpdateDateColumn,
+  DeleteDateColumn,
+  ManyToOne,
+  JoinColumn,
+  Index,
 } from "typeorm";
+
+import { Mosque } from "../../mosques/entities/mosque.entity";
 
 export enum RewardType {
   BONUS_XP = "BONUS_XP",
@@ -30,9 +36,24 @@ export class MilestoneReward {
   @Column({ type: "varchar" })
   rewardValue!: string;
 
+  // ── Mosque scoping (tenant-aware config) ──────────────────────
+  // null = platform default (visible to every mosque), set = mosque-specific.
+  @ManyToOne(() => Mosque, { nullable: true, onDelete: "CASCADE" })
+  @JoinColumn({ name: "mosque_id" })
+  mosque!: Mosque | null;
+
+  @Column({ name: "mosque_id", type: "uuid", nullable: true })
+  @Index()
+  mosqueId!: string | null;
+
   @CreateDateColumn()
   createdAt!: Date;
 
   @UpdateDateColumn()
   updatedAt!: Date;
+
+  /** Set when an admin deletes the reward; students keep what they claimed. */
+  @Index()
+  @DeleteDateColumn()
+  deletedAt!: Date | null;
 }

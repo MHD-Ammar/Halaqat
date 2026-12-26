@@ -1,26 +1,39 @@
- import {
+import {
   getCampaignConfig,
   getCampaignForm,
   FormQuestion,
+  UserRole,
 } from "@halaqat/types";
 import {
   BadRequestException,
   Injectable,
-  NotFoundException,
+  Logger,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import * as ExcelJS from "exceljs";
 import { Between, In, Repository } from "typeorm";
 
+import { lastCountedSubmission, mosqueToday, recordDailySubmission, standingStreak } from "./daily-streak";
+import { dayAfter, usableShields } from "../gamification/streak-shields";
 import { SubmitDailyChallengeDto } from "./dto/submit-daily-challenge.dto";
 import { Campaign } from "./entities/campaign.entity";
 import { DailySubmission } from "./entities/daily-submission.entity";
 import { Circle } from "../circles/entities/circle.entity";
-import { Mosque } from "../mosques/entities/mosque.entity";
+import { findInMosqueOrFail, lockMosque } from "../common/utils/tenant-scope";
+import { writableFields } from "../common/utils/writable-fields";
+import { AchievementService } from "../gamification/achievement.service";
+import { awardXp } from "../gamification/award-xp";
+import { LeagueService } from "../gamification/league.service";
+import { SeasonalEventService } from "../gamification/seasonal-event.service";
+import { assertCallerOwnsCircle, SessionCaller } from "../sessions/session-access";
 import { Student } from "../students/entities/student.entity";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 @Injectable()
 export class DailyChallengeService {
+  private readonly logger = new Logger(DailyChallengeService.name);
+
   constructor(
     @InjectRepository(DailySubmission)
     private submissionRepo: Repository<DailySubmission>,
@@ -28,61 +41,55 @@ export class DailyChallengeService {
     private studentRepo: Repository<Student>,
     @InjectRepository(Circle)
     private circleRepo: Repository<Circle>,
-    @InjectRepository(Mosque)
-    private mosqueRepo: Repository<Mosque>,
+    private leagueService: LeagueService,
+    private eventService: SeasonalEventService,
+    private achievementService: AchievementService,
   ) {}
 
   /**
-   * Helper to resolve legacy campaign keys (e.g. "ramadan") to actual database UUIDs
+   * Resolves a campaign id or a legacy key (e.g. "ramadan") to one of the
+   * mosque's campaigns: the id itself if it is the mosque's, otherwise the
+   * mosque's active campaign, otherwise its newest one.
    */
-  private async resolveCampaignId(campaignParam: string): Promise<string> {
-    // If it's already a valid UUID, return it
-    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(campaignParam)) {
-      return campaignParam;
+  private async findCampaign(campaignParam: string | undefined, mosqueId: string): Promise<Campaign | null> {
+    const campaigns = this.submissionRepo.manager.getRepository(Campaign);
+    if (campaignParam && UUID_RE.test(campaignParam)) {
+      return findInMosqueOrFail(campaigns, campaignParam, mosqueId, "Campaign");
     }
+    return (
+      (await campaigns.findOne({ where: { mosqueId, isActive: true } })) ??
+      (await campaigns.findOne({ where: { mosqueId }, order: { createdAt: "DESC" } }))
+    );
+  }
 
-    // Find the active campaign as fallback
-    const activeCampaign = await this.submissionRepo.manager.findOne(Campaign, {
-      where: { isActive: true },
-      order: { createdAt: "DESC" },
-    });
-
-    if (activeCampaign) {
-      return activeCampaign.id;
+  /** Like findCampaign, but a mosque with no campaign is a 400. */
+  private async resolveCampaign(campaignParam: string | undefined, mosqueId: string): Promise<Campaign> {
+    const campaign = await this.findCampaign(campaignParam, mosqueId);
+    if (!campaign) {
+      throw new BadRequestException("No campaigns available");
     }
+    return campaign;
+  }
 
-    // Fallback to the first available campaign
-    const firstCampaign = await this.submissionRepo.manager.findOne(Campaign, {
-      order: { createdAt: "DESC" },
-    });
-
-    if (firstCampaign) {
-      return firstCampaign.id;
-    }
-
-    throw new BadRequestException("No campaigns available");
+  /** The campaign's id, or null when the mosque has no campaign (reads then return nothing). */
+  private async findCampaignId(campaignParam: string, mosqueId: string): Promise<string | null> {
+    return (await this.findCampaign(campaignParam, mosqueId))?.id ?? null;
   }
 
   /**
    * Submit daily challenge
    */
-  async submit(dto: SubmitDailyChallengeDto) {
-    const rawCampaignParam = dto.campaignKey || "ramadan";
-    let resolvedCampaignId: string;
-    if (dto.campaignId) {
-      const c = await this.submissionRepo.manager.findOne(Campaign, { where: { id: dto.campaignId } });
-      if (!c) throw new BadRequestException("Invalid campaign id");
-      resolvedCampaignId = c.id;
-    } else {
-      resolvedCampaignId = await this.resolveCampaignId(rawCampaignParam);
-    }
-
-    const campaign = await this.submissionRepo.manager.findOne(Campaign, {
-      where: { id: resolvedCampaignId }
+  async submit(dto: SubmitDailyChallengeDto, mosqueId: string, caller: SessionCaller) {
+    const student = await findInMosqueOrFail(this.studentRepo, dto.studentId, mosqueId, "Student", {
+      circle: true,
     });
-
-    if (!campaign) {
-      throw new BadRequestException("Invalid campaign id");
+    assertCallerOwnsCircle(caller, student.circle);
+    const rawCampaignParam = dto.campaignKey || "ramadan";
+    const campaign = await this.resolveCampaign(dto.campaignId ?? rawCampaignParam, mosqueId);
+    // Only the running campaign takes new days: the streak, shields and
+    // multipliers all follow it
+    if (!campaign.isActive) {
+      throw new BadRequestException("This campaign isn't running now");
     }
 
     // Retrieve form config - prefer DB config, fallback to legacy hardcoded types
@@ -94,53 +101,39 @@ export class DailyChallengeService {
         throw new BadRequestException("Invalid campaign config");
     }
 
-    const student = await this.studentRepo.findOne({
-      where: { id: dto.studentId },
-      relations: ["mosque"],
+    // XP from the form; the streak and event multipliers are applied when recorded
+    const baseXp = this.calculateXPFromFormConfig(dto.submissionData, config);
+    const activeEvent = await this.eventService.getActiveEvent(mosqueId);
+
+    // Same rules as when a student records it themselves: one shield per
+    // missed day, the student's XP and level, and the weekly league
+    const result = await this.submissionRepo.manager.transaction(async (manager) => {
+      const recorded = await recordDailySubmission(manager, {
+        studentId: student.id,
+        campaignId: campaign.id,
+        localDate: dto.localDate,
+        submissionData: dto.submissionData,
+        baseXp,
+        eventMultiplier: activeEvent?.xpMultiplier ?? 1.0,
+        alreadyRecordedMessage: "This student already has today's challenge recorded",
+      });
+      // Streak badges unlock as soon as the day is recorded
+      await this.achievementService.evaluateAchievements(student.id, manager);
+      return recorded;
     });
 
-    if (!student) {
-      throw new NotFoundException("Student not found");
+    try {
+      await this.leagueService.addWeeklyXp(student.id, result.earnedXp);
+    } catch (error) {
+      this.logger.error(`Failed to add weekly league XP after a daily challenge: ${String(error)}`);
     }
 
-    // Use client's local date if provided (to handle timezones), otherwise fallback to server UTC date
-    const today = dto.localDate || new Date().toISOString().split("T")[0];
-
-    if (!today) {
-        throw new BadRequestException("Invalid date");
-    }
-
-    // Check for existing submission today for this campaign
-    const existing = await this.submissionRepo.findOne({
-      where: {
-        studentId: dto.studentId,
-        submissionDate: today,
-        campaignId: resolvedCampaignId,
-      },
-    });
-
-    if (existing) {
-      throw new BadRequestException("You have already submitted for today!");
-    }
-
-    // Calculate XP from formConfig (supports FormQuestion[] and legacy CampaignConfig)
-    const xpEarned = this.calculateXPFromFormConfig(dto.submissionData, config);
-
-    // Calculate Streak
-    const streak = await this.calculateStreak(dto.studentId, today, resolvedCampaignId);
-
-    // Create Submission
-    const submission = this.submissionRepo.create({
-      studentId: dto.studentId,
-      mosqueId: student.mosqueId,
-      submissionDate: today,
-      submissionData: dto.submissionData,
-      xpEarned,
-      streak,
-      campaignId: resolvedCampaignId,
-    });
-
-    return this.submissionRepo.save(submission);
+    return {
+      ...result.submission,
+      shieldsUsed: result.shieldsUsed,
+      shieldEarned: result.shieldEarned,
+      streakShields: usableShields(result.streakShields),
+    };
   }
 
   /**
@@ -218,36 +211,12 @@ export class DailyChallengeService {
   }
 
   /**
-   * Calculate current streak
-   */
-  private async calculateStreak(
-    studentId: string,
-    todayStr: string,
-    campaignId: string,
-  ): Promise<number> {
-    const yesterdayDate = new Date(todayStr);
-    yesterdayDate.setDate(yesterdayDate.getDate() - 1);
-    const yesterdayStr = yesterdayDate.toISOString().split("T")[0];
-
-    const previousSubmission = await this.submissionRepo.findOne({
-      where: {
-        studentId,
-        submissionDate: yesterdayStr,
-        campaignId,
-      },
-    });
-
-    return previousSubmission ? previousSubmission.streak + 1 : 1;
-  }
-
-  /**
-   * Get active campaign (Public)
+   * Get the active campaign
    * Returns form config for the currently active campaign. Used by /ramadan and student portals.
    */
-  async getActiveCampaign() {
+  async getActiveCampaign(mosqueId: string) {
     const campaign = await this.submissionRepo.manager.findOne(Campaign, {
-      where: { isActive: true },
-      order: { createdAt: "DESC" },
+      where: { mosqueId, isActive: true },
       select: ["id", "title", "startDate", "endDate", "formConfig"],
     });
     if (!campaign) {
@@ -263,86 +232,82 @@ export class DailyChallengeService {
   }
 
   /**
-   * Get circles for a mosque (Public)
+   * Get the mosque's circles
    */
-  async getCircles(mosqueId: string) {
+  async getCircles(mosqueId: string, caller: SessionCaller) {
     return this.circleRepo.find({
-      where: { mosqueId },
+      where: caller.role === UserRole.TEACHER ? { mosqueId, teacherId: caller.id } : { mosqueId },
       select: ["id", "name"],
       order: { name: "ASC" },
     });
   }
 
   /**
-   * Get students for a circle (Public)
+   * Get students of one of the mosque's circles
    */
-  async getStudents(circleId: string) {
+  async getStudents(circleId: string, mosqueId: string, caller: SessionCaller) {
+    assertCallerOwnsCircle(caller, await findInMosqueOrFail(this.circleRepo, circleId, mosqueId, "Circle"));
     return this.studentRepo.find({
-      where: { circleId },
+      where: { circleId, mosqueId },
       select: ["id", "name"],
       order: { name: "ASC" },
     });
   }
 
   /**
-   * Get student basic info + current streak (Public)
+   * Get basic info + current streak of a student of the mosque
    */
-  async getStudentInfo(studentId: string, campaignParam: string = "ramadan") {
-    const campaignId = await this.resolveCampaignId(campaignParam);
-    const student = await this.studentRepo.findOne({
-      where: { id: studentId },
-      select: ["id", "name"],
+  async getStudentInfo(
+    studentId: string,
+    mosqueId: string,
+    caller: SessionCaller,
+    campaignParam: string = "ramadan",
+  ) {
+    const found = await findInMosqueOrFail(this.studentRepo, studentId, mosqueId, "Student", {
+      circle: true,
     });
+    assertCallerOwnsCircle(caller, found.circle);
+    const student = { id: found.id, name: found.name };
+    // Only a running campaign takes days, so a stopped one shows no streak
+    const campaign = await this.findCampaign(campaignParam, mosqueId);
+    const campaignId = campaign?.isActive ? campaign.id : null;
 
-    if (!student) throw new NotFoundException("Student not found");
+    const manager = this.submissionRepo.manager;
+    const todayStr = await mosqueToday(manager, mosqueId);
+    const lastSubmission = campaignId
+      ? await manager.findOne(DailySubmission, {
+          where: { studentId, campaignId },
+          order: { submissionDate: "DESC" },
+          select: ["id", "submissionDate"],
+        })
+      : null;
+    const hasSubmittedToday = campaignId
+      ? await manager.exists(DailySubmission, { where: { studentId, campaignId, submissionDate: todayStr } })
+      : false;
 
-    const lastSubmission = await this.submissionRepo.findOne({
-      where: { studentId, campaignId },
-      order: { submissionDate: "DESC" },
-    });
-
-    let currentStreak = 0;
-    let hasSubmittedToday = false;
-
-    if (lastSubmission) {
-      const today = new Date();
-      const todayStr = today.toISOString().split("T")[0];
-      const lastDate = new Date(lastSubmission.submissionDate);
-      const diffDays = Math.floor(
-        (today.getTime() - lastDate.getTime()) / (1000 * 3600 * 24),
-      );
-
-      if (diffDays <= 1) {
-        currentStreak = lastSubmission.streak;
-      }
-
-      hasSubmittedToday = lastSubmission.submissionDate === todayStr;
-    }
+    // The streak still stands if the shields can cover the missed days (one
+    // shield per day); submissions before an admin reset don't count
+    const counted = campaignId
+      ? await lastCountedSubmission(manager, found.id, campaignId, dayAfter(todayStr))
+      : null;
+    const currentStreak = standingStreak(usableShields(found.streakShields), counted, todayStr);
 
     return {
       ...student,
       currentStreak,
+      // The shields that count: none while the streak is paused, like the streak above
+      streakShields: usableShields(found.streakShields),
       lastSubmissionDate: lastSubmission?.submissionDate || null,
       hasSubmittedToday,
     };
   }
 
   /**
-   * Find the first mosque ID (fallback for dev/testing)
-   */
-  async findFirstMosqueId() {
-    const mosque = await this.mosqueRepo.findOne({
-      where: {},
-      select: ["id"],
-    });
-    return mosque?.id;
-  }
-
-  /**
-   * Get Leaderboard (Public)
+   * Get the mosque leaderboard
    */
   async getLeaderboard(mosqueId: string, campaignParam: string = "ramadan") {
-    const campaignId = await this.resolveCampaignId(campaignParam);
+    const campaignId = await this.findCampaignId(campaignParam, mosqueId);
+    if (!campaignId) return { students: [], circleAverages: [] };
     const results = await this.submissionRepo
       .createQueryBuilder("submission")
       .select("submission.studentId", "studentId")
@@ -410,12 +375,15 @@ export class DailyChallengeService {
    */
   async getWeeklySubmissions(
     circleId: string,
+    mosqueId: string,
+    caller: SessionCaller,
     startDateStr: string,
     campaignParam: string = "ramadan",
   ) {
-    const campaignId = await this.resolveCampaignId(campaignParam);
+    assertCallerOwnsCircle(caller, await findInMosqueOrFail(this.circleRepo, circleId, mosqueId, "Circle"));
+    const campaignId = await this.findCampaignId(campaignParam, mosqueId);
     const students = await this.studentRepo.find({
-      where: { circleId },
+      where: { circleId, mosqueId },
       select: ["id", "name"],
       order: { name: "ASC" },
     });
@@ -429,7 +397,7 @@ export class DailyChallengeService {
     endDate.setDate(endDate.getDate() + 6);
     const endDateStr = endDate.toISOString().split("T")[0];
 
-    const submissions = await this.submissionRepo
+    const submissions = !campaignId ? [] : await this.submissionRepo
       .createQueryBuilder("submission")
       .select([
         "submission.id",
@@ -442,6 +410,7 @@ export class DailyChallengeService {
         studentIds: students.map((s) => s.id),
       })
       .andWhere("submission.campaignId = :campaignId", { campaignId })
+      .andWhere("submission.mosqueId = :mosqueId", { mosqueId })
       .andWhere("submission.submissionDate >= :startDate", {
         startDate: startDateStr,
       })
@@ -471,15 +440,11 @@ export class DailyChallengeService {
   /**
    * Get single submission by ID with full data
    */
-  async getSubmissionById(id: string) {
-    const submission = await this.submissionRepo.findOne({
-      where: { id },
-      relations: ["student"],
+  async getSubmissionById(id: string, mosqueId: string, caller: SessionCaller) {
+    const submission = await findInMosqueOrFail(this.submissionRepo, id, mosqueId, "Submission", {
+      student: { circle: true },
     });
-
-    if (!submission) {
-      throw new NotFoundException("Submission not found");
-    }
+    assertCallerOwnsCircle(caller, submission.student.circle);
 
     return {
       id: submission.id,
@@ -538,16 +503,13 @@ export class DailyChallengeService {
    * Returns an ExcelJS Workbook ready to stream.
    */
   async exportToExcel(
+    mosqueId: string,
     campaignParam: string,
     startDate: string,
     endDate: string,
   ): Promise<ExcelJS.Workbook> {
-    const campaignId = await this.resolveCampaignId(campaignParam);
-    
-    const campaign = await this.submissionRepo.manager.findOne(Campaign, { where: { id: campaignId } });
-    if (!campaign) {
-      throw new BadRequestException("Campaign not found");
-    }
+    const campaign = await this.resolveCampaign(campaignParam, mosqueId);
+    const campaignId = campaign.id;
 
     // Determine form questions from campaign config (array or record format)
     let formQuestions: FormQuestion[] = [];
@@ -564,6 +526,7 @@ export class DailyChallengeService {
     const submissions = await this.submissionRepo.find({
       where: {
         campaignId,
+        mosqueId,
         submissionDate: Between(startDate, endDate) as any,
       },
       relations: ["student", "student.circle"],
@@ -621,17 +584,19 @@ export class DailyChallengeService {
    * Paginates students (not submissions) for consistent matrix view.
    */
   async getAdminSubmissionsList(
+    mosqueId: string,
     page: number = 1,
     limit: number = 20,
     startDate: string,
     endDate: string,
     campaignParam: string = "ramadan",
   ) {
-    const campaignId = await this.resolveCampaignId(campaignParam);
+    const campaignId = await this.findCampaignId(campaignParam, mosqueId);
     const skip = (page - 1) * limit;
 
     // 1. Paginate students
     const [students, total] = await this.studentRepo.findAndCount({
+      where: { mosqueId },
       select: ["id", "name", "circleId"],
       relations: ["circle"],
       order: { name: "ASC" },
@@ -648,9 +613,10 @@ export class DailyChallengeService {
 
     // 2. Fetch submissions for these students in range
     const studentIds = students.map((s) => s.id);
-    const submissions = await this.submissionRepo.find({
+    const submissions = !campaignId ? [] : await this.submissionRepo.find({
       where: {
         studentId: In(studentIds),
+        mosqueId,
         campaignId,
         submissionDate: Between(startDate, endDate) as any,
       },
@@ -697,80 +663,95 @@ export class DailyChallengeService {
    */
   async overrideSubmission(
     submissionId: string,
+    mosqueId: string,
     dto: { submissionData?: Record<string, any>; xpEarned?: number },
   ) {
-    const submission = await this.submissionRepo.findOne({
-      where: { id: submissionId },
-      relations: ["student"],
-    });
-
-    if (!submission) {
-      throw new NotFoundException("Submission not found");
-    }
+    const submission = await findInMosqueOrFail(
+      this.submissionRepo,
+      submissionId,
+      mosqueId,
+      "Submission",
+      { student: true },
+    );
 
     const queryRunner = this.submissionRepo.manager.connection.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
+    let xpDelta = 0;
 
     try {
-      let xpDelta = 0;
+      // Lock the row and work from its current XP, so two overrides at the
+      // same time can't both apply the same difference.
+      const locked = await queryRunner.manager.findOneOrFail(DailySubmission, {
+        where: { id: submission.id },
+        lock: { mode: "pessimistic_write" },
+      });
 
       // Update basic fields
       if (dto.submissionData) {
-        submission.submissionData = dto.submissionData;
+        locked.submissionData = dto.submissionData;
       }
 
       if (dto.xpEarned !== undefined) {
-        xpDelta = dto.xpEarned - submission.xpEarned;
-        submission.xpEarned = dto.xpEarned;
+        xpDelta = dto.xpEarned - locked.xpEarned;
+        locked.xpEarned = dto.xpEarned;
       }
 
-      await queryRunner.manager.save(submission);
+      await queryRunner.manager.save(locked);
 
-      // If XP changed, update the student's total XP
+      // If XP changed, move the student's XP by the difference: only the XP,
+      // level, title and milestones change, and the level never goes down.
       if (xpDelta !== 0) {
-        const student = await queryRunner.manager.findOne(Student, {
-          where: { id: submission.studentId },
-          lock: { mode: "pessimistic_write" },
-        });
-
-        if (student) {
-          student.totalXp += xpDelta;
-
-          // Recalculate level based on new XP
-          const XP_PER_LEVEL = 500; // Same as in StudentPortalService, should probably be centralized
-          student.currentLevel = Math.floor(student.totalXp / XP_PER_LEVEL) + 1;
-
-          await queryRunner.manager.save(student);
-        }
+        await awardXp(queryRunner.manager, submission.studentId, xpDelta);
       }
 
       await queryRunner.commitTransaction();
-      return submission;
     } catch (error) {
       await queryRunner.rollbackTransaction();
       throw error;
     } finally {
       await queryRunner.release();
     }
+
+    // The weekly league follows the correction when the XP was earned this
+    // (UTC) league week. The UTC day it was recorded is worked out in the
+    // database, where created_at was written.
+    try {
+      if (xpDelta !== 0) {
+        const [row] = await this.submissionRepo.query(
+          `SELECT to_char((created_at AT TIME ZONE current_setting('TimeZone')) AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day
+             FROM daily_submission WHERE id = $1`,
+          [submission.id],
+        );
+        if (row?.day) await this.leagueService.correctWeeklyXp(submission.studentId, xpDelta, row.day);
+      }
+    } catch (error) {
+      this.logger.error(`Failed to correct weekly league XP after an override: ${String(error)}`);
+    }
+
+    // Read it back after the commit, so the student's XP and level are current
+    return this.submissionRepo.findOneOrFail({
+      where: { id: submission.id },
+      relations: { student: true },
+    });
   }
 
   /**
    * Reset Streaks (Admin)
    * Bulk reset the `current_streak` column to 0 for all students.
    * Does NOT reset total_xp or max_streak.
-   * Optionally filter by mosqueId or circleId.
+   * Always limited to the caller's mosque, optionally to one of its circles.
    */
-  async resetStreaks(filters?: { mosqueId?: string; circleId?: string }) {
+  async resetStreaks(mosqueId: string, circleId?: string) {
     const qb = this.studentRepo
       .createQueryBuilder()
       .update(Student)
-      .set({ currentStreak: 0 });
+      // The time of the reset makes earlier submissions stop counting, in every campaign
+      .set({ currentStreak: 0, streakResetAt: () => "now()" })
+      .where("mosque_id = :mosqueId", { mosqueId });
 
-    if (filters?.circleId) {
-      qb.where("circle_id = :circleId", { circleId: filters.circleId });
-    } else if (filters?.mosqueId) {
-      qb.where("mosque_id = :mosqueId", { mosqueId: filters.mosqueId });
+    if (circleId) {
+      qb.andWhere("circle_id = :circleId", { circleId });
     }
 
     const result = await qb.execute();
@@ -782,40 +763,42 @@ export class DailyChallengeService {
       message: `Reset currentStreak to 0 for ${affected} student(s)`,
     };
   }
-  async createCampaign(dto: Partial<Campaign>) {
-    const campaign = this.submissionRepo.manager.create(Campaign, dto);
-    
-    // If setting to active, might want to deactivate others (simplified logic here)
-    if (dto.isActive) {
-      await this.submissionRepo.manager.update(Campaign, { isActive: true }, { isActive: false });
-    }
-
-    return this.submissionRepo.manager.save(campaign);
+  /**
+   * Create a campaign for the admin's mosque (Admin).
+   * Making it active deactivates the mosque's other active campaign.
+   */
+  async createCampaign(dto: Partial<Campaign>, mosqueId: string) {
+    return this.submissionRepo.manager.transaction(async (manager) => {
+      await lockMosque(manager, mosqueId);
+      if (dto.isActive) {
+        await manager.update(Campaign, { mosqueId, isActive: true }, { isActive: false });
+      }
+      return manager.save(manager.create(Campaign, { ...writableFields(dto, ["submissions"]), mosqueId }));
+    });
   }
 
   /**
-   * Get Campaigns (Admin)
+   * List the mosque's campaigns (Admin)
    */
-  async getCampaigns() {
+  async getCampaigns(mosqueId: string) {
     return this.submissionRepo.manager.find(Campaign, {
+      where: { mosqueId },
       order: { createdAt: "DESC" },
     });
   }
 
   /**
-   * Update Campaign (Admin)
+   * Update one of the mosque's campaigns (Admin)
    */
-  async updateCampaign(id: string, dto: Partial<Campaign>) {
-    const campaign = await this.submissionRepo.manager.findOne(Campaign, { where: { id } });
-    if (!campaign) {
-      throw new NotFoundException("Campaign not found");
-    }
-
-    if (dto.isActive && !campaign.isActive) {
-        await this.submissionRepo.manager.update(Campaign, { isActive: true }, { isActive: false });
-    }
-
-    Object.assign(campaign, dto);
-    return this.submissionRepo.manager.save(campaign);
+  async updateCampaign(id: string, mosqueId: string, dto: Partial<Campaign>) {
+    return this.submissionRepo.manager.transaction(async (manager) => {
+      await lockMosque(manager, mosqueId);
+      const campaign = await findInMosqueOrFail(manager.getRepository(Campaign), id, mosqueId, "Campaign");
+      if (dto.isActive && !campaign.isActive) {
+        await manager.update(Campaign, { mosqueId, isActive: true }, { isActive: false });
+      }
+      Object.assign(campaign, writableFields(dto, ["submissions"]));
+      return manager.save(campaign);
+    });
   }
 }

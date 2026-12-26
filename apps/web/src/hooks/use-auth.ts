@@ -28,6 +28,7 @@ export interface AuthUser {
   name: string;
   role: UserRole;
   mosqueId?: string;
+  isPlatformOwner?: boolean;
 }
 
 /**

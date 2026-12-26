@@ -8,7 +8,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "clean": "rimraf .next"
+    "clean": "rimraf .next",
+    "test:browser": "playwright test"
   },
   "dependencies": {
     "@halaqat/types": "workspace:*",
@@ -36,9 +37,11 @@
     "date-fns": "^4.1.0",
     "framer-motion": "^11.15.0",
     "js-cookie": "^3.0.5",
+    "jsqr": "^1.4.0",
     "lucide-react": "^0.562.0",
     "next": "^15.1.4",
     "next-intl": "^4.7.0",
+    "qrcode": "^1.5.4",
     "radix-ui": "^1.4.3",
     "react": "^19.0.0",
     "react-confetti": "^6.4.0",
@@ -52,8 +55,10 @@
   },
   "devDependencies": {
     "@halaqat/config": "workspace:*",
+    "@playwright/test": "1.63.0",
     "@types/js-cookie": "^3.0.6",
     "@types/node": "^22.10.5",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.0.3",
     "@types/react-dom": "^19.0.2",
     "autoprefixer": "^10.4.20",

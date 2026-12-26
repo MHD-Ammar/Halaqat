@@ -1,5 +1,6 @@
 "use client";
 
+import { isAxiosError } from "axios";
 import { format } from "date-fns";
 import { ar } from "date-fns/locale";
 import { 
@@ -69,17 +70,20 @@ export function FulfillmentsTab() {
       });
 
       toast({
-        title: actionType === "fulfilled" ? "تم التسليم بنجاح" : "تم الإلغاء بنجاح",
+        title: actionType === "fulfilled" ? t("fulfilledToast") : t("cancelledToast"),
         description: `${selectedFulfillment.itemName} - ${selectedFulfillment.studentName}`,
       });
       
       closeDialog();
-    } catch {
+    } catch (error) {
+      // 400: another admin (or tab) already handed it over or cancelled it
+      const alreadyHandled = isAxiosError(error) && error.response?.status === 400;
       toast({
-        title: "خطأ",
-        description: "حدث خطأ أثناء تحديث الحالة",
+        title: t("errorTitle"),
+        description: alreadyHandled ? t("alreadyHandled") : t("updateFailed"),
         variant: "destructive",
       });
+      if (alreadyHandled) closeDialog();
     }
   };
 

@@ -2,6 +2,8 @@ import { motion } from 'framer-motion';
 import { useTranslations } from 'next-intl';
 import React from 'react';
 
+import { useStudentTitle } from '@/hooks/use-student-title';
+
 interface StudentAvatarCardProps {
   name: string;
   level: number;
@@ -18,6 +20,7 @@ const FRAME_STYLES: Record<string, string> = {
 
 export function StudentAvatarCard({ name, level, activeTitle, activeAvatarFrame }: StudentAvatarCardProps) {
   const t = useTranslations("StudentPortal");
+  const titleLabel = useStudentTitle();
   const initials = name.charAt(0).toUpperCase();
   const frameStyle = FRAME_STYLES[activeAvatarFrame || 'default'] || FRAME_STYLES.default;
 
@@ -48,7 +51,7 @@ export function StudentAvatarCard({ name, level, activeTitle, activeAvatarFrame 
         {activeTitle && (
           <div className="bg-amber-100 dark:bg-amber-900 text-amber-800 dark:text-amber-200 px-3 py-1 rounded-full text-sm font-medium flex items-center space-x-1">
             <span>⭐</span>
-            <span>{t(`titles.${activeTitle}`, { fallback: activeTitle })}</span>
+            <span>{titleLabel(activeTitle)}</span>
           </div>
         )}
 

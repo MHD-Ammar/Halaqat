@@ -35,7 +35,7 @@ import type { MushafPage, MushafWord, MushafSurahMeta } from "@halaqat/types";
 import { MistakeType } from "@halaqat/types";
 import React, { useMemo } from "react";
 
-import { cn } from "@/lib/utils";
+import { cn, surahTitle } from "@/lib/utils";
 
 import { getMistakeStyle } from "./mistake-style";
 
@@ -228,7 +228,7 @@ export const MushafPageRenderer = React.memo<MushafPageRendererProps>(
         >
           <div className="mx-auto inline-flex h-14 max-w-md items-center justify-center rounded-md border-2 border-primary/30 bg-gradient-to-b from-primary/10 to-primary/5 px-8">
             <span className="font-['Uthmanic'] text-2xl font-bold text-primary">
-              سورة {surah.name}
+              {surahTitle(surah.name)}
             </span>
           </div>
           {!isAtTawbah && (

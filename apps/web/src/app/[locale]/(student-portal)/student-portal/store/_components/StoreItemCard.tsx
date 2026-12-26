@@ -1,13 +1,13 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Lock, Coins, Shield, Star, Trophy, Gift, Zap } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { Lock, Coins, Star, Trophy, Gift, Zap } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { StoreItemWithStatus, StoreItemType } from "@/hooks/use-student-store";
-import { cn } from "@/lib/utils";
+import { cn, localizedText } from "@/lib/utils";
 
 interface StoreItemCardProps {
   item: StoreItemWithStatus;
@@ -16,7 +16,6 @@ interface StoreItemCardProps {
 }
 
 const TYPE_ICONS: Record<StoreItemType, React.ElementType> = {
-  STREAK_SHIELD: Shield,
   AVATAR_FRAME: Star,
   TITLE: Trophy,
   REAL_WORLD: Gift,
@@ -25,6 +24,7 @@ const TYPE_ICONS: Record<StoreItemType, React.ElementType> = {
 
 export function StoreItemCard({ item, onPurchase, isPurchasing }: StoreItemCardProps) {
   const t = useTranslations();
+  const locale = useLocale();
   
   const Icon = TYPE_ICONS[item.type] || Star;
 
@@ -60,9 +60,9 @@ export function StoreItemCard({ item, onPurchase, isPurchasing }: StoreItemCardP
         )}
       </div>
 
-      <h3 className="font-bold text-lg mb-1">{item.name}</h3>
+      <h3 className="font-bold text-lg mb-1">{localizedText(locale, item.name, item.nameAr)}</h3>
       <p className="text-sm text-muted-foreground line-clamp-2 mb-4 flex-grow">
-        {item.description}
+        {localizedText(locale, item.description, item.descriptionAr)}
       </p>
 
       <div className="flex items-center justify-between mt-auto">
