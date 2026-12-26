@@ -83,6 +83,18 @@ test.describe("teacher on a phone", () => {
     await shot(page, "22-teacher-lesson-filled");
     expect(problems).toEqual([]);
   });
+
+  test("can take attendance by scanning the students' cards", async ({ page }) => {
+    const problems = watchForErrors(page);
+    await staffLogin(page, "teacher@halaqat.test");
+    await page.goto("/ar/my-circle");
+    await page.getByRole("button", { name: ar.QrAttendance.open }).click();
+    await expect(page.getByText(ar.QrAttendance.title)).toBeVisible();
+    // The headless browser has no camera, so the sheet says how to go on
+    await expect(page.getByText(ar.QrAttendance.noCamera)).toBeVisible();
+    await shot(page, "23-teacher-scan-cards");
+    expect(problems).toEqual([]);
+  });
 });
 
 test("a supervisor reads the plan without an edit button", async ({ page }) => {

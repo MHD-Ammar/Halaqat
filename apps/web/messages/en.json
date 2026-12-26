@@ -1464,5 +1464,16 @@
     "teacherNote": "Teacher's note",
     "lastFourWeeks": "Last 4 weeks",
     "newPagesMonth": "{count, plural, =0 {No new pages} one {# new page} other {# new pages}}"
+  },
+  "QrAttendance": {
+    "open": "Scan cards for attendance",
+    "title": "Attendance by scanning cards",
+    "description": "Point the camera at each student's card, one after another. Scanned students are present; the others are absent.",
+    "notInCircle": "This card isn't for a student in this circle",
+    "noCamera": "The camera couldn't open. Allow the site to use it, or take attendance by tapping the names.",
+    "count": "{scanned} of {total} scanned",
+    "noCard": "no card",
+    "cancel": "Cancel",
+    "finish": "Save: {present} present, {absent} absent"
   }
 }

@@ -193,6 +193,7 @@ check "admin B circle list hides A's" "$(curl -s $API/circles -H "$(H $AB)" | jq
 # --- Sessions ---
 check "admin B cannot read A's today session" "$(code "$API/sessions/today?circleId=$CA" -H "$(H $AB)")" 404
 check "admin B cannot start A's session" "$(code -X POST "$API/sessions/today?circleId=$CA" -H "$(H $AB)")" 404
+check "the today session lists each student with the username their card carries, never a password" "$(curl -s -X POST "$API/sessions/today?circleId=$CA" -H "$(H $TA)" | jq -c '[([.attendances[].student.username]|map(select(. != null))|length > 0), ([.attendances[].student|has("passwordHash")]|any)]')" "[true,false]"
 check "admin B cannot read A's history" "$(code "$API/sessions/history?circleId=$CA" -H "$(H $AB)")" 404
 NC=$(curl -s -X POST $API/circles -H "$(H $AA)" -H "$J" -d "{\"name\":\"Race circle\",\"gender\":\"MALE\",\"teacherId\":\"$TCH\"}" | jq -r .id)
 check "a new session comes back with its circle" "$(curl -s -X POST "$API/sessions/today?circleId=$NC" -H "$(H $AA)" | jq -r .circle.name)" "Race circle"

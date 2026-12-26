@@ -20,6 +20,7 @@ import {
 import { useTranslations, useFormatter } from "next-intl";
 import { useState, useMemo, useCallback, useEffect } from "react";
 
+import { QrAttendanceScanner } from "@/components/attendance/qr-attendance-scanner";
 import { CircleSwitcher } from "@/components/circle-switcher";
 import { PlanLines } from "@/components/plans/plan-lines";
 import { StudentActionSheet } from "@/components/student-action-sheet";
@@ -229,6 +230,33 @@ export default function DashboardPage() {
     }
   }, [localChanges, updateMutation, toast, t, tCommon]);
 
+  /**
+   * After scanning the cards: the scanned students are present and the
+   * others absent; a status set by hand (late, excused) stays. Saved at once,
+   * with any other unsaved change.
+   */
+  const handleScanDone = useCallback(
+    async (scannedIds: string[]) => {
+      const changes: Record<string, AttendanceStatus> = { ...localChanges };
+      for (const a of session?.attendances ?? []) {
+        const status = getEffectiveStatus(a.studentId, a.status);
+        const scanned = scannedIds.includes(a.studentId);
+        if (scanned && status === AttendanceStatus.ABSENT) changes[a.studentId] = AttendanceStatus.PRESENT;
+        if (!scanned && status === AttendanceStatus.PRESENT) changes[a.studentId] = AttendanceStatus.ABSENT;
+      }
+      const updates = Object.entries(changes).map(([studentId, status]) => ({ studentId, status }));
+      try {
+        if (updates.length > 0) await updateMutation.mutateAsync(updates);
+        setLocalChanges({});
+        toast({ title: tCommon("success"), description: t("attendanceSaved") });
+      } catch {
+        setLocalChanges(changes);
+        toast({ title: tCommon("error"), description: t("attendanceSaveFailed"), variant: "destructive" });
+      }
+    },
+    [localChanges, session?.attendances, getEffectiveStatus, updateMutation, toast, t, tCommon],
+  );
+
   // Calculate stats
   const stats = useMemo(() => {
     if (!session?.attendances)
@@ -358,6 +386,21 @@ export default function DashboardPage() {
             </Button>
           </CardFooter>
         </Card>
+      )}
+
+      {/* Attendance by scanning the students' cards (an extra way) */}
+      {session && session.attendances.length > 0 && (
+        <div className="mb-4 flex justify-end">
+          <QrAttendanceScanner
+            students={session.attendances.map((a) => ({
+              id: a.studentId,
+              name: a.student.name,
+              username: a.student.username,
+            }))}
+            onDone={handleScanDone}
+            saving={updateMutation.isPending}
+          />
+        </div>
       )}
 
       {/* Stats Cards - Only show if session exists */}

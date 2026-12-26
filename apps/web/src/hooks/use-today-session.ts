@@ -19,6 +19,8 @@ interface Student {
   id: string;
   name: string;
   phone: string | null;
+  /** The login username, which the student's card QR code carries */
+  username?: string | null;
 }
 
 interface Attendance {
