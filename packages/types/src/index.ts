@@ -61,3 +61,4 @@ export type {
   MistakeCounts,
 } from "./MushafScoring";
 export { STREAK_BONUS_PAUSED } from "./StreakPause";
+export { JUZ_START_PAGES, MUSHAF_PAGES, juzOfPage, juzPageRange } from "./JuzPages";

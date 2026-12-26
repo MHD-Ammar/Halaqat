@@ -1,8 +1,9 @@
 /**
  * Plans Service
  *
- * A student's memorization plan, and what it says for today: the next lesson
- * and the review that is due, worked out from the student's recitations.
+ * A student's memorization plan, and what it says for today: the next lesson,
+ * worked out from the student's recitations, and the review that is due, the
+ * weakest memorized pages by how well they are held (page_memory).
  */
 
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
@@ -12,10 +13,10 @@ import { In, Repository } from "typeorm";
 import { SavePlanDto } from "./dto/save-plan.dto";
 import { MemorizationPlan, PlanDirection } from "./entities/memorization-plan.entity";
 import {
-  dueReview,
   FIRST_PAGE,
   isStudyDay,
   LAST_PAGE,
+  memorizedPages,
   NextLesson,
   nextLesson,
   planProgress,
@@ -25,6 +26,7 @@ import { Circle } from "../circles/entities/circle.entity";
 import { findInMosqueOrFail } from "../common/utils/tenant-scope";
 import { isUniqueViolation } from "../common/utils/unique-violation";
 import { dayInTimeZone, mosqueTimeZone } from "../daily-challenge/daily-streak";
+import { DueRequest, MemoryService } from "../memory/memory.service";
 import { Recitation } from "../progress/entities/recitation.entity";
 import { assertCallerOwnsCircle, assertCanReadStudent, SessionCaller } from "../sessions/session-access";
 import { Student } from "../students/entities/student.entity";
@@ -49,6 +51,7 @@ export class PlansService {
     private readonly circleRepo: Repository<Circle>,
     @InjectRepository(Student)
     private readonly studentRepo: Repository<Student>,
+    private readonly memory: MemoryService,
   ) {}
 
   /** A student's plan and today's lesson and review (staff). */
@@ -74,11 +77,16 @@ export class PlansService {
       this.planRepo.find({ where: { studentId: In(ids), mosqueId } }),
       this.recitedPages(ids, mosqueId, timeZone),
     ]);
+    const due = await this.memory.dueFor(
+      this.planRepo.manager,
+      new Map(plans.map((p) => [p.studentId, dueRequest(p, recited.get(p.studentId) ?? [])])),
+      timeZone,
+    );
     const today = dayInTimeZone(timeZone);
     const byStudent: Record<string, PlanToday> = {};
     for (const id of ids) {
       const plan = plans.find((p) => p.studentId === id) ?? null;
-      byStudent[id] = schedule(plan, recited.get(id) ?? [], today);
+      byStudent[id] = schedule(plan, recited.get(id) ?? [], due.get(id) ?? [], today);
     }
     return byStudent;
   }
@@ -124,8 +132,14 @@ export class PlansService {
   private async today(studentId: string, mosqueId: string): Promise<PlanToday> {
     const plan = await this.planRepo.findOne({ where: { studentId, mosqueId } });
     const timeZone = await mosqueTimeZone(this.planRepo.manager, mosqueId);
-    const recited = plan ? ((await this.recitedPages([studentId], mosqueId, timeZone)).get(studentId) ?? []) : [];
-    return schedule(plan, recited, dayInTimeZone(timeZone));
+    if (!plan) return schedule(null, [], [], dayInTimeZone(timeZone));
+    const recited = (await this.recitedPages([studentId], mosqueId, timeZone)).get(studentId) ?? [];
+    const due = await this.memory.dueFor(
+      this.planRepo.manager,
+      new Map([[studentId, dueRequest(plan, recited)]]),
+      timeZone,
+    );
+    return schedule(plan, recited, due.get(studentId) ?? [], dayInTimeZone(timeZone));
   }
 
   /** Each student's recited pages, newest last. */
@@ -171,13 +185,22 @@ export class PlansService {
   }
 }
 
-/** What a plan says for today, from the student's recitations. */
-function schedule(plan: MemorizationPlan | null, recited: RecitedPage[], today: string): PlanToday {
+/**
+ * What the due review may hold: the pages of the plan the student has
+ * memorized by the plan's own rule (on a half-page plan, the page being
+ * learned needs both halves), up to the plan's review pages.
+ */
+function dueRequest(plan: MemorizationPlan, recited: RecitedPage[]): DueRequest {
+  return { limit: plan.reviewPages, pages: memorizedPages(plan, recited) };
+}
+
+/** What a plan says for today, from the student's recitations and the review due. */
+function schedule(plan: MemorizationPlan | null, recited: RecitedPage[], due: number[], today: string): PlanToday {
   if (!plan) return { plan: null, nextLesson: null, dueReview: [], progress: null, studyDay: false };
   return {
     plan,
     nextLesson: nextLesson(plan, recited),
-    dueReview: dueReview(plan, recited, today),
+    dueReview: due,
     progress: planProgress(plan, recited),
     studyDay: isStudyDay(plan, today),
   };

@@ -33,6 +33,7 @@ import { Roles } from "../auth/decorators/roles.decorator";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { RolesGuard } from "../auth/guards/roles.guard";
 import { StoreService } from "../gamification/store.service";
+import { MemoryService } from "../memory/memory.service";
 import { NotificationService } from "../notifications/notification.service";
 import { PlansService } from "../plans/plans.service";
 
@@ -48,6 +49,7 @@ export class StudentPortalController {
     private readonly storeService: StoreService,
     private readonly notificationService: NotificationService,
     private readonly plansService: PlansService,
+    private readonly memoryService: MemoryService,
   ) {}
 
   /**
@@ -226,6 +228,17 @@ export class StudentPortalController {
   @ApiOperation({ summary: "The student's plan, next lesson and due review" })
   getPlan(@CurrentUser() user: { id: string; studentId: string; mosqueId: string }) {
     return this.plansService.forOwnStudent(user.studentId, user.mosqueId);
+  }
+
+  /**
+   * GET /student-portal/memory
+   *
+   * The student's stability map: each juz from 0 to 100 and each memorized page.
+   */
+  @Get("memory")
+  @ApiOperation({ summary: "The student's stability map" })
+  getMemory(@CurrentUser() user: { studentId: string }) {
+    return this.memoryService.mapFor(user.studentId);
   }
 
   /**

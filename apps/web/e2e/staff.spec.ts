@@ -37,6 +37,9 @@ test.describe("admin", () => {
     await expect(page.getByText(ar.Plan.title)).toBeVisible();
     await expect(page.getByText(`${ar.Plan.lesson}:`)).toBeVisible();
     await shot(page, "12-admin-student-plan");
+    await expect(page.getByText(ar.MemoryMap.title)).toBeVisible();
+    await page.getByText(ar.MemoryMap.title).scrollIntoViewIfNeeded();
+    await shot(page, "12b-admin-student-memory-map");
     await page.getByRole("button", { name: ar.Plan.edit }).click();
     await expect(page.getByLabel(ar.Plan.startPage)).toHaveValue(/\d+/);
     await shot(page, "13-admin-plan-dialog");

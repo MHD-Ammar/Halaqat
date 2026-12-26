@@ -1471,5 +1471,26 @@
     "noCard": "no card",
     "cancel": "Cancel",
     "finish": "{absent, plural, =0 {Save: {present} present} one {Save: {present} present, # marked absent} other {Save: {present} present, # marked absent}}"
+  },
+  "MemoryMap": {
+    "title": "Stability map",
+    "hint": "Each square is a juz, coloured by how well it is held today. Tap a juz to see its pages.",
+    "empty": {
+      "mine": "Your map appears after your first recitation with the teacher.",
+      "student": "The map appears after the student's first recitation."
+    },
+    "juzEmpty": "Juz {juz}: not memorized yet",
+    "juzScore": "Juz {juz}: stability {score} of 100",
+    "label": {
+      "stable": "Stable",
+      "soon": "Review soon",
+      "calling": "Calling for review"
+    },
+    "juzTitle": "Juz {juz}",
+    "juzSummary": "Stability {score} of 100, {learned, plural, one {# page memorized} other {# pages memorized}} of {total}",
+    "better": "Up {change} this week",
+    "page": "p. {page}",
+    "loadError": "The stability map couldn't load",
+    "retry": "Try again"
   }
 }

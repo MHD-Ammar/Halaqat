@@ -18,6 +18,7 @@ import * as bcrypt from "bcrypt";
 import { DataSource } from "typeorm";
 
 import { AppModule } from "./app.module";
+import { MemoryService } from "./memory/memory.service";
 import { starterCampaign } from "./mosques/data/mosque-starter-kit";
 import { applyMosqueDefaults, ensurePlatformDefaults } from "./mosques/mosque-defaults";
 import {
@@ -491,6 +492,9 @@ async function seed() {
       const links = await seedParentLinks(dataSource, mosqueId);
       console.log(`   ✓ ${links} parent links (code ${DEMO_PARENT_CODE}) for ${mosqueId}`);
     }
+    // How well each page is held, from all the recitations above
+    const withMemory = await app.get(MemoryService).rebuildAll();
+    console.log(`   ✓ Page stability for ${withMemory} students`);
     console.log("");
 
     // ========================================

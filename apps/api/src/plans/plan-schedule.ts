@@ -1,6 +1,7 @@
 /**
- * The next lesson and the review that is due, from a memorization plan and
- * the student's recitations. Pure functions, unit-tested.
+ * The next lesson from a memorization plan and the student's recitations.
+ * Pure functions, unit-tested. The review that is due comes from how well
+ * each page is held (memory/page-memory-rules.ts).
  */
 
 export const FIRST_PAGE = 1;
@@ -108,29 +109,6 @@ export function nextLesson(plan: PlanShape, recited: RecitedPage[]): NextLesson 
     pages.push(order[i]!);
   }
   return { pages: pages.sort((a, b) => a - b), half: null, done: false };
-}
-
-/**
- * The review that is due: the memorized pages of the plan reviewed least
- * recently (never reviewed first), as many as the plan gives a day, in
- * mushaf order. A page memorized today isn't reviewed the same day.
- */
-export function dueReview(plan: PlanShape, recited: RecitedPage[], today: string): number[] {
-  if (plan.reviewPages <= 0) return [];
-  const memorized = memorizedPages(plan, recited);
-  const lessons = pageLessons(recited);
-  const inPlan = new Set(planPages(plan));
-  const lastSeen = new Map<number, number>();
-  for (const r of recited) {
-    const t = r.recitedAt.getTime();
-    if (t > (lastSeen.get(r.pageNumber) ?? -Infinity)) lastSeen.set(r.pageNumber, t);
-  }
-  const learnedToday = (p: number) => (lessons.get(p)?.days.at(-1) ?? "") >= today;
-  return [...memorized]
-    .filter((p) => inPlan.has(p) && !learnedToday(p))
-    .sort((a, b) => (lastSeen.get(a) ?? -Infinity) - (lastSeen.get(b) ?? -Infinity) || a - b)
-    .slice(0, plan.reviewPages)
-    .sort((a, b) => a - b);
 }
 
 /** How far the student is: memorized pages of the plan, and its size. */

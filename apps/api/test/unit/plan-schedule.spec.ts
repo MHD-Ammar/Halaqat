@@ -1,5 +1,4 @@
 import {
-  dueReview,
   isStudyDay,
   memorizedPages,
   nextLesson,
@@ -80,26 +79,6 @@ describe("nextLesson", () => {
 
   it("is done when every page of the plan is memorized", () => {
     expect(nextLesson(backward, lessons(600, 601, 602, 603, 604)).done).toBe(true);
-  });
-});
-
-describe("dueReview", () => {
-  it("picks the memorized pages seen least recently, in mushaf order", () => {
-    const recited = [...lessons(604, 603, 602), recite(604, 4, "REVIEW")];
-    expect(dueReview(backward, recited, dayStr(5))).toEqual([602, 603]);
-  });
-
-  it("leaves out a page memorized today", () => {
-    expect(dueReview(backward, lessons(604, 603), dayStr(2))).toEqual([604]);
-  });
-
-  it("is empty with no review in the plan or nothing memorized", () => {
-    expect(dueReview({ ...backward, reviewPages: 0 }, lessons(604), dayStr(9))).toEqual([]);
-    expect(dueReview(backward, [], dayStr(9))).toEqual([]);
-  });
-
-  it("leaves out pages outside the plan", () => {
-    expect(dueReview(backward, lessons(10, 604), dayStr(9))).toEqual([604]);
   });
 });
 

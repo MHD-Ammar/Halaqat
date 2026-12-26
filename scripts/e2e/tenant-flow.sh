@@ -491,6 +491,22 @@ XP0=$($PSQL "select total_xp from student where id='$STA'")
 check "assessment saves both pages" "$(curl -s -X POST $API/progress/recitations/assess -H "$(H $TA)" -H "$J" -d "$AS" | jq .pageCount)" 2
 check "assessment saves the page's mistake" "$($PSQL "select r.mistakes_count||'|'||count(m.id) from recitation r left join recitation_mistake m on m.recitation_id=r.id where r.session_id='$SID' and r.page_number=10 group by r.id")" "1|1"
 check "assessment adds the pages' XP" "$($PSQL "select total_xp - $XP0 = (select sum(xp_awarded) from recitation where session_id='$SID' and page_number in (10,11)) from student where id='$STA'")" t
+# --- How well each page is held (stability map and due review) ---
+check "the recited pages get their stability at once" "$($PSQL "select count(*) from page_memory where student_id='$STA' and page in (10,11) and learned and mosque_id='$MA'")" 2
+MAP=$(curl -s $API/memory/student/$STA -H "$(H $TA)")
+check "the teacher reads the student's map: 30 juz, the recited page at full recall" "$(echo "$MAP" | jq -r '"\(.juz|length)|\(.pages[]|select(.page==10)|.score)|\(.juz[0].learnedPages > 0)"')" "30|100|true"
+check "another mosque's admin and a teacher of another circle can't read the map; a supervisor can" "$(code $API/memory/student/$STA -H "$(H $AB)")|$(code $API/memory/student/$STA -H "$(H $T2)")|$(code $API/memory/student/$STA -H "$(H $SUP)")" "404|403|200"
+check "the student reads their own map, and student B's map isn't A's" "$(curl -s $API/student-portal/memory -H "$(H $SA)" | jq -r '[.pages[].page]|index(10) != null')|$(curl -s $API/student-portal/memory -H "$(H $SB)" | jq -r '[.pages[].page]|index(10) == null')" "true|true"
+REBUILD="$(cd "$(dirname "$0")/../../apps/api" && pwd)/dist/rebuild-memory.js"
+if [ ! -f "$REBUILD" ]; then
+  check "the API is built, so the rebuild can be checked" "missing $REBUILD" "built"
+else
+  SNAP="select md5(string_agg(student_id||':'||page||':'||round(stability::numeric,6)||':'||round(difficulty::numeric,6)||':'||state||':'||reps||':'||lapses||':'||learned||':'||last_review, ',' order by student_id, page)) from page_memory"
+  BEFORE=$($PSQL "$SNAP")
+  $PSQL "delete from page_memory where student_id='$STA'" >/dev/null
+  (cd "$(dirname "$REBUILD")/.." && node dist/rebuild-memory.js >/dev/null)
+  check "a rebuild from the recitations gives the same stability for every page" "$($PSQL "$SNAP")" "$BEFORE"
+fi
 # Make the XP step fail for student A: nothing of the recitation may stay behind
 $PSQL "$(cat <<'SQL'
 create function e2e_block_xp() returns trigger language plpgsql as $f$

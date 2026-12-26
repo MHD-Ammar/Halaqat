@@ -20,6 +20,7 @@ import { AssessMushafDto } from "./dto/assess-mushaf.dto";
 import { BulkRecitationDto } from "./dto/bulk-recitation.dto";
 import { RecordRecitationDto } from "./dto/record-recitation.dto";
 import { Recitation } from "./entities/recitation.entity";
+import { refreshPageMemory } from "../memory/page-memory-store";
 import { RecitationMistake } from "../mushaf/entities/recitation-mistake.entity";
 import { PointRule } from "../points/entities/point-rule.entity";
 import {
@@ -113,6 +114,7 @@ export class ProgressService {
         manager,
       );
       if (recitation.xpAwarded > 0) await awardXp(manager, student.id, recitation.xpAwarded);
+      await refreshPageMemory(manager, student.id, student.mosqueId, [recitation.pageNumber]);
       return recitation.id;
     });
 
@@ -130,7 +132,11 @@ export class ProgressService {
     mosqueId: string,
     caller: SessionCaller,
   ): Promise<BulkRecitationResult> {
-    return this.dataSource.transaction((manager) => this.saveRecitationPages(manager, dto, mosqueId, caller));
+    return this.dataSource.transaction(async (manager) => {
+      const result = await this.saveRecitationPages(manager, dto, mosqueId, caller);
+      await this.refreshMemoryOf(manager, result.recitations);
+      return result;
+    });
   }
 
   /**
@@ -199,8 +205,18 @@ export class ProgressService {
       }
 
       if (mistakeEntities.length > 0) await manager.save(mistakeEntities);
+      // After the mistakes, since many mistakes lower a page's grade
+      await this.refreshMemoryOf(manager, bulkResult.recitations);
       return bulkResult;
     });
+  }
+
+  /** Brings the stability of the recited pages up to date, in the same transaction. */
+  private async refreshMemoryOf(manager: EntityManager, recitations: Recitation[]): Promise<void> {
+    const first = recitations[0];
+    if (!first) return;
+    const pages = [...new Set(recitations.map((r) => r.pageNumber))];
+    await refreshPageMemory(manager, first.studentId, first.mosqueId, pages);
   }
 
   /**

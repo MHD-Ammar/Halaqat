@@ -239,6 +239,8 @@ export function useBulkCreateMistakes() {
       queryClient.invalidateQueries({
         queryKey: ["mushaf", "mistakes", variables.studentId],
       });
+      // Many mistakes lower a page's stability: the due review and the map change
+      queryClient.invalidateQueries({ queryKey: [PLANS_KEY] });
     },
   });
 }
@@ -323,6 +325,8 @@ export function useDeleteMistake() {
       queryClient.invalidateQueries({
         queryKey: ["mushaf", "mistakes"],
       });
+      // A page's stability can rise again: the due review and the map change
+      queryClient.invalidateQueries({ queryKey: [PLANS_KEY] });
     },
   });
 }

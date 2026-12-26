@@ -12,7 +12,7 @@
 
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { In, IsNull, Not, Repository } from "typeorm";
+import { EntityManager, In, IsNull, Not, Repository } from "typeorm";
 
 
 import { BulkCreateMistakesDto } from "./dto/bulk-create-mistakes.dto";
@@ -20,6 +20,7 @@ import { GetMistakesQueryDto } from "./dto/get-mistakes-query.dto";
 import { UpdateMushafStateDto } from "./dto/update-mushaf-state.dto";
 import { RecitationMistake } from "./entities/recitation-mistake.entity";
 import { StudentMushafState } from "./entities/student-mushaf-state.entity";
+import { refreshPageMemory } from "../memory/page-memory-store";
 import { Recitation } from "../progress/entities/recitation.entity";
 import { assertCanReadStudent, SessionCaller } from "../sessions/session-access";
 import { Student } from "../students/entities/student.entity";
@@ -346,19 +347,29 @@ export class MushafService {
   private async syncRecitationMistakeCount(
     recitationId: string,
   ): Promise<void> {
-    const count = await this.mistakeRepo.count({
-      where: {
-        recitationId,
-        // Soft-deleted rows have a non-null deletedAt — exclude them.
-        // We also don't include them via `withDeleted: true`, but being
-        // explicit guards against future repository defaults flipping.
-      },
+    await this.recitationRepo.manager.transaction(async (manager) => {
+      // Soft-deleted mistakes are left out by default
+      const count = await manager.count(RecitationMistake, { where: { recitationId } });
+      await manager.update(Recitation, { id: recitationId }, { mistakesCount: count });
+      await this.refreshMemoryOf(manager, [recitationId]);
     });
+  }
 
-    await this.recitationRepo.update(
-      { id: recitationId },
-      { mistakesCount: count },
-    );
+  /** Many mistakes lower a page's grade, so the stability of those pages is worked out again. */
+  private async refreshMemoryOf(manager: EntityManager, recitationIds: string[]): Promise<void> {
+    const recitations = await manager.find(Recitation, {
+      where: { id: In(recitationIds) },
+      select: { studentId: true, mosqueId: true, pageNumber: true },
+    });
+    const byStudent = new Map<string, { mosqueId: string; pages: Set<number> }>();
+    for (const r of recitations) {
+      const entry = byStudent.get(r.studentId) ?? { mosqueId: r.mosqueId, pages: new Set<number>() };
+      entry.pages.add(r.pageNumber);
+      byStudent.set(r.studentId, entry);
+    }
+    for (const [studentId, { mosqueId, pages }] of byStudent) {
+      await refreshPageMemory(manager, studentId, mosqueId, [...pages]);
+    }
   }
 
   /**
@@ -390,11 +401,12 @@ export class MushafService {
     for (const id of ids) counts[id] = 0;
     for (const r of rows) counts[r.recitationId] = r.count;
 
-    await Promise.all(
-      Object.entries(counts).map(([id, count]) =>
-        this.recitationRepo.update({ id }, { mistakesCount: count }),
-      ),
-    );
+    await this.recitationRepo.manager.transaction(async (manager) => {
+      for (const [id, count] of Object.entries(counts)) {
+        await manager.update(Recitation, { id }, { mistakesCount: count });
+      }
+      await this.refreshMemoryOf(manager, ids);
+    });
 
     return counts;
   }

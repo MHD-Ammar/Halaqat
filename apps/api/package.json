@@ -23,6 +23,8 @@
     "mosque:create:prod": "node dist/create-mosque.js",
     "platform-owner": "pnpm types:build && ts-node --project tsconfig.json -r tsconfig-paths/register src/platform-owner.ts",
     "platform-owner:prod": "node dist/platform-owner.js",
+    "memory:rebuild": "pnpm types:build && ts-node --project tsconfig.json -r tsconfig-paths/register src/rebuild-memory.ts",
+    "memory:rebuild:prod": "node dist/rebuild-memory.js",
     "db:reset": "pnpm types:build && ts-node --project tsconfig.json -r tsconfig-paths/register src/db-reset.ts",
     "test": "jest",
     "test:watch": "jest --watch",
@@ -53,6 +55,7 @@
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "swagger-ui-express": "^5.0.1",
+    "ts-fsrs": "5.4.2",
     "typeorm": "^0.3.28",
     "typeorm-naming-strategies": "^4.1.0",
     "web-push": "^3.6.7"

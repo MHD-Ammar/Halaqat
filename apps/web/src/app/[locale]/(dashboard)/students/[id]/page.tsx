@@ -17,6 +17,7 @@ import {
 import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 
+import { StudentMemoryMap } from "@/components/memory/memory-map";
 import { ParentLinkCard } from "@/components/parents/parent-link-card";
 import { StudentPlanCard } from "@/components/plans/student-plan-card";
 import { PointsItem } from "@/components/points-item";
@@ -195,6 +196,9 @@ export default function StudentProfilePage() {
         studentName={student.name}
         canEdit={hasRole(["TEACHER", "ADMIN"])}
       />
+
+      {/* How well each juz is held */}
+      <StudentMemoryMap studentId={student.id} />
 
       {/* Parents' link to the weekly report */}
       <ParentLinkCard

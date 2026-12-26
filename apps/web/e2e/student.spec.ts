@@ -18,8 +18,14 @@ test("a student signs in and sees their next lesson and review at home", async (
   await page.locator('button[type="submit"]').click();
   await page.waitForURL(/student-portal/);
   await expect(page.getByText(ar.Plan.myTitle)).toBeVisible();
-  // A welcome or daily-bonus window may open over the home page
+  // A welcome window may open over the home page
   await page.keyboard.press("Escape");
   await shot(page, "40-student-home-plan");
+
+  // The stability map: Juz' Amma has memorized pages in the demo
+  await expect(page.getByText(ar.MemoryMap.title)).toBeVisible();
+  await page.getByRole("button", { name: /^الجزء 30:/ }).click();
+  await expect(page.getByText(ar.MemoryMap.juzTitle.replace("{juz}", "30"))).toBeVisible();
+  await shot(page, "41-student-memory-juz");
   expect(problems).toEqual([]);
 });
