@@ -82,33 +82,40 @@ export function LoginCards({ cards, circleName, onClose }: { cards: LoginCard[];
         {cards.map((c) => {
           const codes = qr[c.id];
           return (
-          <div key={c.id} className="flex items-center gap-3 rounded-lg border p-3 break-inside-avoid">
-            {codes ? (
-              // eslint-disable-next-line @next/next/no-img-element -- a generated data URL
-              <img src={codes.student} alt={t("qrAlt", { name: c.name })} className="h-24 w-24 shrink-0" />
-            ) : (
-              <div className="h-24 w-24 shrink-0 rounded bg-muted" />
-            )}
-            <div className="min-w-0 space-y-1 text-sm">
-              <p className="truncate text-base font-semibold">{c.name}</p>
-              {circleName && <p className="truncate text-xs text-muted-foreground">{circleName}</p>}
-              <p>
-                {t("username")}: <span className="font-mono font-semibold" dir="ltr">{c.username}</span>
-              </p>
-              <p>
-                {t("password")}: <span className="font-mono font-semibold" dir="ltr">{c.password}</span>
-              </p>
-              {c.parentCode && (
-                <p className="text-xs">
-                  {t("parentCode")}: <span className="font-mono font-semibold" dir="ltr">{c.parentCode}</span>
-                </p>
+          <div key={c.id} className="rounded-lg border break-inside-avoid">
+            <div className="flex items-center gap-3 p-3">
+              {codes ? (
+                // eslint-disable-next-line @next/next/no-img-element -- a generated data URL
+                <img src={codes.student} alt={t("qrAlt", { name: c.name })} className="h-24 w-24 shrink-0" />
+              ) : (
+                <div className="h-24 w-24 shrink-0 rounded bg-muted" />
               )}
+              <div className="min-w-0 space-y-1 text-sm">
+                <p className="truncate text-base font-semibold">{c.name}</p>
+                {circleName && <p className="truncate text-xs text-muted-foreground">{circleName}</p>}
+                <p>
+                  {t("username")}: <span className="font-mono font-semibold" dir="ltr">{c.username}</span>
+                </p>
+                <p>
+                  {t("password")}: <span className="font-mono font-semibold" dir="ltr">{c.password}</span>
+                </p>
+              </div>
             </div>
-            {codes?.parent && (
-              <div className="ms-auto flex shrink-0 flex-col items-center gap-0.5">
-                {/* eslint-disable-next-line @next/next/no-img-element -- a generated data URL */}
-                <img src={codes.parent} alt={t("parentQrAlt", { name: c.name })} className="h-16 w-16" />
-                <span className="text-[10px] text-muted-foreground">{t("forParents")}</span>
+            {/* The parents' part: a separate strip to cut off and give them, kept apart
+                from the student's code so a scanner never reads both at once */}
+            {c.parentCode && (
+              <div className="flex items-center gap-3 border-t border-dashed p-3">
+                {codes?.parent && (
+                  // eslint-disable-next-line @next/next/no-img-element -- a generated data URL
+                  <img src={codes.parent} alt={t("parentQrAlt", { name: c.name })} className="h-16 w-16 shrink-0" />
+                )}
+                <div className="space-y-0.5 text-xs">
+                  <p className="font-semibold">{t("forParents")}</p>
+                  <p>
+                    {t("parentCode")}: <span className="font-mono text-sm font-semibold" dir="ltr">{c.parentCode}</span>
+                  </p>
+                  <p className="text-muted-foreground">{t("parentHint")}</p>
+                </div>
               </div>
             )}
           </div>

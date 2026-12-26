@@ -28,11 +28,14 @@ export function isLinkToken(value: unknown): value is string {
   return typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value);
 }
 
-/** After a wrong code: how many wrong codes in a row now, and until when the link is locked (if it is). */
+/**
+ * After a code try: how many tries in a row now, and until when the link is
+ * locked (if it is). The count starts over at each lock, so it stays small.
+ */
 export function afterWrongCode(wrongSoFar: number, now: Date): { wrongCodes: number; lockedUntil: Date | null } {
   const wrongCodes = wrongSoFar + 1;
-  if (wrongCodes % MAX_WRONG_CODES !== 0) return { wrongCodes, lockedUntil: null };
-  return { wrongCodes, lockedUntil: new Date(now.getTime() + LOCK_MINUTES * 60_000) };
+  if (wrongCodes < MAX_WRONG_CODES) return { wrongCodes, lockedUntil: null };
+  return { wrongCodes: 0, lockedUntil: new Date(now.getTime() + LOCK_MINUTES * 60_000) };
 }
 
 /** Whether the link is locked now */

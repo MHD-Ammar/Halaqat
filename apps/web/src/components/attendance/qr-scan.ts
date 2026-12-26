@@ -14,3 +14,12 @@ export function usernameFromCard(text: string): string | null {
     return null;
   }
 }
+
+/** Whether a scanned code is a parents' report link (also printed on the card) */
+export function isParentLink(text: string): boolean {
+  try {
+    return /\/parent\/[^/]+\/?$/.test(new URL(text).pathname);
+  } catch {
+    return false;
+  }
+}

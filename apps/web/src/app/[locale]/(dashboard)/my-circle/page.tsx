@@ -231,9 +231,10 @@ export default function DashboardPage() {
   }, [localChanges, updateMutation, toast, t, tCommon]);
 
   /**
-   * After scanning the cards: the scanned students are present and the
-   * others absent; a status set by hand (late, excused) stays. Saved at once,
-   * with any other unsaved change.
+   * After scanning the cards: the scanned students are present and the other
+   * students who have a card are absent; students without a card, and a
+   * status set by hand (late, excused), stay. Saved at once, with any other
+   * unsaved change.
    */
   const handleScanDone = useCallback(
     async (scannedIds: string[]) => {
@@ -242,7 +243,9 @@ export default function DashboardPage() {
         const status = getEffectiveStatus(a.studentId, a.status);
         const scanned = scannedIds.includes(a.studentId);
         if (scanned && status === AttendanceStatus.ABSENT) changes[a.studentId] = AttendanceStatus.PRESENT;
-        if (!scanned && status === AttendanceStatus.PRESENT) changes[a.studentId] = AttendanceStatus.ABSENT;
+        if (!scanned && a.student.username && status === AttendanceStatus.PRESENT) {
+          changes[a.studentId] = AttendanceStatus.ABSENT;
+        }
       }
       const updates = Object.entries(changes).map(([studentId, status]) => ({ studentId, status }));
       try {
@@ -396,6 +399,7 @@ export default function DashboardPage() {
               id: a.studentId,
               name: a.student.name,
               username: a.student.username,
+              presentNow: getEffectiveStatus(a.studentId, a.status) === AttendanceStatus.PRESENT,
             }))}
             onDone={handleScanDone}
             saving={updateMutation.isPending}

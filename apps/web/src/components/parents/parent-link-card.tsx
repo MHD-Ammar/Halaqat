@@ -38,7 +38,7 @@ export function ParentLinkCard({ studentId, studentName, canEdit }: ParentLinkCa
   const tCommon = useTranslations("Common");
   const locale = useLocale();
   const { toast } = useToast();
-  const { data: info, isLoading, isError } = useParentLink(studentId);
+  const { data: info, isLoading, isError, error, refetch } = useParentLink(studentId);
   const issue = useIssueParentLink(studentId);
   const revoke = useRevokeParentLink(studentId);
   const saveNote = useSaveParentNote(studentId);
@@ -49,7 +49,8 @@ export function ParentLinkCard({ studentId, studentName, canEdit }: ParentLinkCa
   const [note, setNote] = useState("");
   useEffect(() => setNote(info?.teacherNote ?? ""), [info?.teacherNote]);
 
-  if (isError) return null;
+  // A teacher of another circle can't see the link: no card. Any other failure says so, with a retry.
+  if (isError && (error as { response?: { status?: number } })?.response?.status === 403) return null;
 
   const url = info?.token ? parentReportUrl(info.token, locale) : null;
   const failed = (error: unknown) =>
@@ -97,11 +98,18 @@ export function ParentLinkCard({ studentId, studentName, canEdit }: ParentLinkCa
       <CardContent className="space-y-4 text-sm">
         {isLoading ? (
           <Skeleton className="h-16 w-full" />
+        ) : isError ? (
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-muted-foreground">{t("loadError")}</p>
+            <Button variant="outline" onClick={() => refetch()}>
+              {t("retry")}
+            </Button>
+          </div>
         ) : !url ? (
           <div className="space-y-2">
             <p className="text-muted-foreground">{t("none")}</p>
             {canEdit && (
-              <Button onClick={makeLink} disabled={issue.isPending}>
+              <Button className="h-11" onClick={makeLink} disabled={issue.isPending}>
                 {issue.isPending ? <Loader2 className="me-1.5 h-4 w-4 animate-spin" /> : <Link2 className="me-1.5 h-4 w-4" />}
                 {t("make")}
               </Button>
@@ -125,12 +133,12 @@ export function ParentLinkCard({ studentId, studentName, canEdit }: ParentLinkCa
               </div>
             )}
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" onClick={() => copy(url)}>
+              <Button variant="outline" onClick={() => copy(url)}>
                 <Copy className="me-1.5 h-4 w-4" />
                 {t("copyLink")}
               </Button>
               {whatsappLink && (
-                <Button variant="outline" size="sm" asChild>
+                <Button variant="outline" asChild>
                   <a href={whatsappLink} target="_blank" rel="noopener noreferrer">
                     <MessageCircle className="me-1.5 h-4 w-4" />
                     {t("whatsapp")}
@@ -138,7 +146,7 @@ export function ParentLinkCard({ studentId, studentName, canEdit }: ParentLinkCa
                 </Button>
               )}
               {whatsappCode && (
-                <Button variant="outline" size="sm" asChild>
+                <Button variant="outline" asChild>
                   <a href={whatsappCode} target="_blank" rel="noopener noreferrer">
                     <KeyRound className="me-1.5 h-4 w-4" />
                     {t("whatsappCodeButton")}
@@ -147,11 +155,11 @@ export function ParentLinkCard({ studentId, studentName, canEdit }: ParentLinkCa
               )}
               {canEdit && (
                 <>
-                  <Button variant="ghost" size="sm" onClick={() => setConfirm("new")}>
+                  <Button variant="ghost" onClick={() => setConfirm("new")}>
                     <RefreshCw className="me-1.5 h-4 w-4" />
                     {t("new")}
                   </Button>
-                  <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setConfirm("stop")}>
+                  <Button variant="ghost" className="text-destructive" onClick={() => setConfirm("stop")}>
                     <Trash2 className="me-1.5 h-4 w-4" />
                     {t("stop")}
                   </Button>
@@ -172,7 +180,7 @@ export function ParentLinkCard({ studentId, studentName, canEdit }: ParentLinkCa
                     onChange={(e) => setNote(e.target.value)}
                   />
                   <Button
-                    size="sm"
+                   
                     disabled={saveNote.isPending || note.trim() === (info?.teacherNote ?? "")}
                     onClick={async () => {
                       try {
@@ -198,8 +206,8 @@ export function ParentLinkCard({ studentId, studentName, canEdit }: ParentLinkCa
       <ConfirmationDialog
         open={confirm !== null}
         onOpenChange={(open) => !open && setConfirm(null)}
-        title={confirm === "stop" ? t("stopTitle") : t("newTitle")}
-        description={confirm === "stop" ? t("stopBody") : t("newBody")}
+        title={confirm === "stop" ? t("stopTitle", { name: studentName }) : t("newTitle", { name: studentName })}
+        description={confirm === "stop" ? t("stopBody", { name: studentName }) : t("newBody", { name: studentName })}
         confirmLabel={confirm === "stop" ? t("stop") : t("new")}
         variant={confirm === "stop" ? "destructive" : "default"}
         isPending={issue.isPending || revoke.isPending}

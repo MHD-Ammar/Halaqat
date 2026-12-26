@@ -21,6 +21,31 @@ import { getApiErrorMessage } from "@/lib/api-error";
 
 const rememberStorageKey = (token: string) => `halaqat:parent:${token}`;
 
+/** This device's key for a link; a browser that blocks storage just asks for the code each time */
+const deviceKey = {
+  get(token: string): string | null {
+    try {
+      return localStorage.getItem(rememberStorageKey(token));
+    } catch {
+      return null;
+    }
+  },
+  set(token: string, key: string): void {
+    try {
+      localStorage.setItem(rememberStorageKey(token), key);
+    } catch {
+      // storage blocked: nothing to keep
+    }
+  },
+  remove(token: string): void {
+    try {
+      localStorage.removeItem(rememberStorageKey(token));
+    } catch {
+      // storage blocked: nothing kept
+    }
+  },
+};
+
 export default function ParentReportPage() {
   const { token } = useParams<{ token: string }>();
   const t = useTranslations("ParentReport");
@@ -36,14 +61,14 @@ export default function ParentReportPage() {
       setError(null);
       try {
         const out = await open.mutateAsync({ token, ...body });
-        localStorage.setItem(rememberStorageKey(token), out.remember);
         setReport(out.report);
+        deviceKey.set(token, out.remember);
       } catch (err) {
         const status = (err as { response?: { status?: number } }).response?.status;
         // The key is dropped only when the server says it no longer works (a
         // new link, or a key too old), never for a slow network or a busy server
         const keyRefused = !!body.remember && (status === 401 || status === 404);
-        if (keyRefused) localStorage.removeItem(rememberStorageKey(token));
+        if (keyRefused) deviceKey.remove(token);
         // A refused key just asks for the code; a stopped link says so
         if (!(keyRefused && status === 401)) setError(getApiErrorMessage(err, tErrors));
       }
@@ -53,7 +78,7 @@ export default function ParentReportPage() {
 
   // This device may have entered the code before
   useEffect(() => {
-    const remember = localStorage.getItem(rememberStorageKey(token));
+    const remember = deviceKey.get(token);
     if (remember) void tryOpen({ remember }).finally(() => setCheckingDevice(false));
     else setCheckingDevice(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the page opens
@@ -157,7 +182,7 @@ function Report({ report }: { report: ParentReport }) {
 
       {report.plan.plan && (
         <Card>
-          <CardContent className="space-y-2 p-4 text-sm">
+          <CardContent className="space-y-2 p-4 text-base">
             <p className="font-semibold">{t("next")}</p>
             <p className="flex items-center gap-2">
               <BookOpen className="h-4 w-4 text-success" />
@@ -200,7 +225,7 @@ function Report({ report }: { report: ParentReport }) {
       )}
 
       <Card>
-        <CardContent className="space-y-1 p-4 text-sm">
+        <CardContent className="space-y-1 p-4 text-base">
           <p className="font-semibold">{t("lastFourWeeks")}</p>
           <p>{monthSessions === 0 ? t("noSessionsYet") : t("attended", { attended: month.present + month.late, sessions: monthSessions })}</p>
           <p>{t("newPagesMonth", { count: report.newPages.lastFourWeeks })}</p>

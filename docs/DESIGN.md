@@ -59,8 +59,9 @@ red and never as a loss.
   `text-3xl font-bold`.
 - **Radius:** `--radius` (0.625rem) for inputs and buttons; cards `rounded-lg`
   on staff screens, `rounded-2xl`/`rounded-3xl` on student screens.
-- **Touch targets:** 44px at least everywhere, 48px on student and teacher
-  phone screens (`h-11`/`h-12` buttons).
+- **Touch targets:** the main action of a student, teacher or parent phone
+  screen is 44 to 48px tall (`h-11`/`h-12`). Other buttons keep the kit's
+  default (`h-9`) until the design pass raises the kit itself; don't go below it.
 - **Spacing:** pages `p-4 md:p-6`; stacks `space-y-4`/`space-y-6`; cards
   `p-4`.
 - **Icons:** lucide-react, `h-4 w-4` inline, `h-5 w-5` in card titles.

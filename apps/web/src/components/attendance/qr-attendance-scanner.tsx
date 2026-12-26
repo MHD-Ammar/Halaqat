@@ -3,8 +3,9 @@
 /**
  * Attendance by scanning the students' cards: the teacher walks the circle and
  * the camera reads one card after another, with no tap between students. When
- * done, the scanned students are present and the others absent (a status the
- * teacher set by hand, like late or excused, stays as it is).
+ * done, the scanned students are present and the other students who have a
+ * card are absent; students without a card, and a status the teacher set by
+ * hand (late, excused), stay as they are.
  *
  * An extra way for mosques that gave each student a card; tapping each name
  * on the session screen stays the usual way.
@@ -18,12 +19,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
-import { usernameFromCard } from "./qr-scan";
+import { isParentLink, usernameFromCard } from "./qr-scan";
 
 export interface ScanStudent {
   id: string;
   name: string;
   username?: string | null;
+  /** Present now (as the session screen shows it): only these become absent when not scanned */
+  presentNow: boolean;
 }
 
 interface QrAttendanceScannerProps {
@@ -56,6 +59,8 @@ export function QrAttendanceScanner({ students, onDone, saving }: QrAttendanceSc
       const now = Date.now();
       if (now - (seen.current.get(text) ?? 0) < SAME_CARD_MS) return;
       seen.current.set(text, now);
+      // The parents' code on the same card isn't for attendance: pass over it quietly
+      if (isParentLink(text)) return;
       const username = usernameFromCard(text);
       const student = username ? byUsername.current.get(username) : undefined;
       if (!student) {
@@ -133,7 +138,8 @@ export function QrAttendanceScanner({ students, onDone, saving }: QrAttendanceSc
     setOpen(false);
   };
 
-  const missing = students.length - scanned.length;
+  // What saving does: these become absent (they have a card, weren't scanned, and are present now)
+  const toAbsent = students.filter((s) => s.username && s.presentNow && !scanned.includes(s.id)).length;
 
   return (
     <>
@@ -149,11 +155,11 @@ export function QrAttendanceScanner({ students, onDone, saving }: QrAttendanceSc
             <SheetDescription>{t("description")}</SheetDescription>
           </SheetHeader>
 
-          <div className="relative overflow-hidden rounded-xl bg-black">
+          <div className="relative overflow-hidden rounded-xl bg-foreground">
             <video ref={videoRef} className="aspect-[4/3] w-full object-cover" muted playsInline />
             <canvas ref={canvasRef} className="hidden" />
             {cameraError && (
-              <p className="absolute inset-0 flex items-center justify-center p-4 text-center text-sm text-white">
+              <p className="absolute inset-0 flex items-center justify-center p-4 text-center text-sm text-background">
                 {t("noCamera")}
               </p>
             )}
@@ -189,7 +195,7 @@ export function QrAttendanceScanner({ students, onDone, saving }: QrAttendanceSc
             </Button>
             <Button className="h-12 flex-1" onClick={finish} disabled={saving || scanned.length === 0}>
               {saving && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
-              {t("finish", { present: scanned.length, absent: missing })}
+              {t("finish", { present: scanned.length, absent: toAbsent })}
             </Button>
           </div>
         </SheetContent>

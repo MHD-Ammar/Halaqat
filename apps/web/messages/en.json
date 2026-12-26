@@ -1380,7 +1380,8 @@
     "password": "Password",
     "parentCode": "Parents' code",
     "parentQrAlt": "Parents' report code for {name}",
-    "forParents": "Parents"
+    "forParents": "For the guardian: follow the student",
+    "parentHint": "Scan the code and type the 6-digit code once."
   },
   "Plan": {
     "title": "Memorization plan",
@@ -1441,13 +1442,15 @@
     "noteSaved": "Note saved",
     "noNote": "No note",
     "stopped": "Link stopped",
-    "newTitle": "Make a new link?",
-    "newBody": "The old link and its code stop working; the parents will need the new link and code.",
-    "stopTitle": "Stop the parents' link?",
-    "stopBody": "Parents can't open the report until you make a new link.",
+    "newTitle": "Make a new link for {name}'s parents?",
+    "newBody": "The old link for {name}'s parents and its code stop working; they will need the new link and code.",
+    "stopTitle": "Stop the link for {name}'s parents?",
+    "stopBody": "{name}'s parents can't open the report until you make a new link.",
     "whatsappText": "Peace be upon you. This is the link to follow {name} on Halaqat: {url}",
     "whatsappCode": "The code to follow the student: {code}",
-    "whatsappCodeButton": "Send the code on WhatsApp"
+    "whatsappCodeButton": "Send the code on WhatsApp",
+    "loadError": "The parents' link couldn't load",
+    "retry": "Try again"
   },
   "ParentReport": {
     "title": "Student report",
@@ -1456,7 +1459,7 @@
     "open": "Open report",
     "weekOf": "Week of {date}",
     "thisWeek": "This week",
-    "attended": "Attended {attended} of {sessions} sessions",
+    "attended": "{sessions, plural, one {Attended {attended} of # session} other {Attended {attended} of # sessions}}",
     "noSessionsYet": "No sessions yet",
     "newPages": "New pages memorized",
     "reviewedPages": "Pages reviewed",
@@ -1468,12 +1471,12 @@
   "QrAttendance": {
     "open": "Scan cards for attendance",
     "title": "Attendance by scanning cards",
-    "description": "Point the camera at each student's card, one after another. Scanned students are present; the others are absent.",
+    "description": "Point the camera at each student's card, one after another. Scanned students are present; students with a card who weren't scanned are marked absent.",
     "notInCircle": "This card isn't for a student in this circle",
     "noCamera": "The camera couldn't open. Allow the site to use it, or take attendance by tapping the names.",
-    "count": "{scanned} of {total} scanned",
+    "count": "{total, plural, one {{scanned} of # student scanned} other {{scanned} of # students scanned}}",
     "noCard": "no card",
     "cancel": "Cancel",
-    "finish": "Save: {present} present, {absent} absent"
+    "finish": "{absent, plural, =0 {Save: {present} present} one {Save: {present} present, # marked absent} other {Save: {present} present, # marked absent}}"
   }
 }

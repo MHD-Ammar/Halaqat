@@ -32,7 +32,7 @@ describe("wrong codes", () => {
   it("locks the link every few wrong codes in a row, for a while", () => {
     expect(afterWrongCode(0, now)).toEqual({ wrongCodes: 1, lockedUntil: null });
     const locked = afterWrongCode(MAX_WRONG_CODES - 1, now);
-    expect(locked.wrongCodes).toBe(MAX_WRONG_CODES);
+    expect(locked.wrongCodes).toBe(0);
     expect(locked.lockedUntil?.getTime()).toBe(now.getTime() + LOCK_MINUTES * 60_000);
     expect(isLocked(locked.lockedUntil, now)).toBe(true);
     expect(isLocked(locked.lockedUntil, new Date(now.getTime() + LOCK_MINUTES * 60_000 + 1))).toBe(false);
