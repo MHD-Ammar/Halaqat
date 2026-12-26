@@ -279,6 +279,7 @@ check "admin A cannot attach another circle's student to the session" "$(code -X
 # A teacher reads history only for their own circles; a supervisor reads all
 SUP=$(login supervisor@halaqat.test)
 check "supervisor logs in" "$([ -n "$SUP" ] && [ "$SUP" != null ] && echo ok)" ok
+check "a supervisor opens any student's profile in the mosque, not another mosque's" "$(code $API/students/$STA/profile -H "$(H $SUP)")|$(code $API/students/$STB/profile -H "$(H $SUP)")" "200|404"
 check "teacher A reads own student's recitations" "$(code $API/progress/students/$STA/recitations -H "$(H $TA)")" 200
 check "teacher A reads own student's point history" "$(code $API/points/history/$STA -H "$(H $TA)")" 200
 check "teacher2 cannot read teacher A's student's recitations" "$(code $API/progress/students/$STA/recitations -H "$(H $T2)")" 403

@@ -221,7 +221,7 @@ export class StudentsController {
    * GET /api/students/:id/profile
    */
   @Get(":id/profile")
-  @Roles(UserRole.ADMIN, UserRole.TEACHER, UserRole.EXAMINER, UserRole.STUDENT)
+  @Roles(UserRole.ADMIN, UserRole.SUPERVISOR, UserRole.TEACHER, UserRole.EXAMINER, UserRole.STUDENT)
   @ApiOperation({
     summary: "Get student profile",
     description:
@@ -237,7 +237,8 @@ export class StudentsController {
     @CurrentMosqueId() mosqueId: string,
   ) {
     // A STUDENT may only read their own profile; their JWT `id` is the
-    // student id. Anyone else (admin/teacher/examiner) keeps full access.
+    // student id. Staff read students of their mosque (a teacher, those of
+    // the circles they teach now).
     if (user.role === UserRole.STUDENT && user.id !== id) {
       throw new ForbiddenException(
         "You do not have permission to view this student",
