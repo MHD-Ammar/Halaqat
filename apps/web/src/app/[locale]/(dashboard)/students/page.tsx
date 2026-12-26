@@ -198,11 +198,11 @@ export default function StudentsPage() {
                       {student.guardianName && (
                         <div className="flex items-center gap-1">
                           <Users className="h-3 w-3" />
-                          <span>
-                            {student.guardianName}
-                            {student.guardianPhone &&
-                              ` (${student.guardianPhone})`}
-                          </span>
+                          <span>{student.guardianName}</span>
+                          {student.guardianPhone && (
+                            // A phone number reads left to right, so "+963…" keeps its plus in front
+                            <span dir="ltr">{student.guardianPhone}</span>
+                          )}
                         </div>
                       )}
                     </div>
