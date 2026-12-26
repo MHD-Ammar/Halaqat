@@ -114,8 +114,9 @@ export default async function LocaleLayout({
           <QueryProvider>
             <TooltipProvider>{children}</TooltipProvider>
           </QueryProvider>
+          {/* Inside the provider: the toaster reads its label from the translations */}
+          <Toaster />
         </NextIntlClientProvider>
-        <Toaster />
       </body>
     </html>
   );
