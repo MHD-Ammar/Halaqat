@@ -28,6 +28,7 @@ const protectedRoutes = [
   "/student-portal",
   "/exams",
   "/admin",
+  "/platform",
 ];
 
 // Auth routes (login/register)

@@ -21,6 +21,8 @@
     "seed:prod": "node dist/seed.js",
     "mosque:create": "pnpm types:build && ts-node --project tsconfig.json -r tsconfig-paths/register src/create-mosque.ts",
     "mosque:create:prod": "node dist/create-mosque.js",
+    "platform-owner": "pnpm types:build && ts-node --project tsconfig.json -r tsconfig-paths/register src/platform-owner.ts",
+    "platform-owner:prod": "node dist/platform-owner.js",
     "db:reset": "pnpm types:build && ts-node --project tsconfig.json -r tsconfig-paths/register src/db-reset.ts",
     "test": "jest",
     "test:watch": "jest --watch",

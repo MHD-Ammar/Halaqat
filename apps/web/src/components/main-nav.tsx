@@ -39,7 +39,7 @@ export function MainNav() {
   const tRoles = useTranslations("Roles");
 
   // Get nav items filtered by user role
-  const navItems = getNavItemsForRole(user?.role);
+  const navItems = getNavItemsForRole(user?.role, user?.isPlatformOwner === true);
 
   // Check if a nav item is active, accounting for sibling sub-routes
   // e.g. /my-circle should NOT be active when /my-circle/quests is open

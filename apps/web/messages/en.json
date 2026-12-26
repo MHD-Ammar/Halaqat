@@ -74,7 +74,8 @@
     "usersManagement": "Users",
     "settings": "Settings",
     "gamification": "Gamification Hub",
-    "circleQuests": "Circle Quests"
+    "circleQuests": "Circle Quests",
+    "mosqueRequests": "Mosque requests"
   },
   "GamificationHub": {
     "title": "Gamification Hub",
@@ -363,7 +364,9 @@
     "loginFailed": "Login failed",
     "invalidCredentials": "Invalid email or password",
     "validEmail": "Please enter a valid email address",
-    "passwordMinLength": "Password must be at least 6 characters"
+    "passwordMinLength": "Password must be at least 6 characters",
+    "newMosque": "Mosque not registered yet?",
+    "registerMosque": "Register your mosque"
   },
   "Dashboard": {
     "dashboardOverview": "Dashboard Overview",
@@ -1297,5 +1300,50 @@
     "label": "Circle",
     "placeholder": "Choose a circle",
     "all": "All circles"
+  },
+  "MosqueSignup": {
+    "title": "Register your mosque",
+    "subtitle": "Fill in the details; we review the request and activate the mosque admin's account",
+    "mosqueName": "Mosque name",
+    "city": "City (optional)",
+    "adminName": "Mosque admin's name",
+    "note": "Note (optional)",
+    "notePlaceholder": "For example, how many circles and students",
+    "submit": "Send request",
+    "sentTitle": "Your request was sent",
+    "sentBody": "We'll review it and get in touch. Once approved, log in with the email and password you entered.",
+    "backToLogin": "Log in",
+    "haveAccount": "Have an account?",
+    "errors": {
+      "mosqueName": "Enter the mosque name (at least 2 characters)",
+      "adminName": "Enter the name (at least 2 characters)",
+      "email": "Enter a valid email",
+      "phone": "Enter a valid phone number (up to 20 characters)",
+      "password": "Password must be at least 8 characters"
+    }
+  },
+  "MosqueRequests": {
+    "title": "Mosque requests",
+    "subtitle": "Mosques that signed up on the site and wait for your approval",
+    "empty": "No requests right now",
+    "ownerOnly": "This page is for the platform owner only",
+    "loadError": "Couldn't load the requests",
+    "retry": "Try again",
+    "approve": "Approve",
+    "reject": "Reject",
+    "approveTitle": "Approve this mosque?",
+    "approveBody": "\"{mosque}\" will be created with its starter settings, and {admin} can log in as its admin.",
+    "rejectTitle": "Reject this request?",
+    "rejectBody": "The request for \"{mosque}\" will be rejected and no account is created.",
+    "approved": "Approved: the mosque is ready",
+    "rejected": "Request rejected",
+    "failed": "That didn't work",
+    "sentAt": "Sent {date}",
+    "status": {
+      "pending": "Waiting",
+      "approved": "Approved",
+      "rejected": "Rejected"
+    },
+    "verifyFirst": "The email and phone in a request aren't checked, and the admin account goes to whoever filled in the form. Call the mosque on the number to confirm before you approve."
   }
 }

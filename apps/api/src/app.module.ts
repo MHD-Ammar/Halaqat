@@ -21,6 +21,7 @@ import { CurriculumModule } from "./curriculum/curriculum.module";
 import { DailyChallengeModule } from "./daily-challenge/daily-challenge.module";
 import { ExamsModule } from "./exams/exams.module";
 import { GamificationModule } from "./gamification/gamification.module";
+import { MosqueRequestsModule } from "./mosque-requests/mosque-requests.module";
 import { MosquesModule } from "./mosques/mosques.module";
 import { MushafModule } from "./mushaf/mushaf.module";
 import { NotificationsModule } from "./notifications/notifications.module";
@@ -62,6 +63,7 @@ import { UsersModule } from "./users/users.module";
     AnalyticsModule,
     ExamsModule,
     MosquesModule,
+    MosqueRequestsModule,
     DailyChallengeModule,
     GamificationModule,
     NotificationsModule,

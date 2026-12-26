@@ -27,6 +27,8 @@ interface UserProfile {
     code: string;
   };
   circles?: ProfileCircle[];
+  /** Approves mosques that sign up from the web */
+  isPlatformOwner?: boolean;
 }
 
 interface ProfileResponse {

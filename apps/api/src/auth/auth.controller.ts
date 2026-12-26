@@ -23,6 +23,7 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 import { Throttle, ThrottlerGuard } from "@nestjs/throttler";
+import { instanceToPlain } from "class-transformer";
 
 import { AuthService } from "./auth.service";
 import { CurrentUser } from "./decorators/current-user.decorator";
@@ -167,7 +168,9 @@ export class AuthController {
     const user = await this.usersService.findProfile(currentUser.id);
     return {
       message: "Profile retrieved successfully",
-      user,
+      // Plain object without the password hash (isPlatformOwner tells the
+      // web app to show the mosque requests to approve)
+      user: user ? instanceToPlain(user) : user,
     };
   }
 

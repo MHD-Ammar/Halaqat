@@ -638,6 +638,30 @@ check "changing an email to one taken in another case -> 409" "$(code -X PATCH $
 check "the user's own email in another case is accepted and kept in lower case" "$(code -X PATCH $API/users/$EU -H "$(H $AA)" -H "$J" -d '{"email":"Teacher2@Halaqat.TEST"}')|$($PSQL "select email from \"user\" where id='$EU'")" "200|teacher2@halaqat.test"
 check "hand-made platform quest not duplicated" "$($PSQL "select count(*) from quest where mosque_id is null and title='مراجعة المحفوظ'")" 1
 
+# --- A mosque signs up from the web and waits for the platform owner (admin A here) ---
+MRQ='{"mosqueName":"مسجد الطلب","adminName":"Admin R","email":"Admin.R@halaqat.test","phoneNumber":"0999000222","password":"request-pass-1"}'
+RQ=$(curl -s -X POST $API/mosque-requests -H "$J" -d "$MRQ")
+check "a mosque request is saved as waiting, with no login yet" "$(echo "$RQ" | jq -c .)|$(code -X POST $API/auth/login -H "$J" -d '{"email":"admin.r@halaqat.test","password":"request-pass-1"}')" '{"status":"pending"}|401'
+RQID=$($PSQL "select id from mosque_request where email='admin.r@halaqat.test'")
+check "the same email asking again while waiting saves nothing more" "$(curl -s -X POST $API/mosque-requests -H "$J" -d "$MRQ" | jq -r .status)|$($PSQL "select count(*) from mosque_request where email='admin.r@halaqat.test'")" "pending|1"
+check "an email that already has an account gets the same answer, and nothing is saved" "$(curl -s -X POST $API/mosque-requests -H "$J" -d '{"mosqueName":"x mosque","adminName":"Admin X","email":"ADMIN@halaqat.test","phoneNumber":"0999000222","password":"request-pass-1"}' | jq -r .status)|$($PSQL "select count(*) from mosque_request where email='admin@halaqat.test'")" "pending|0"
+check "a request with only spaces for a name, or no digits for a phone, is refused" "$(code -X POST $API/mosque-requests -H "$J" -d '{"mosqueName":"x mosque","adminName":"   ","email":"x2@halaqat.test","phoneNumber":"0999000222","password":"request-pass-1"}')|$(code -X POST $API/mosque-requests -H "$J" -d '{"mosqueName":"x mosque","adminName":"Admin X","email":"x3@halaqat.test","phoneNumber":"( )","password":"request-pass-1"}')" "400|400"
+check "a request needs a real password and phone" "$(code -X POST $API/mosque-requests -H "$J" -d '{"mosqueName":"x mosque","adminName":"Admin X","email":"x1@halaqat.test","phoneNumber":"abc","password":"short"}')" 400
+check "a mosque admin who isn't the platform owner can't see or approve requests" "$(code $API/mosque-requests -H "$(H $AB)")|$(code -X POST $API/mosque-requests/$RQID/approve -H "$(H $AB)")" "403|403"
+check "the platform owner sees the waiting request, without its password" "$(curl -s $API/mosque-requests -H "$(H $AA)" | jq -r --arg id "$RQID" '.[]|select(.id==$id)|"\(.status)|\(has("passwordHash"))"')" "pending|false"
+check "the profile tells the platform owner apart, and never holds the password hash" "$(curl -s $API/auth/profile -H "$(H $AA)" | jq -c '[.user.isPlatformOwner, (.user|has("password"))]')|$(curl -s $API/auth/profile -H "$(H $AB)" | jq .user.isPlatformOwner)" "[true,false]|false"
+check "no one can make themselves platform owner through the API" "$(code -X PATCH $API/users/$($PSQL "select id from \"user\" where email='adminb@halaqat.test'") -H "$(H $AB)" -H "$J" -d '{"isPlatformOwner":true}')|$($PSQL "select is_platform_owner from \"user\" where email='adminb@halaqat.test'")" "400|f"
+check "approving makes the mosque" "$(curl -s -X POST $API/mosque-requests/$RQID/approve -H "$(H $AA)" | jq -r .status)" approved
+MR=$($PSQL "select mosque_id from mosque_request where id='$RQID'")
+check "the new mosque has its name, starter settings and one admin" "$($PSQL "select name from mosque where id='$MR'")|$($PSQL "select count(*) from store_item where mosque_id='$MR'")|$($PSQL "select role||'|'||email from \"user\" where mosque_id='$MR'")" "مسجد الطلب|3|ADMIN|admin.r@halaqat.test"
+check "the new admin logs in with the password from the request" "$(code -X POST $API/auth/login -H "$J" -d '{"email":"Admin.R@halaqat.test","password":"request-pass-1"}')" 200
+check "the request no longer keeps the password" "$($PSQL "select password_hash is null from mosque_request where id='$RQID'")" t
+check "a decided request can't be approved or rejected again" "$(code -X POST $API/mosque-requests/$RQID/approve -H "$(H $AA)")|$(code -X POST $API/mosque-requests/$RQID/reject -H "$(H $AA)")" "400|400"
+curl -s -o /dev/null -X POST $API/mosque-requests -H "$J" -d '{"mosqueName":"مسجد مرفوض","adminName":"Admin S","email":"s@halaqat.test","phoneNumber":"0999000333","password":"request-pass-2"}'
+RQ2=$($PSQL "select id from mosque_request where email='s@halaqat.test'")
+check "rejecting makes no mosque and drops the password" "$(curl -s -X POST $API/mosque-requests/$RQ2/reject -H "$(H $AA)" | jq -r .status)|$($PSQL "select count(*) from mosque where name='مسجد مرفوض'")|$($PSQL "select password_hash is null from mosque_request where id='$RQ2'")" "rejected|0|t"
+check "an unknown request is not found" "$(code -X POST $API/mosque-requests/00000000-0000-4000-8000-000000000000/approve -H "$(H $AA)")" 404
+
 # --- Demo data: four weeks of history and a second demo mosque ---
 M2=00000000-0000-4000-a000-000000000002
 check "demo mosque has four weeks of closed sessions" "$($PSQL "select count(distinct date) >= 20 from session where mosque_id='$MA' and status='CLOSED'")" t

@@ -172,6 +172,12 @@ export default function LoginPage() {
             {t("signUp")}
           </Link>
         </div>
+        <div className="text-sm text-center text-muted-foreground">
+          {t("newMosque")}{" "}
+          <Link href="/register-mosque" className="text-primary hover:underline font-medium">
+            {t("registerMosque")}
+          </Link>
+        </div>
       </CardFooter>
     </Card>
   );

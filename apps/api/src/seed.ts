@@ -116,6 +116,11 @@ async function seed() {
       );
       console.log(`   ✓ ${user.role}: ${user.email}`);
     }
+    // The demo admin also runs the platform (approves mosques that sign up),
+    // but never on a production database, where its password is public
+    if (process.env.NODE_ENV !== "production") {
+      await dataSource.query(`UPDATE "user" SET is_platform_owner = true WHERE email = 'admin@halaqat.test'`);
+    }
     console.log("");
 
     // ========================================
@@ -484,7 +489,7 @@ async function seed() {
     console.log("✅ Database seeding completed successfully!");
     console.log("═══════════════════════════════════════════\n");
     console.log("📋 Test Credentials (password for all: password123):\n");
-    console.log("   ADMIN:      admin@halaqat.test");
+    console.log("   ADMIN:      admin@halaqat.test (also the platform owner)");
     console.log("   TEACHER:    teacher@halaqat.test");
     console.log("   TEACHER 2:  teacher2@halaqat.test");
     console.log("   EXAMINER:   examiner@halaqat.test");

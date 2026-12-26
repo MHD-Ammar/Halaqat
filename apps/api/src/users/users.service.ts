@@ -23,6 +23,9 @@ import { isUniqueViolation } from "../common/utils/unique-violation";
 
 const SALT_ROUNDS = 10;
 
+/** A new user whose password was already hashed when it was given. */
+export type PrehashedUser = Omit<CreateUserDto, "password"> & { passwordHash: string };
+
 @Injectable()
 export class UsersService {
   constructor(
@@ -61,15 +64,15 @@ export class UsersService {
    * Create a new user with hashed password, in `manager`'s transaction when given
    * @throws ConflictException if email already exists
    */
-  async create(dto: CreateUserDto, manager: EntityManager = this.userRepository.manager): Promise<User> {
+  async create(dto: CreateUserDto | PrehashedUser, manager: EntityManager = this.userRepository.manager): Promise<User> {
     // Check if user already exists
     const email = normalizeEmail(dto.email);
     if (await this.emailTaken(manager, email)) {
       throw new ConflictException("Email already registered");
     }
 
-    // Hash the password
-    const hashedPassword = await bcrypt.hash(dto.password, SALT_ROUNDS);
+    // Hash the password, unless it was hashed when it was given (a mosque request)
+    const hashedPassword = "passwordHash" in dto ? dto.passwordHash : await bcrypt.hash(dto.password, SALT_ROUNDS);
 
     // Create and save user
     const user = manager.create(User, {
@@ -135,6 +138,11 @@ export class UsersService {
         limit,
       },
     };
+  }
+
+  /** Whether an account (removed ones too) already has this email, in any letter case. */
+  async isEmailTaken(email: string): Promise<boolean> {
+    return this.emailTaken(this.userRepository.manager, normalizeEmail(email));
   }
 
   /**
