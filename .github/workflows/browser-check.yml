@@ -1,0 +1,121 @@
+name: Browser check
+
+# The real web app against the real API with the demo seed, in a headless
+# browser, in Arabic, as each role, on a phone and a desktop screen.
+# Screenshots of every screen are kept for 3 days as the run's "screenshots"
+# artifact for a person to look over. Runs on pushes to temporary qa/
+# branches, on pull requests and by hand; it never touches main or deploys.
+on:
+  pull_request:
+  push:
+    branches: ["qa/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: browser-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser-check:
+    name: 🖥️ Browser check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: halaqat_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      CI: "true"
+      NEXT_PUBLIC_API_URL: http://localhost:3001/api
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Write test .env
+        # Throwaway values for the CI database only.
+        run: |
+          cat > .env <<'ENV'
+          NODE_ENV=test
+          DB_HOST=127.0.0.1
+          DB_PORT=5432
+          DB_USER=postgres
+          DB_PASSWORD=postgres
+          DB_NAME=halaqat_test
+          PORT=3001
+          JWT_SECRET=ci-only-secret-that-is-at-least-32-characters-long
+          JWT_EXPIRATION=1d
+          LOGIN_THROTTLE_LIMIT=50
+          ENV
+
+      - name: Database, seed and API
+        run: |
+          PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d halaqat_test -c 'create extension if not exists "uuid-ossp"'
+          pnpm --filter @halaqat/types build
+          cd apps/api
+          pnpm migration:run
+          pnpm seed
+          pnpm build
+          set -a; . ../../.env; set +a
+          nohup node dist/main > /tmp/api.log 2>&1 &
+          for _ in $(seq 1 60); do curl -s -o /dev/null http://localhost:3001/api && break; sleep 1; done
+
+      - name: Build and start the web app
+        working-directory: apps/web
+        run: |
+          pnpm build
+          nohup pnpm start -p 3000 > /tmp/web.log 2>&1 &
+          for _ in $(seq 1 60); do curl -s -o /dev/null http://localhost:3000/ar/login && break; sleep 1; done
+
+      - name: Install the browser
+        working-directory: apps/web
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser tests
+        working-directory: apps/web
+        run: npx playwright test
+
+      - name: Keep screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: apps/web/e2e/screenshots/
+          retention-days: 3
+          if-no-files-found: ignore
+
+      - name: Keep the report and server logs on failure
+        if: failure()
+        run: |
+          mkdir -p apps/web/e2e/report
+          cp /tmp/api.log /tmp/web.log apps/web/e2e/report/ 2>/dev/null || true
+
+      - name: Upload the report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: report
+          path: apps/web/e2e/report/
+          retention-days: 3
+          if-no-files-found: ignore
