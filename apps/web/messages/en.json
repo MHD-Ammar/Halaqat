@@ -1345,5 +1345,38 @@
       "rejected": "Rejected"
     },
     "verifyFirst": "The email and phone in a request aren't checked, and the admin account goes to whoever filled in the form. Call the mosque on the number to confirm before you approve."
+  },
+  "StudentImport": {
+    "open": "Import from Excel",
+    "title": "Import a circle's students",
+    "description": "Upload an Excel or CSV file with the students' names (and the guardian's name and phone if you have them), or paste rows from Excel.",
+    "circle": "Circle",
+    "chooseCircle": "Choose a circle",
+    "file": "Class list file",
+    "chooseFile": "Choose a .xlsx or .csv file",
+    "fileHint": "A column titled \"name\", and optionally \"guardian name\" and \"guardian phone\". Without titles: name, then guardian, then phone.",
+    "paste": "Or paste from Excel",
+    "pastePlaceholder": "One student per line",
+    "readPasted": "Read the rows",
+    "found": "{count, plural, =0 {No students found} one {Found 1 student} other {Found # students}}",
+    "skipped": "Rows not read (name too short, or over 300 students): {lines}",
+    "droppedPhones": "Rows whose phone was left out (not a phone number): {lines}",
+    "name": "Name",
+    "guardianName": "Guardian",
+    "guardianPhone": "Phone",
+    "add": "{count, plural, =0 {Add} one {Add 1 student} other {Add # students}}",
+    "imported": "{count, plural, one {Added 1 student} other {Added # students}}",
+    "passwordsOnce": "The passwords show only now, so print the cards before you close.",
+    "printCards": "Show login cards",
+    "readFailed": "Couldn't read the list",
+    "importFailed": "The students weren't added",
+    "tooLarge": "The file is too large: up to 70 KB",
+    "cardsTitle": "Login cards ({count})",
+    "cardsHint": "Each card has a QR code that opens the student login page with the username filled in.",
+    "print": "Print",
+    "closeCards": "Close the cards",
+    "qrAlt": "Login code for {name}",
+    "username": "Username",
+    "password": "Password"
   }
 }

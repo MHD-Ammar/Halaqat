@@ -638,6 +638,22 @@ check "changing an email to one taken in another case -> 409" "$(code -X PATCH $
 check "the user's own email in another case is accepted and kept in lower case" "$(code -X PATCH $API/users/$EU -H "$(H $AA)" -H "$J" -d '{"email":"Teacher2@Halaqat.TEST"}')|$($PSQL "select email from \"user\" where id='$EU'")" "200|teacher2@halaqat.test"
 check "hand-made platform quest not duplicated" "$($PSQL "select count(*) from quest where mosque_id is null and title='مراجعة المحفوظ'")" 1
 
+# --- Importing a class list (Excel or CSV) with the guardians' details ---
+CSV64=$(printf 'اسم الطالب,اسم ولي الأمر,هاتف ولي الأمر\nطالب مستورد,ولي أمر,0999 123 456\nب,x,1\nطالب تاني,,ليس رقماً\n' | base64 -w0)
+PV=$(curl -s -X POST $API/students/import-preview -H "$(H $AA)" -H "$J" -d "{\"fileName\":\"list.csv\",\"contentBase64\":\"$CSV64\"}")
+check "a CSV class list is read by its column titles" "$(echo "$PV" | jq -c '[.rows[0].name,.rows[0].guardianPhone,(.rows|length),.skipped[0].line,.droppedPhones[0]]')" '["طالب مستورد","0999 123 456",2,3,4]'
+XLSX64=$(cd "$(dirname "$0")/../../apps/api" && node -e 'const E=require("exceljs");const w=new E.Workbook();const s=w.addWorksheet("s");s.addRow(["name","guardian name","guardian phone"]);s.addRow(["Excel Student","Excel Parent","0999000444"]);w.xlsx.writeBuffer().then(b=>process.stdout.write(Buffer.from(b).toString("base64")))')
+check "an Excel class list is read too" "$(curl -s -X POST $API/students/import-preview -H "$(H $AA)" -H "$J" -d "{\"fileName\":\"list.xlsx\",\"contentBase64\":\"$XLSX64\"}" | jq -c '.rows[0]')" '{"name":"Excel Student","guardianName":"Excel Parent","guardianPhone":"0999000444"}'
+check "a file that isn't Excel or CSV is refused" "$(code -X POST $API/students/import-preview -H "$(H $AA)" -H "$J" -d '{"fileName":"list.pdf","contentBase64":"aGVsbG8="}')|$(code -X POST $API/students/import-preview -H "$(H $AA)" -H "$J" -d '{"fileName":"list.xlsx","contentBase64":"aGVsbG8="}')" "400|400"
+check "only an admin can read a class list" "$(code -X POST $API/students/import-preview -H "$(H $TA)" -H "$J" -d "{\"fileName\":\"list.csv\",\"contentBase64\":\"$CSV64\"}")" 403
+IMP=$(curl -s -X POST $API/students/bulk -H "$(H $AA)" -H "$J" -d "{\"circleId\":\"$CA\",\"students\":[{\"name\":\"طالب مستورد\",\"guardianName\":\"ولي أمر\",\"guardianPhone\":\"0999 123 456\"},{\"name\":\"طالب تاني\"}]}")
+IMPID=$(echo "$IMP" | jq -r '.created[0].id')
+check "importing saves the students with their guardians and gives each a password once" "$(echo "$IMP" | jq -r '"\(.count)|\(.created[0].rawPassword|length > 0)|\(.created[0].username|length > 0)"')|$($PSQL "select guardian_name||'|'||guardian_phone||'|'||circle_id from student where id='$IMPID'")" "2|true|true|ولي أمر|0999 123 456|$CA"
+check "an import with a bad phone or another mosque's circle is refused" "$(code -X POST $API/students/bulk -H "$(H $AA)" -H "$J" -d "{\"circleId\":\"$CA\",\"students\":[{\"name\":\"طالب\",\"guardianPhone\":\"abc\"}]}")|$(code -X POST $API/students/bulk -H "$(H $AB)" -H "$J" -d "{\"circleId\":\"$CA\",\"students\":[{\"name\":\"طالب\"}]}")" "400|404"
+SAME=$(printf '"محمد",%.0s' $(seq 1 40)); SAME="[${SAME%,}]"
+check "a list with many students of the same name gets each a different username" "$(curl -s -X POST $API/students/bulk -H "$(H $AA)" -H "$J" -d "{\"circleId\":\"$CA\",\"names\":$SAME}" | jq '[.count, (.created|map(.username)|unique|length)]|tostring' -r)" "[40,40]"
+check "the older list of names still works" "$(curl -s -X POST $API/students/bulk -H "$(H $AA)" -H "$J" -d "{\"circleId\":\"$CA\",\"names\":[\"طالب بالاسم\"]}" | jq .count)" 1
+
 # --- A mosque signs up from the web and waits for the platform owner (admin A here) ---
 MRQ='{"mosqueName":"مسجد الطلب","adminName":"Admin R","email":"Admin.R@halaqat.test","phoneNumber":"0999000222","password":"request-pass-1"}'
 RQ=$(curl -s -X POST $API/mosque-requests -H "$J" -d "$MRQ")

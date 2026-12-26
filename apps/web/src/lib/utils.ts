@@ -44,3 +44,8 @@ export function surahTitle(name: string): string {
   const bare = name.replace(/^\s*س[\u064B-\u0652]*و[\u064B-\u0652]*ر[\u064B-\u0652]*[ةه][\u064B-\u0652]*\s+/, "")
   return `سورة ${bare}`
 }
+
+/** A short list of items joined the way the language writes it: "3، 7، 9" or "3, 7, 9". */
+export function joinList(items: Array<string | number>, locale: string): string {
+  return items.join(locale === "ar" ? "، " : ", ")
+}

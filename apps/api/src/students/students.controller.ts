@@ -19,6 +19,8 @@ import {
   UseInterceptors,
   ClassSerializerInterceptor,
   ForbiddenException,
+  HttpCode,
+  HttpStatus,
 } from "@nestjs/common";
 import {
   ApiTags,
@@ -31,6 +33,7 @@ import {
 
 import { BulkCreateStudentsDto } from "./dto/bulk-create-students.dto";
 import { CreateStudentDto } from "./dto/create-student.dto";
+import { ImportPreviewDto } from "./dto/import-preview.dto";
 import { StudentQueryDto } from "./dto/student-query.dto";
 import { UpdateStudentDto } from "./dto/update-student.dto";
 import { StudentsService } from "./students.service";
@@ -111,20 +114,28 @@ export class StudentsController {
     @CurrentUser() user: { id: string; role: UserRole },
     @CurrentMosqueId() mosqueId: string,
   ) {
+    // An import sends students with their guardians; the older form sends names
+    const rows = bulkCreateDto.students ?? (bulkCreateDto.names ?? []).map((name) => ({ name }));
     // Admins can create for any circle in their mosque, teachers only for their own
     if (user.role === UserRole.ADMIN) {
-      return this.studentsService.bulkCreate(
-        bulkCreateDto.circleId,
-        bulkCreateDto.names,
-        mosqueId,
-      );
+      return this.studentsService.bulkCreate(bulkCreateDto.circleId, rows, mosqueId);
     }
-    return this.studentsService.bulkCreateForTeacher(
-      bulkCreateDto.circleId,
-      bulkCreateDto.names,
-      user.id,
-      mosqueId,
-    );
+    return this.studentsService.bulkCreateForTeacher(bulkCreateDto.circleId, rows, user.id, mosqueId);
+  }
+
+  /**
+   * Read a class list to import, without saving
+   * POST /api/students/import-preview
+   */
+  @Post("import-preview")
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({
+    summary: "Preview a class list import",
+    description: "Reads an Excel (.xlsx) or CSV class list and returns the students it would add. Saves nothing.",
+  })
+  previewImport(@Body() dto: ImportPreviewDto) {
+    return this.studentsService.previewImport(dto.fileName, dto.contentBase64);
   }
 
   /**

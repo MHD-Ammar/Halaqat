@@ -198,3 +198,10 @@
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-8px); }
 }
+
+/* Login cards: when they are open, printing prints only them */
+@media print {
+  body.printing-cards > *:not(#login-cards) {
+    display: none !important;
+  }
+}

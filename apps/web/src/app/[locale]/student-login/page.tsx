@@ -11,7 +11,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import Cookies from "js-cookie";
 import { Loader2, Rocket, Star } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
@@ -38,6 +38,7 @@ export default function StudentLoginPage() {
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors },
   } = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
@@ -46,6 +47,12 @@ export default function StudentLoginPage() {
       password: "",
     },
   });
+
+  // A login card's QR code opens this page with the username (?u=)
+  useEffect(() => {
+    const fromCard = new URLSearchParams(window.location.search).get("u");
+    if (fromCard) setValue("username", fromCard.slice(0, 100));
+  }, [setValue]);
 
   const onSubmit = async (data: LoginFormData) => {
     setIsLoading(true);

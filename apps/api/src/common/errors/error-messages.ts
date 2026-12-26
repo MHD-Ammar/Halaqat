@@ -59,6 +59,8 @@ export const KNOWN_MESSAGES_AR: Readonly<Record<string, string>> = {
   "Not enough XP": "نقاط الخبرة غير كافية",
   "Level too low": "مستواك أقل من المطلوب لهذا الغرض",
   "Item is not available": "هذا الغرض غير متاح حالياً",
+  "The file could not be read; save it as .xlsx or CSV": "ما قدرنا نقرأ الملف؛ احفظه بصيغة .xlsx أو CSV",
+  "The file is too large": "الملف كبير جداً",
   "This request was already decided": "هذا الطلب تمت معالجته من قبل",
   "Only the platform owner can do this": "هذا الإجراء لصاحب المنصة فقط",
   "Request not found": "الطلب غير موجود",

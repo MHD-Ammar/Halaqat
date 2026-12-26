@@ -21,6 +21,7 @@ import { useState, useEffect } from "react";
 
 import { CreateStudentDialog } from "@/components/create-student-dialog";
 import { EditStudentDialog } from "@/components/edit-student-dialog";
+import { ImportStudentsDialog } from "@/components/students/import-students-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -145,7 +146,10 @@ export default function StudentsPage() {
             {t("totalStudents", { count: total })}
           </p>
         </div>
-        <CreateStudentDialog />
+        <div className="flex flex-wrap gap-2">
+          <ImportStudentsDialog />
+          <CreateStudentDialog />
+        </div>
       </div>
 
       {/* Search Bar */}

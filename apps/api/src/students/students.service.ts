@@ -5,12 +5,24 @@ import {
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import * as bcrypt from "bcrypt";
+import * as ExcelJS from "exceljs";
 import { Repository, ILike } from "typeorm";
 
 import { CreateStudentDto } from "./dto/create-student.dto";
 import { StudentQueryDto } from "./dto/student-query.dto";
 import { UpdateStudentDto } from "./dto/update-student.dto";
 import { Student } from "./entities/student.entity";
+import {
+  csvToTable,
+  decodeCsv,
+  excelCellText,
+  ImportPreview,
+  ImportRow,
+  MAX_IMPORT_ROWS,
+  MAX_XLSX_UNPACKED_BYTES,
+  parseStudentRows,
+  zipUnpackedSize,
+} from "./import-rows";
 import { CirclesService } from "../circles/circles.service";
 import { findInMosqueOrFail } from "../common/utils/tenant-scope";
 import { writableFields } from "../common/utils/writable-fields";
@@ -119,6 +131,8 @@ export class StudentsService {
    */
   private async generateStudentCredentials(
     name: string,
+    /** Usernames already given out in the same batch, not saved yet */
+    takenInBatch: Set<string> = new Set(),
   ): Promise<{ username: string; rawPassword: string }> {
     const prefix = this.generateUsernamePrefix(name);
     const rawPassword = this.generatePassword();
@@ -126,18 +140,20 @@ export class StudentsService {
     let attempts = 0;
     while (attempts < 10) {
       const username = `${prefix}${this.randomDigits(4)}`;
-      const existing = await this.studentsRepository.findOne({
-        where: { username },
-        select: ["id"],
-      });
+      const existing =
+        takenInBatch.has(username) ||
+        (await this.studentsRepository.exists({ where: { username }, withDeleted: true }));
       if (!existing) {
+        takenInBatch.add(username);
         return { username, rawPassword };
       }
       attempts++;
     }
 
     // Extremely unlikely fallback: use prefix + 6 digits
-    const fallbackUsername = `${prefix}${this.randomDigits(6)}`;
+    let fallbackUsername = `${prefix}${this.randomDigits(6)}`;
+    while (takenInBatch.has(fallbackUsername)) fallbackUsername = `${prefix}${this.randomDigits(6)}`;
+    takenInBatch.add(fallbackUsername);
     return { username: fallbackUsername, rawPassword };
   }
 
@@ -200,7 +216,7 @@ export class StudentsService {
    */
   async bulkCreate(
     circleId: string,
-    names: string[],
+    rows: ImportRow[],
     mosqueId: string,
   ): Promise<{ created: (Student & { rawPassword: string })[]; count: number }> {
     // Verify the circle exists in this mosque
@@ -208,18 +224,22 @@ export class StudentsService {
 
     const studentsToSave: Student[] = [];
     const passwordsToReturn: string[] = [];
+    // Two students with the same first name in one list must not get the same username
+    const takenInBatch = new Set<string>();
+    const named = rows.map((row) => ({ row, name: row.name.trim() })).filter((r) => r.name);
+    const credentials: { username: string; rawPassword: string }[] = [];
+    for (const { name } of named) credentials.push(await this.generateStudentCredentials(name, takenInBatch));
+    // Hashing runs on several threads at once, so a list of 300 doesn't take minutes
+    const hashes = await Promise.all(credentials.map((c) => bcrypt.hash(c.rawPassword, SALT_ROUNDS)));
 
-    for (const name of names) {
-      const trimmedName = name.trim();
-      if (!trimmedName) continue; // Skip empty names
-
-      // Generate credentials for each student
-      const { username, rawPassword } =
-        await this.generateStudentCredentials(trimmedName);
-      const passwordHash = await bcrypt.hash(rawPassword, SALT_ROUNDS);
+    for (const [index, { row, name: trimmedName }] of named.entries()) {
+      const { username, rawPassword } = credentials[index]!;
+      const passwordHash = hashes[index]!;
 
       const student = new Student();
       student.name = trimmedName;
+      student.guardianName = row.guardianName?.trim() || null;
+      student.guardianPhone = row.guardianPhone?.trim() || null;
       student.circleId = circleId;
       student.mosqueId = mosqueId;
       student.username = username;
@@ -247,7 +267,7 @@ export class StudentsService {
    */
   async bulkCreateForTeacher(
     circleId: string,
-    names: string[],
+    rows: ImportRow[],
     teacherId: string,
     mosqueId: string,
   ): Promise<{ created: (Student & { rawPassword: string })[]; count: number }> {
@@ -263,7 +283,50 @@ export class StudentsService {
       );
     }
 
-    return this.bulkCreate(circleId, names, mosqueId);
+    return this.bulkCreate(circleId, rows, mosqueId);
+  }
+
+  /**
+   * Read a class list (Excel .xlsx or CSV, base64) into students to add,
+   * without saving anything: the admin checks the list first.
+   */
+  async previewImport(fileName: string, contentBase64: string): Promise<ImportPreview> {
+    const bytes = Buffer.from(contentBase64, "base64");
+    if (/\.xlsx$/i.test(fileName)) {
+      const unpacked = zipUnpackedSize(bytes, MAX_XLSX_UNPACKED_BYTES);
+      if (unpacked === null) throw new BadRequestException("The file could not be read; save it as .xlsx or CSV");
+      if (unpacked > MAX_XLSX_UNPACKED_BYTES) throw new BadRequestException("The file is too large");
+      const workbook = new ExcelJS.Workbook();
+      try {
+        await workbook.xlsx.load(bytes as unknown as ExcelJS.Buffer);
+      } catch {
+        throw new BadRequestException("The file could not be read; save it as .xlsx or CSV");
+      }
+      const sheet = workbook.worksheets[0];
+      const table: string[][] = [];
+      // Enough rows for the most students, a header and some blank lines; the rest is ignored
+      const lastRow = Math.min(sheet?.rowCount ?? 0, MAX_IMPORT_ROWS + 50);
+      for (let r = 1; r <= lastRow; r++) {
+        const cells: string[] = [];
+        sheet!.getRow(r).eachCell({ includeEmpty: true }, (cell, col) => {
+          cells[col - 1] = excelCellText(cell.value, cell.text ?? "");
+        });
+        table.push(Array.from(cells, (c) => c ?? ""));
+      }
+      const preview = parseStudentRows(table);
+      // Rows with something in them past those read are too many for one import
+      // anyway (rows that only carry formatting don't count)
+      let more = false;
+      sheet?.eachRow((row, rowNumber) => {
+        if (rowNumber > lastRow && row.hasValues) more = true;
+      });
+      if (more) preview.skipped.push({ line: lastRow + 1, reason: "tooMany" });
+      return preview;
+    }
+    if (/\.(csv|txt|tsv)$/i.test(fileName)) {
+      return parseStudentRows(csvToTable(decodeCsv(bytes)));
+    }
+    throw new BadRequestException("The file could not be read; save it as .xlsx or CSV");
   }
 
   /**
