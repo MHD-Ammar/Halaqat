@@ -72,7 +72,7 @@ export function MemoryMap({ data, isLoading, isError, onRetry, voice }: MemoryMa
 
         {started.length > 0 && (
           <>
-            <div className="grid grid-cols-6 gap-1.5">
+            <div className="grid max-w-md grid-cols-6 gap-1.5">
               {data.juz.map((j) => (
                 <button
                   key={j.juz}
