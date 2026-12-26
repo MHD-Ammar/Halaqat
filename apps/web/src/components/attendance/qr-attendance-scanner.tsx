@@ -11,6 +11,7 @@
  * on the session screen stays the usual way.
  */
 
+import { AttendanceStatus, attendanceAfterScan } from "@halaqat/types";
 import jsQR from "jsqr";
 import { CheckCircle2, Circle, Loader2, QrCode, X } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -25,8 +26,8 @@ export interface ScanStudent {
   id: string;
   name: string;
   username?: string | null;
-  /** Present now (as the session screen shows it): only these become absent when not scanned */
-  presentNow: boolean;
+  /** Status now, as the session screen shows it */
+  status: AttendanceStatus;
 }
 
 interface QrAttendanceScannerProps {
@@ -138,8 +139,17 @@ export function QrAttendanceScanner({ students, onDone, saving }: QrAttendanceSc
     setOpen(false);
   };
 
-  // What saving does: these become absent (they have a card, weren't scanned, and are present now)
-  const toAbsent = students.filter((s) => s.username && s.presentNow && !scanned.includes(s.id)).length;
+  // What saving does, by the same rule the session screen saves with
+  const changes = attendanceAfterScan(
+    students.map((s) => ({ studentId: s.id, hasCard: !!s.username, status: s.status })),
+    scanned,
+  );
+  const willBePresent = scanned.filter(
+    (id) => (changes[id] ?? students.find((s) => s.id === id)?.status) === AttendanceStatus.PRESENT,
+  ).length;
+  const toAbsent = Object.values(changes).filter((status) => status === AttendanceStatus.ABSENT).length;
+  // Only students with a card can be scanned
+  const withCard = students.filter((s) => s.username).length;
 
   return (
     <>
@@ -174,7 +184,7 @@ export function QrAttendanceScanner({ students, onDone, saving }: QrAttendanceSc
             )}
           </div>
 
-          <p className="text-center text-lg font-bold">{t("count", { scanned: scanned.length, total: students.length })}</p>
+          <p className="text-center text-lg font-bold">{t("count", { scanned: scanned.length, total: withCard })}</p>
 
           <ul className="flex-1 space-y-1 overflow-y-auto text-sm">
             {students.map((s) => {
@@ -195,7 +205,7 @@ export function QrAttendanceScanner({ students, onDone, saving }: QrAttendanceSc
             </Button>
             <Button className="h-12 flex-1" onClick={finish} disabled={saving || scanned.length === 0}>
               {saving && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
-              {t("finish", { present: scanned.length, absent: toAbsent })}
+              {t("finish", { present: willBePresent, absent: toAbsent })}
             </Button>
           </div>
         </SheetContent>

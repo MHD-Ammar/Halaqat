@@ -1,4 +1,4 @@
-import { StoreItemType } from '@halaqat/types';
+import { SELLABLE_STORE_ITEM_TYPES, StoreItemType } from '@halaqat/types';
 import {
   Injectable,
   NotFoundException,
@@ -52,7 +52,8 @@ export class StoreService {
       where: { studentId },
     });
 
-    return items.map(item => {
+    // Only kinds still sold: an old shield row left over is never listed
+    return items.filter(item => SELLABLE_STORE_ITEM_TYPES.includes(item.type)).map(item => {
       // A cancelled purchase was refunded, so it no longer counts toward the limit
       const studentPurchaseCount = purchases.filter(
         p => p.itemId === item.id && p.fulfillmentStatus !== 'cancelled',
@@ -96,7 +97,9 @@ export class StoreService {
         lock: { mode: 'pessimistic_write' },
       });
       if (!item) throw new NotFoundException('Item not found');
-      if (!item.isActive) throw new BadRequestException('Item is not available');
+      if (!item.isActive || !SELLABLE_STORE_ITEM_TYPES.includes(item.type)) {
+        throw new BadRequestException('Item is not available');
+      }
 
       // Validate purchase
       if (student.totalXp < item.xpCost) throw new BadRequestException('Not enough XP');

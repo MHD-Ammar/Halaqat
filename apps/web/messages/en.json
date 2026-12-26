@@ -1464,7 +1464,7 @@
   "QrAttendance": {
     "open": "Scan cards for attendance",
     "title": "Attendance by scanning cards",
-    "description": "Point the camera at each student's card, one after another. Scanned students are present; students with a card who weren't scanned are marked absent.",
+    "description": "Point the camera at each student's card, one after another. Scanned students are present; students with a card who weren't scanned are marked absent. Late and excused students stay as you marked them.",
     "notInCircle": "This card isn't for a student in this circle",
     "noCamera": "The camera couldn't open. Allow the site to use it, or take attendance by tapping the names.",
     "count": "{total, plural, one {{scanned} of # student scanned} other {{scanned} of # students scanned}}",

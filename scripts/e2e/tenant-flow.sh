@@ -429,6 +429,12 @@ $PSQL "update campaign set is_active=true where id='$CAMPA0'" >/dev/null
 # Shields aren't sold any more: rest days come from the teacher
 check "a mosque can't put a shield in its store" "$(code -X POST $API/gamification/admin/store-items -H "$(H $AA)" -H "$J" -d '{"name":"Shield","nameAr":"درع","type":"STREAK_SHIELD","xpCost":10,"rewardValue":"1","icon":"🛡️"}')" 400
 check "an item can't be changed into a shield" "$(code -X PUT $API/gamification/admin/store-items/$ITL -H "$(H $AA)" -H "$J" -d '{"name":"Old","nameAr":"قديم","type":"STREAK_SHIELD","xpCost":20,"rewardValue":"1","icon":"🛡️"}')" 400
+# A shield row left over (restored backup, hand insert) is never listed or sold
+ITSH=$($PSQL "insert into store_item(mosque_id,name,name_ar,type,xp_cost,reward_value,icon,is_active) values ('$MA','Old shield','درع قديم','STREAK_SHIELD',10,'1','🛡️',true) returning id" | head -1)
+XPSH=$($PSQL "select total_xp from student where id='$STA'")
+check "a left-over shield isn't in the student's store" "$(curl -s $API/student-portal/store -H "$(H $SA)" | jq "[.[]|select(.id==\"$ITSH\")]|length")" 0
+check "a left-over shield can't be bought, and no XP is taken" "$(code -X POST $API/student-portal/store/$ITSH/purchase -H "$(H $SA)")|$($PSQL "select total_xp from student where id='$STA'")" "400|$XPSH"
+$PSQL "update store_item set deleted_at=now() where id='$ITSH'" >/dev/null
 check "while paused the student dashboard shows no streak" "$(curl -s "$API/student-portal/dashboard?localDate=$TODAY" -H "$(H $SA)" | jq -r '"\(.currentStreak)|\(.hasSubmittedToday)"')" "0|true"
 # A row dated after today (saved by an older app) doesn't hold the shown streak up
 lastday "$(day -1)" 3 0

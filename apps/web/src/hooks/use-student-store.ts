@@ -79,6 +79,7 @@ export interface PurchaseHistoryItem {
   itemName: string;
   itemNameEn: string;
   itemIcon: string;
+  /** Can be STREAK_SHIELD for an old purchase: the store no longer sells shields */
   itemType: StoreItemType;
   xpSpent: number;
   purchasedAt: string;

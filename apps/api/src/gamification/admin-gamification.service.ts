@@ -1,4 +1,4 @@
-import { STREAK_BONUS_PAUSED, StoreItemType, clashesWithLevelTitle } from "@halaqat/types";
+import { SELLABLE_STORE_ITEM_TYPES, STREAK_BONUS_PAUSED, StoreItemType, clashesWithLevelTitle } from "@halaqat/types";
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { IsNull, Repository } from "typeorm";
@@ -160,10 +160,12 @@ export class AdminGamificationService {
 
   // --- Store Items ---
   async getStoreItems(mosqueId: string) {
-    return this.storeItemRepo.find({
+    const items = await this.storeItemRepo.find({
       where: { mosqueId },
       order: { xpCost: "ASC" },
     });
+    // Kinds no longer sold (an old shield left over) aren't part of the store
+    return items.filter((item) => SELLABLE_STORE_ITEM_TYPES.includes(item.type));
   }
 
   async createStoreItem(mosqueId: string, data: Partial<StoreItem>) {

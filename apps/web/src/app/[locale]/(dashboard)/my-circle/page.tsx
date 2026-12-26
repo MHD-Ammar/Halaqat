@@ -6,7 +6,7 @@
  * The teacher's main view showing today's session with attendance management.
  */
 
-import { AttendanceStatus } from "@halaqat/types";
+import { AttendanceStatus, attendanceAfterScan } from "@halaqat/types";
 import {
   Check,
   X,
@@ -238,15 +238,12 @@ export default function DashboardPage() {
    */
   const handleScanDone = useCallback(
     async (scannedIds: string[]) => {
-      const changes: Record<string, AttendanceStatus> = { ...localChanges };
-      for (const a of session?.attendances ?? []) {
-        const status = getEffectiveStatus(a.studentId, a.status);
-        const scanned = scannedIds.includes(a.studentId);
-        if (scanned && status === AttendanceStatus.ABSENT) changes[a.studentId] = AttendanceStatus.PRESENT;
-        if (!scanned && a.student.username && status === AttendanceStatus.PRESENT) {
-          changes[a.studentId] = AttendanceStatus.ABSENT;
-        }
-      }
+      const rows = (session?.attendances ?? []).map((a) => ({
+        studentId: a.studentId,
+        hasCard: !!a.student.username,
+        status: getEffectiveStatus(a.studentId, a.status),
+      }));
+      const changes = { ...localChanges, ...attendanceAfterScan(rows, scannedIds) };
       const updates = Object.entries(changes).map(([studentId, status]) => ({ studentId, status }));
       try {
         if (updates.length > 0) await updateMutation.mutateAsync(updates);
@@ -399,7 +396,7 @@ export default function DashboardPage() {
               id: a.studentId,
               name: a.student.name,
               username: a.student.username,
-              presentNow: getEffectiveStatus(a.studentId, a.status) === AttendanceStatus.PRESENT,
+              status: getEffectiveStatus(a.studentId, a.status),
             }))}
             onDone={handleScanDone}
             saving={updateMutation.isPending}
