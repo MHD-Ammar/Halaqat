@@ -21,12 +21,7 @@ import { DataSource, EntityManager, In, Repository, MoreThan } from "typeorm";
 
 import { XP_LEVEL_CURVE } from "../common/constants/leveling-curve";
 import { getNextMultiplierTier, STREAK_BONUS_PAUSED, streakBonusFor } from "../common/constants/streak-multiplier";
-import {
-  dayInTimeZone,
-  mosqueTimeZone,
-  mosqueToday,
-  streakShownToStudent,
-} from "../daily-challenge/daily-streak";
+import { mosqueToday, streakShownToStudent } from "../daily-challenge/daily-streak";
 import { Campaign } from "../daily-challenge/entities/campaign.entity";
 import { DailySubmission } from "../daily-challenge/entities/daily-submission.entity";
 import { AchievementService } from "../gamification/achievement.service";
@@ -594,58 +589,6 @@ export class StudentPortalService {
     }
   }
 
-
-  /**
-   * Claim daily login bonus
-   * Awards 20 XP if the student hasn't claimed it today
-   */
-  async claimLoginBonus(studentId: string) {
-    // Lock the student row so two requests at the same moment can't both claim
-    const result = await this.dataSource.transaction(async (manager) => {
-      const student = await manager.findOne(Student, {
-        where: { id: studentId },
-        lock: { mode: "pessimistic_write" },
-      });
-      if (!student) {
-        throw new NotFoundException("Student not found");
-      }
-
-      // One bonus per day, where the day is the mosque's day
-      const timeZone = await mosqueTimeZone(manager, student.mosqueId);
-      const today = dayInTimeZone(timeZone);
-      if (student.lastLoginBonusAt && dayInTimeZone(timeZone, student.lastLoginBonusAt) >= today) {
-        return null;
-      }
-
-      // The streak the student stands on (shields included) multiplies the XP,
-      // except while the streak is paused (ADR 0001; then 0, with no lookup)
-      const streak = await streakShownToStudent(manager, student, today);
-      const { multiplier: streakMultiplier } = streakBonusFor(streak);
-      const activeEvent = await this.eventService.getActiveEvent(student.mosqueId);
-      const eventMultiplier = activeEvent?.xpMultiplier ?? 1.0;
-      const xpAwarded = Math.round(20 * streakMultiplier * eventMultiplier);
-
-      await manager.update(Student, studentId, { lastLoginBonusAt: new Date() });
-      const xp = await awardXp(manager, studentId, xpAwarded);
-      return { xpAwarded, xp };
-    });
-
-    if (!result) return { claimed: false };
-
-    try {
-      await this.leagueService.addWeeklyXp(studentId, result.xpAwarded);
-    } catch (error) {
-      this.logger.error(`Failed to add weekly league XP after claimLoginBonus: ${String(error)}`);
-    }
-
-    return {
-      claimed: true,
-      xpAwarded: result.xpAwarded,
-      newTotalXp: result.xp.totalXp,
-      levelUp: result.xp.levelUp,
-      newLevel: result.xp.currentLevel,
-    };
-  }
 
   /**
    * Get student dashboard aggregated data

@@ -426,14 +426,9 @@ check "a campaign that isn't running takes no new days" "$(code -X POST $API/dai
 check "students can't record the daily challenge themselves (staff only)" "$(code -X POST $API/student-portal/quests/submit -H "$(H $SA)" -H "$J" -d "{\"submissionData\":{}}")|$(code $API/student-portal/quests/today -H "$(H $SA)")" "404|404"
 check "a campaign that isn't running shows no streak to the teacher" "$(curl -s "$API/daily-challenge/student-info/$STA?campaign=$CAMPA0" -H "$(H $TA)" | jq -r '"\(.currentStreak)|\(.hasSubmittedToday)"')" "0|false"
 $PSQL "update campaign set is_active=true where id='$CAMPA0'" >/dev/null
-# Shields are paused with the streak (ADR 0001); the shield rules stay in the unit tests
-check "no new shield item while the streak is paused" "$(code -X POST $API/gamification/admin/store-items -H "$(H $AA)" -H "$J" -d '{"name":"Shield","nameAr":"درع","type":"STREAK_SHIELD","xpCost":10,"rewardValue":"1","icon":"🛡️"}')" 400
-ITSH=$($PSQL "insert into store_item(mosque_id,name,name_ar,type,xp_cost,reward_value,icon,is_active) values ('$MA','Old shield','درع قديم','STREAK_SHIELD',10,'1','🛡️',true) returning id" | head -1)
-$PSQL "update student set streak_shields=1, total_xp=total_xp+100 where id='$STA'" >/dev/null
-check "an old shield item can't be bought while the streak is paused" "$(code -X POST $API/student-portal/store/$ITSH/purchase -H "$(H $SA)")|$($PSQL "select streak_shields from student where id='$STA'")" "400|1"
-check "an old shield item can still be edited" "$(code -X PUT $API/gamification/admin/store-items/$ITSH -H "$(H $AA)" -H "$J" -d '{"name":"Old shield 2","nameAr":"درع قديم","type":"STREAK_SHIELD","xpCost":10,"rewardValue":"1"}')" 200
-$PSQL "update store_item set is_active=false where id='$ITSH'" >/dev/null
-check "an old shield item can't be turned back on" "$(code -X POST $API/gamification/admin/store-items/$ITSH/toggle -H "$(H $AA)")|$(code -X PUT $API/gamification/admin/store-items/$ITSH -H "$(H $AA)" -H "$J" -d '{"name":"Old shield 2","nameAr":"درع قديم","type":"STREAK_SHIELD","xpCost":10,"rewardValue":"1","isActive":true}')" "400|400"
+# Shields aren't sold any more: rest days come from the teacher
+check "a mosque can't put a shield in its store" "$(code -X POST $API/gamification/admin/store-items -H "$(H $AA)" -H "$J" -d '{"name":"Shield","nameAr":"درع","type":"STREAK_SHIELD","xpCost":10,"rewardValue":"1","icon":"🛡️"}')" 400
+check "an item can't be changed into a shield" "$(code -X PUT $API/gamification/admin/store-items/$ITL -H "$(H $AA)" -H "$J" -d '{"name":"Old","nameAr":"قديم","type":"STREAK_SHIELD","xpCost":20,"rewardValue":"1","icon":"🛡️"}')" 400
 check "while paused the student dashboard shows no streak" "$(curl -s "$API/student-portal/dashboard?localDate=$TODAY" -H "$(H $SA)" | jq -r '"\(.currentStreak)|\(.hasSubmittedToday)"')" "0|true"
 # A row dated after today (saved by an older app) doesn't hold the shown streak up
 lastday "$(day -1)" 3 0
@@ -441,11 +436,8 @@ $PSQL "insert into daily_submission(student_id,mosque_id,campaign_id,submission_
 check "while paused the dashboard still shows no streak" "$(curl -s "$API/student-portal/dashboard" -H "$(H $SA)" | jq .currentStreak)" 0
 check "a future-dated row doesn't change the teacher's view" "$(curl -s "$API/daily-challenge/student-info/$STA" -H "$(H $TA)" | jq .currentStreak)" 3
 check "while paused the student's profile shows no streak" "$(curl -s $API/auth/profile -H "$(H $SA)" | jq .user.currentStreak)" 0
-# The login bonus is once per mosque day
-$PSQL "update student set last_login_bonus_at=null where id='$STA'" >/dev/null
-check "the login bonus is given once a day" "$(curl -s -X POST $API/student-portal/claim-login-bonus -H "$(H $SA)" | jq .claimed)|$(curl -s -X POST $API/student-portal/claim-login-bonus -H "$(H $SA)" | jq .claimed)" "true|false"
-$PSQL "update student set last_login_bonus_at=now() - interval '2 days' where id='$STA'" >/dev/null
-check "a new day gives the login bonus again" "$(curl -s -X POST $API/student-portal/claim-login-bonus -H "$(H $SA)" | jq .claimed)" true
+# No XP for only opening the app (reference study): the daily login bonus is gone
+check "there is no daily login bonus" "$(code -X POST $API/student-portal/claim-login-bonus -H "$(H $SA)")" 404
 check "teacher2 circle list hides teacher A's circle" "$(curl -s $API/daily-challenge/circles -H "$(H $T2)" | jq "[.[]|select(.id==\"$CA\")]|length")" 0
 check "admin A circle list shows teacher A's circle" "$(curl -s $API/daily-challenge/circles -H "$(H $AA)" | jq "[.[]|select(.id==\"$CA\")]|length")" 1
 check "teacher2 cannot list teacher A's circle students" "$(code $API/daily-challenge/students/$CA -H "$(H $T2)")" 403
@@ -609,7 +601,7 @@ MC=$(cd "$(dirname "$0")/../../apps/api" && node dist/create-mosque.js "Mosque C
 check "mosque C created with an invite code" "$($PSQL "select length(code) from mosque where id='$MC'")" 6
 check "mosque C defaults marked as applied" "$($PSQL "select defaults_applied_at is not null from mosque where id='$MC'")" t
 check "mosque C has every point rule" "$($PSQL "select count(*) from point_rule where mosque_id='$MC'")" "$($PSQL "select count(*) from point_rule where mosque_id='$MA'")"
-check "mosque C has a starter store (no streak shield while the streak is out)" "$($PSQL "select count(*) from store_item where mosque_id='$MC' and is_active")|$($PSQL "select count(*) from store_item where mosque_id='$MC' and type='STREAK_SHIELD'")" "3|0"
+check "mosque C has a starter store (no shield)" "$($PSQL "select count(*) from store_item where mosque_id='$MC' and is_active")|$($PSQL "select count(*) from store_item where mosque_id='$MC' and type='STREAK_SHIELD'")" "3|0"
 check "mosque C gets no daily challenge (out of the app, ADR 0001)" "$($PSQL "select count(*) from campaign where mosque_id='$MC'")" 0
 $PSQL "insert into \"user\"(email,password,full_name,phone_number,role,mosque_id)
   select 'adminc@halaqat.test', password, 'Admin C', '0999000005', 'ADMIN', '$MC' from \"user\" where email='admin@halaqat.test'" >/dev/null

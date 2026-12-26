@@ -179,34 +179,6 @@ export class StudentPortalController {
     return this.studentPortalService.claimMilestone(user.studentId, milestoneId);
   }
 
-  /**
-   * POST /student-portal/claim-login-bonus
-   *
-   * Claim daily login bonus
-   *
-   * Response: {
-   *   claimed: boolean,
-   *   xpAwarded?: number,
-   *   newTotalXp?: number,
-   *   levelUp?: boolean,
-   *   newLevel?: number
-   * }
-   */
-  @Post("claim-login-bonus")
-  @ApiOperation({
-    summary: "Claim daily login bonus",
-    description: "Awards XP if the student hasn't claimed the bonus today.",
-  })
-  @ApiResponse({
-    status: 201,
-    description: "Bonus logic executed successfully",
-  })
-  @ApiResponse({ status: 401, description: "Unauthorized" })
-  @ApiResponse({ status: 403, description: "Forbidden" })
-  async claimLoginBonus(@CurrentUser() user: { id: string; studentId: string }) {
-    return this.studentPortalService.claimLoginBonus(user.studentId);
-  }
-
   @Get("league/last-week-result")
   @ApiOperation({
     summary: "Get last week league result",

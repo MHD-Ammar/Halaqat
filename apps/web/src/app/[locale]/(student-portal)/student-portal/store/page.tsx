@@ -67,7 +67,6 @@ export default function StudentStorePage() {
     return <StorePageSkeleton />;
   }
 
-  // The API leaves shields out while the streak is paused
   const items = storeItems || [];
   const xpBalance = dashboardData?.totalXp || 0;
 

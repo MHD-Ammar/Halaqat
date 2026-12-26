@@ -7,7 +7,6 @@ import { api } from "@/lib/api";
 export type StoreItemType =
   | "AVATAR_FRAME"
   | "TITLE"
-  | "STREAK_SHIELD"
   | "REAL_WORLD"
   | "DOUBLE_XP";
 
@@ -33,8 +32,6 @@ export interface StoreItemWithStatus extends StoreItem {
   meetsLevelReq: boolean;
   withinLimit: boolean;
   inStock: boolean;
-  /** False for a shield pack that doesn't fit under the shield limit */
-  hasShieldRoom: boolean;
   canPurchase: boolean;
 }
 

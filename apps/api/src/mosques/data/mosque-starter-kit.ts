@@ -1,8 +1,8 @@
 /**
  * What a new mosque gets on day one, so it works without anyone digging
- * through settings: a small store. The streak shield and the year-round daily
- * challenge (starterCampaign, still used by the demo seed) are left out while
- * the daily challenge is out of the app (docs/adr/0001-simplify-gamification.md).
+ * through settings: a small store. The year-round daily challenge
+ * (starterCampaign, still used by the demo seed) is left out while the daily
+ * challenge is out of the app (docs/adr/0001-simplify-gamification.md).
  * Point rules come from POINT_RULE_DATA; quests, milestones, achievements and
  * league tiers are the shared platform defaults.
  */

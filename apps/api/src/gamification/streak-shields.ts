@@ -8,9 +8,6 @@
 
 import { STREAK_BONUS_PAUSED } from "../common/constants/streak-multiplier";
 
-/** Message when a shield is sold, made or turned on while the streak is paused. */
-export const SHIELDS_PAUSED_MESSAGE = "Shields are paused while the streak is paused";
-
 /** Message when a streak badge is made while the streak is paused. */
 export const STREAK_BADGES_PAUSED_MESSAGE = "Streak badges are paused while the streak is paused";
 
@@ -68,25 +65,4 @@ export function nextStreak({ last, today, shields }: NextStreakInput): NextStrea
 /** Whether reaching this streak gives a free shield. */
 export function earnsShield(streak: number, shields: number): boolean {
   return SHIELD_REWARD_STREAKS.includes(streak) && shields < MAX_STREAK_SHIELDS;
-}
-
-/**
- * How many shields a shop item gives (its reward value): at least one, and
- * no more than a student may hold, so an older, bigger pack still sells.
- */
-export function shieldsInItem(rewardValue: string | null | undefined): number {
-  const n = parseInt(rewardValue ?? "", 10);
-  return Number.isFinite(n) && n > 0 ? Math.min(n, MAX_STREAK_SHIELDS) : 1;
-}
-
-/** Whether a student holding `shields` can take `adding` more without going over the most allowed. */
-export function hasShieldRoom(shields: number, adding: number): boolean {
-  return shields + adding <= MAX_STREAK_SHIELDS;
-}
-
-/** Whether a shop item's reward value is a whole number of shields a student could hold (1 to the most). */
-export function isValidShieldPack(rewardValue: string | null | undefined): boolean {
-  if (!rewardValue || !/^\d+$/.test(rewardValue.trim())) return false;
-  const n = Number(rewardValue.trim());
-  return n >= 1 && n <= MAX_STREAK_SHIELDS;
 }

@@ -80,13 +80,6 @@ XPD=$($PSQL "select total_xp from student where id='$STU'")
 check "misconfigured DOUBLE_XP item -> 422" "$(curl -s -o /dev/null -w '%{http_code}' -X POST $API/student-portal/store/$DX/purchase -H "authorization: Bearer $STOK")" 422
 check "student keeps XP after refused purchase" "$($PSQL "select total_xp from student where id='$STU'")" "$XPD"
 
-# Daily login bonus: parallel claims pay once
-$PSQL "update student set last_login_bonus_at=null where id='$STU'" >/dev/null
-XPL=$($PSQL "select total_xp from student where id='$STU'")
-for i in 1 2 3 4 5; do curl -s -X POST $API/student-portal/claim-login-bonus -H "authorization: Bearer $STOK" -o $TMP/lb$i & done; wait
-check "5 parallel login-bonus claims -> one paid" "$(cat $TMP/lb1 $TMP/lb2 $TMP/lb3 $TMP/lb4 $TMP/lb5 | grep -o '"claimed":true' | wc -l | tr -d ' ')" 1
-check "login bonus XP added once (+20 base)" "$(( $($PSQL "select total_xp from student where id='$STU'") - XPL ))" "$(cat $TMP/lb1 $TMP/lb2 $TMP/lb3 $TMP/lb4 $TMP/lb5 | jq -s 'map(select(.claimed)) | .[0].xpAwarded')"
-
 # Seasonal events admin flow (P1-4)
 EV=$(curl -s -X POST $API/gamification/admin/events -H "authorization: Bearer $ADMIN" -H 'content-type: application/json' \
   -d '{"name":"Test event","nameAr":"حدث تجريبي","startsAt":"2026-12-01T00:00:00Z","endsAt":"2027-01-01T00:00:00Z","xpMultiplier":1.5}')

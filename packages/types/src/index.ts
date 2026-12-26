@@ -18,7 +18,7 @@ export { ExamStatus, isExamStatus } from "./ExamStatus";
 export { ExamQuestionType, isExamQuestionType } from "./ExamQuestionType";
 export { QuestFrequency } from "./QuestFrequency";
 export { QuestCategory } from "./QuestCategory";
-export { StoreItemType, isStoreItemType } from "./StoreItemType";
+export { SELLABLE_STORE_ITEM_TYPES, StoreItemType, isStoreItemType } from "./StoreItemType";
 
 // Level titles
 export { LEVEL_TITLES, isLevelTitle, clashesWithLevelTitle } from "./LevelTitles";

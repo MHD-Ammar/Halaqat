@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Lock, Coins, Shield, Star, Trophy, Gift, Zap } from "lucide-react";
+import { Lock, Coins, Star, Trophy, Gift, Zap } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 
 import { Badge } from "@/components/ui/badge";
@@ -16,7 +16,6 @@ interface StoreItemCardProps {
 }
 
 const TYPE_ICONS: Record<StoreItemType, React.ElementType> = {
-  STREAK_SHIELD: Shield,
   AVATAR_FRAME: Star,
   TITLE: Trophy,
   REAL_WORLD: Gift,
@@ -37,8 +36,6 @@ export function StoreItemCard({ item, onPurchase, isPurchasing }: StoreItemCardP
     statusText = t("Store.requiresLevel", { level: item.minLevel });
   } else if (!item.withinLimit) {
     statusText = t("Store.limitReached");
-  } else if (!item.hasShieldRoom) {
-    statusText = t("Store.shieldsFull");
   } else if (!item.canAfford) {
     statusText = t("Store.insufficientBalance");
   }

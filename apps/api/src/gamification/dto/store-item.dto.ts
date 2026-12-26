@@ -1,5 +1,5 @@
-import { StoreItemType } from '@halaqat/types';
-import { IsString, IsOptional, IsEnum, IsNumber, IsBoolean, Min } from 'class-validator';
+import { SELLABLE_STORE_ITEM_TYPES, StoreItemType } from '@halaqat/types';
+import { IsString, IsOptional, IsIn, IsNumber, IsBoolean, Min } from 'class-validator';
 
 export class CreateStoreItemDto {
   @IsString()
@@ -16,7 +16,7 @@ export class CreateStoreItemDto {
   @IsOptional()
   descriptionAr?: string;
 
-  @IsEnum(StoreItemType)
+  @IsIn(SELLABLE_STORE_ITEM_TYPES)
   type!: StoreItemType;
 
   @IsNumber()

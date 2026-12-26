@@ -3,12 +3,9 @@ import { checkChallengeDate, dayInTimeZone, standingStreak } from "../../src/dai
 import {
   dayAfter,
   earnsShield,
-  hasShieldRoom,
-  isValidShieldPack,
   MAX_STREAK_SHIELDS,
   missedDaysBetween,
   nextStreak,
-  shieldsInItem,
   shieldsInUse,
   usableShields,
 } from "../../src/gamification/streak-shields";
@@ -62,22 +59,6 @@ describe("earnsShield", () => {
   });
 });
 
-describe("shield shop items", () => {
-  it("counts a pack's shields, at least one", () => {
-    expect(shieldsInItem("2")).toBe(2);
-    expect(shieldsInItem("0")).toBe(1);
-    expect(shieldsInItem("5")).toBe(MAX_STREAK_SHIELDS);
-    expect(shieldsInItem("")).toBe(1);
-    expect(shieldsInItem(null)).toBe(1);
-  });
-
-  it("only fits a pack that stays under the most shields", () => {
-    expect(hasShieldRoom(MAX_STREAK_SHIELDS - 1, 1)).toBe(true);
-    expect(hasShieldRoom(MAX_STREAK_SHIELDS - 1, 2)).toBe(false);
-    expect(hasShieldRoom(MAX_STREAK_SHIELDS, 1)).toBe(false);
-  });
-});
-
 describe("dayInTimeZone", () => {
   it("gives the date it is in that time zone", () => {
     // 22:30 UTC on the 9th is already the 10th in Damascus (UTC+3)
@@ -123,17 +104,6 @@ describe("standingStreak", () => {
 
   it("shows 0 with no counted submission", () => {
     expect(standingStreak(3, null, today)).toBe(0);
-  });
-});
-
-describe("isValidShieldPack", () => {
-  it("takes a whole number of shields from 1 to the most", () => {
-    expect(isValidShieldPack("1")).toBe(true);
-    expect(isValidShieldPack(String(MAX_STREAK_SHIELDS))).toBe(true);
-    expect(isValidShieldPack(String(MAX_STREAK_SHIELDS + 1))).toBe(false);
-    expect(isValidShieldPack("0")).toBe(false);
-    expect(isValidShieldPack("2 shields")).toBe(false);
-    expect(isValidShieldPack("")).toBe(false);
   });
 });
 

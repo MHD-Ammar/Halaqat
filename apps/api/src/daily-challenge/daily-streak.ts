@@ -147,7 +147,7 @@ async function lastInActiveCampaign(
  * The streak a student stands on right now in their mosque's active campaign:
  * the one the next submission builds on, counting missed days the shields
  * can still cover (0 with no active campaign). It is also the streak that
- * multiplies quest and login-bonus XP, so every multiplier follows one rule.
+ * multiplies quest XP, so every multiplier follows one rule.
  */
 export async function standingStreakNow(
   manager: EntityManager,

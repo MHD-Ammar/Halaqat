@@ -17,16 +17,13 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   useStudentDashboard,
-  useClaimLoginBonus,
   useLastWeekLeagueResult,
   useMarkLastWeekLeagueResultSeen,
   useMarkRecitationRewardSeen,
 } from "@/hooks/use-student-portal";
 import { useUserProfile } from "@/hooks/use-user-profile";
-import { soundManager } from "@/lib/sounds";
 
 import { CircleLiveFeed } from "./_components/CircleLiveFeed";
-import { DailyBonusModal } from "./_components/DailyBonusModal";
 import { EventBanner } from "./_components/EventBanner";
 import { PushPermissionPrompt } from "./_components/PushPermissionPrompt";
 import { RecentRecitations } from "./_components/RecentRecitations";
@@ -50,12 +47,9 @@ export default function StudentPortalPage() {
 
   const { data: dashboardData, isLoading: isDashboardLoading } = useStudentDashboard("ramadan");
   const { data: lastWeekLeagueResult, isLoading: isLeagueResultLoading } = useLastWeekLeagueResult();
-  const claimBonus = useClaimLoginBonus();
   const markLastWeekLeagueResultSeen = useMarkLastWeekLeagueResultSeen();
   const markRecitationRewardSeen = useMarkRecitationRewardSeen();
 
-  const [bonusModalOpen, setBonusModalOpen] = useState(false);
-  const [bonusXp, setBonusXp] = useState(0);
   const [leagueResultModalOpen, setLeagueResultModalOpen] = useState(false);
 
   const [recitationModalOpen, setRecitationModalOpen] = useState(false);
@@ -74,29 +68,6 @@ export default function StudentPortalPage() {
       setRecitationModalOpen(true);
     }
   }, [dashboardData, recitationModalOpen]);
-
-  useEffect(() => {
-    // Attempt to claim login bonus silently. 
-    // The backend will return { claimed: false } if already claimed.
-    let mounted = true;
-    claimBonus.mutate(undefined, {
-      onSuccess: (res) => {
-        if (mounted && res.claimed && res.xpAwarded) {
-          setBonusXp(res.xpAwarded);
-          setBonusModalOpen(true);
-        }
-      }
-    });
-
-    return () => { mounted = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    if (bonusModalOpen) {
-      void soundManager.play("loginBonus");
-    }
-  }, [bonusModalOpen]);
 
   const isLoading = isProfileLoading || isDashboardLoading || isLeagueResultLoading;
 
@@ -231,12 +202,6 @@ export default function StudentPortalPage() {
       )}
       
       {/* Modals and Overlays */}
-      <DailyBonusModal 
-        isOpen={bonusModalOpen} 
-        onClose={() => setBonusModalOpen(false)} 
-        xpAwarded={bonusXp} 
-      />
-
       {recitationReward && (
         <RecitationRewardModal
           isOpen={recitationModalOpen}

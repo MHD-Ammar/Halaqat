@@ -5,7 +5,7 @@ export type SoundName =
   | "levelUp"
   | "chestOpen"
   | "achievementUnlock"
-  | "loginBonus"
+  | "progress"
   | "leagueResult"
   | "error";
 
@@ -125,7 +125,7 @@ class SoundManager {
         oscillator.stop(ctx.currentTime + 0.7);
         break;
 
-      case "loginBonus":
+      case "progress":
         oscillator.type = "sine";
         oscillator.frequency.setValueAtTime(987, ctx.currentTime);
         oscillator.frequency.setValueAtTime(1318, ctx.currentTime + 0.08);

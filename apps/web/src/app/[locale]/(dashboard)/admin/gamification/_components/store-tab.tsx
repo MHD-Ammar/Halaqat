@@ -1,6 +1,6 @@
 "use client";
 
-import { STREAK_BONUS_PAUSED, StoreItemType, clashesWithLevelTitle } from "@halaqat/types";
+import { SELLABLE_STORE_ITEM_TYPES, StoreItemType, clashesWithLevelTitle } from "@halaqat/types";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -40,7 +40,7 @@ const storeItemSchema = z.object({
   nameAr: z.string().min(2, "required"),
   description: z.string().optional().nullable(),
   descriptionAr: z.string().optional().nullable(),
-  type: z.nativeEnum(StoreItemType),
+  type: z.enum(SELLABLE_STORE_ITEM_TYPES as [StoreItemType, ...StoreItemType[]]),
   xpCost: z.number().min(0, "minZero"),
   rewardValue: z.string().min(1, "required"),
   icon: z.string().min(1, "required"),
@@ -328,15 +328,7 @@ export function StoreTab() {
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {Object.values(StoreItemType)
-                          // Shields aren't sold while the streak is paused (ADR 0001);
-                          // an existing shield item keeps its type when edited
-                          .filter(
-                            (type) =>
-                              !STREAK_BONUS_PAUSED ||
-                              type !== StoreItemType.STREAK_SHIELD ||
-                              editingItem?.type === type,
-                          )
+                        {SELLABLE_STORE_ITEM_TYPES
                           .map((type) => (
                             <SelectItem key={type} value={type}>
                               {t(`types.${type}`)}

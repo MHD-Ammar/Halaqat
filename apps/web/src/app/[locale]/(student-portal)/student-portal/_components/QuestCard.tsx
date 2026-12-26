@@ -41,7 +41,7 @@ export function QuestCard({ quest, onComplete, isSubmitting, streakMultiplier = 
         setJustCompleted(true);
         setTimeout(() => setJustCompleted(false), 2000);
       } else {
-        void soundManager.play("loginBonus"); // Short satisfying sound for progress
+        void soundManager.play("progress"); 
       }
     } catch {
       void soundManager.play("error");

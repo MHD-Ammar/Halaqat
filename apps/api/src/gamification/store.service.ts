@@ -11,7 +11,6 @@ import { Repository, DataSource, IsNull, Not } from 'typeorm';
 import { awardXp } from './award-xp';
 import { StoreItem } from './entities/store-item.entity';
 import { StorePurchase } from './entities/store-purchase.entity';
-import { hasShieldRoom, MAX_STREAK_SHIELDS, SHIELDS_PAUSED_MESSAGE, shieldsInItem, shieldsInUse } from './streak-shields';
 import { Student } from '../students/entities/student.entity';
 
 export interface StoreItemWithStatus extends StoreItem {
@@ -20,8 +19,6 @@ export interface StoreItemWithStatus extends StoreItem {
   meetsLevelReq: boolean;
   withinLimit: boolean;
   inStock: boolean;
-  /** False for a shield pack that doesn't fit under the shield limit */
-  hasShieldRoom: boolean;
   canPurchase: boolean;
 }
 
@@ -55,9 +52,7 @@ export class StoreService {
       where: { studentId },
     });
 
-    // Shields aren't sold while the streak is paused (ADR 0001)
-    const forSale = items.filter(item => item.type !== StoreItemType.STREAK_SHIELD || shieldsInUse());
-    return forSale.map(item => {
+    return items.map(item => {
       // A cancelled purchase was refunded, so it no longer counts toward the limit
       const studentPurchaseCount = purchases.filter(
         p => p.itemId === item.id && p.fulfillmentStatus !== 'cancelled',
@@ -66,10 +61,6 @@ export class StoreService {
       const meetsLevelReq = student.currentLevel >= item.minLevel;
       const withinLimit = item.maxPerStudent === null || studentPurchaseCount < item.maxPerStudent;
       const inStock = item.stock === null || item.stock > 0;
-      // A shield pack must fit under the most shields a student may hold
-      const hasRoom =
-        item.type !== StoreItemType.STREAK_SHIELD ||
-        hasShieldRoom(student.streakShields ?? 0, shieldsInItem(item.rewardValue));
 
       // Each reason is sent so the store can say why an item can't be bought
       return {
@@ -79,8 +70,7 @@ export class StoreService {
         meetsLevelReq,
         withinLimit,
         inStock,
-        hasShieldRoom: hasRoom,
-        canPurchase: canAfford && meetsLevelReq && withinLimit && inStock && hasRoom,
+        canPurchase: canAfford && meetsLevelReq && withinLimit && inStock,
       };
     });
   }
@@ -111,14 +101,6 @@ export class StoreService {
       // Validate purchase
       if (student.totalXp < item.xpCost) throw new BadRequestException('Not enough XP');
       if (student.currentLevel < item.minLevel) throw new BadRequestException('Level too low');
-      if (item.type === StoreItemType.STREAK_SHIELD) {
-        if (!shieldsInUse()) throw new BadRequestException(SHIELDS_PAUSED_MESSAGE);
-        const shields = student.streakShields ?? 0;
-        if (shields >= MAX_STREAK_SHIELDS) throw new BadRequestException('You already have the most shields');
-        if (!hasShieldRoom(shields, shieldsInItem(item.rewardValue))) {
-          throw new BadRequestException('This shield pack is more than the shields you have room for');
-        }
-      }
 
       if (item.maxPerStudent !== null) {
         // Cancelled purchases were refunded, so they don't count
@@ -143,9 +125,6 @@ export class StoreService {
 
       // Apply the reward
       switch (item.type) {
-        case StoreItemType.STREAK_SHIELD:
-          student.streakShields = (student.streakShields ?? 0) + shieldsInItem(item.rewardValue);
-          break;
         case StoreItemType.AVATAR_FRAME:
           student.activeAvatarFrame = item.rewardValue;
           break;

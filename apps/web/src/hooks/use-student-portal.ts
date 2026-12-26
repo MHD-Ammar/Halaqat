@@ -124,14 +124,6 @@ export interface DashboardData {
   } | null;
 }
 
-export interface ClaimLoginBonusResponse {
-  claimed: boolean;
-  xpAwarded?: number;
-  newTotalXp?: number;
-  levelUp?: boolean;
-  newLevel?: number;
-}
-
 export interface LeagueTierSummary {
   id: number;
   rank: number;
@@ -163,28 +155,6 @@ export function useStudentDashboard(campaignKey: string = "ramadan") {
       return response.data;
     },
     staleTime: 30 * 1000,
-  });
-}
-
-/**
- * Claim the daily sequence bonus package
- */
-export function useClaimLoginBonus() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async () => {
-      const response = await api.post<ClaimLoginBonusResponse>(
-        `/student-portal/claim-login-bonus`,
-      );
-      return response.data;
-    },
-    onSuccess: (data) => {
-      if (data.claimed) {
-        queryClient.invalidateQueries({ queryKey: ["student-portal-dashboard"] });
-        queryClient.invalidateQueries({ queryKey: ["student-portal"] });
-      }
-    },
   });
 }
 
