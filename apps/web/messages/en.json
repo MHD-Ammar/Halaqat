@@ -1431,7 +1431,7 @@
     "copyCode": "Copy code",
     "copyLink": "Copy link",
     "copied": "Copied",
-    "whatsapp": "Send on WhatsApp",
+    "whatsapp": "Send the link on WhatsApp",
     "new": "New link",
     "stop": "Stop link",
     "noPhone": "The student has no guardian phone, so the WhatsApp button is hidden. You can add it by editing the student.",
@@ -1446,8 +1446,8 @@
     "stopTitle": "Stop the parents' link?",
     "stopBody": "Parents can't open the report until you make a new link.",
     "whatsappText": "Peace be upon you. This is the link to follow {name} on Halaqat: {url}",
-    "whatsappCode": "Code: {code}",
-    "whatsappCardCode": "The code is on the student's card."
+    "whatsappCode": "The code to follow the student: {code}",
+    "whatsappCodeButton": "Send the code on WhatsApp"
   },
   "ParentReport": {
     "title": "Student report",
