@@ -26,6 +26,7 @@ import {
 import { CirclesService } from "../circles/circles.service";
 import { findInMosqueOrFail } from "../common/utils/tenant-scope";
 import { writableFields } from "../common/utils/writable-fields";
+import { ParentAccessService } from "../parent-access/parent-access.service";
 
 const SALT_ROUNDS = 10;
 
@@ -67,6 +68,7 @@ export class StudentsService {
     @InjectRepository(Student)
     private studentsRepository: Repository<Student>,
     private circlesService: CirclesService,
+    private parentAccess: ParentAccessService,
   ) {}
 
   /**
@@ -218,7 +220,7 @@ export class StudentsService {
     circleId: string,
     rows: ImportRow[],
     mosqueId: string,
-  ): Promise<{ created: (Student & { rawPassword: string })[]; count: number }> {
+  ): Promise<{ created: (Student & { rawPassword: string; parentToken: string | null; parentCode: string | null })[]; count: number }> {
     // Verify the circle exists in this mosque
     await this.circlesService.assertInMosque(circleId, mosqueId);
 
@@ -249,11 +251,17 @@ export class StudentsService {
       passwordsToReturn.push(rawPassword);
     }
 
-    const savedStudents = await this.studentsRepository.save(studentsToSave);
+    // The students and their parents' links and codes (for the login cards) are saved together
+    const { savedStudents, parentLinks } = await this.studentsRepository.manager.transaction(async (manager) => {
+      const saved = await manager.save(Student, studentsToSave);
+      return { savedStudents: saved, parentLinks: await this.parentAccess.issueForNew(manager, saved) };
+    });
 
     const results = savedStudents.map((saved, index) => ({
       ...saved,
       rawPassword: passwordsToReturn[index] as string,
+      parentToken: parentLinks.get(saved.id)?.token ?? null,
+      parentCode: parentLinks.get(saved.id)?.code ?? null,
     }));
 
     return {
@@ -270,7 +278,7 @@ export class StudentsService {
     rows: ImportRow[],
     teacherId: string,
     mosqueId: string,
-  ): Promise<{ created: (Student & { rawPassword: string })[]; count: number }> {
+  ): Promise<{ created: (Student & { rawPassword: string; parentToken: string | null; parentCode: string | null })[]; count: number }> {
     // Verify teacher owns the circle
     const isOwner = await this.circlesService.validateCircleOwnership(
       circleId,

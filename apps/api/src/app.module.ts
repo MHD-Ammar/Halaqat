@@ -25,6 +25,7 @@ import { MosqueRequestsModule } from "./mosque-requests/mosque-requests.module";
 import { MosquesModule } from "./mosques/mosques.module";
 import { MushafModule } from "./mushaf/mushaf.module";
 import { NotificationsModule } from "./notifications/notifications.module";
+import { ParentAccessModule } from "./parent-access/parent-access.module";
 import { PlansModule } from "./plans/plans.module";
 import { PointsModule } from "./points/points.module";
 import { ProgressModule } from "./progress/progress.module";
@@ -66,6 +67,7 @@ import { UsersModule } from "./users/users.module";
     MosquesModule,
     MosqueRequestsModule,
     PlansModule,
+    ParentAccessModule,
     DailyChallengeModule,
     GamificationModule,
     NotificationsModule,

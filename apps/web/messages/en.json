@@ -1377,7 +1377,10 @@
     "closeCards": "Close the cards",
     "qrAlt": "Login code for {name}",
     "username": "Username",
-    "password": "Password"
+    "password": "Password",
+    "parentCode": "Parents' code",
+    "parentQrAlt": "Parents' report code for {name}",
+    "forParents": "Parents"
   },
   "Plan": {
     "title": "Memorization plan",
@@ -1417,5 +1420,49 @@
     "firstHalf": "first half of p. {page}",
     "secondHalf": "second half of p. {page}",
     "restDay": "Today isn't a study day in the plan"
+  },
+  "ParentLink": {
+    "title": "Parents' report",
+    "none": "This student has no parents' link yet.",
+    "make": "Make a link and code for parents",
+    "explain": "Parents open the link and type the code once; their phone remembers them after that.",
+    "code": "Code",
+    "codeOnce": "The code is shown only now. Send it to the parents or write it on the student's card.",
+    "copyCode": "Copy code",
+    "copyLink": "Copy link",
+    "copied": "Copied",
+    "whatsapp": "Send on WhatsApp",
+    "new": "New link",
+    "stop": "Stop link",
+    "noPhone": "The student has no guardian phone, so the WhatsApp button is hidden. You can add it by editing the student.",
+    "note": "Note for parents",
+    "notePlaceholder": "e.g. Excellent commitment this week",
+    "saveNote": "Save note",
+    "noteSaved": "Note saved",
+    "noNote": "No note",
+    "stopped": "Link stopped",
+    "newTitle": "Make a new link?",
+    "newBody": "The old link and its code stop working; the parents will need the new link and code.",
+    "stopTitle": "Stop the parents' link?",
+    "stopBody": "Parents can't open the report until you make a new link.",
+    "whatsappText": "Peace be upon you. This is the link to follow {name} on Halaqat: {url}",
+    "whatsappCode": "Code: {code}",
+    "whatsappCardCode": "The code is on the student's card."
+  },
+  "ParentReport": {
+    "title": "Student report",
+    "enterCode": "Type the 6-digit code from the student's card. Your phone remembers it after the first time.",
+    "code": "Code",
+    "open": "Open report",
+    "weekOf": "Week of {date}",
+    "thisWeek": "This week",
+    "attended": "Attended {attended} of {sessions} sessions",
+    "noSessionsYet": "No sessions yet",
+    "newPages": "New pages memorized",
+    "reviewedPages": "Pages reviewed",
+    "next": "Next",
+    "teacherNote": "Teacher's note",
+    "lastFourWeeks": "Last 4 weeks",
+    "newPagesMonth": "{count, plural, =0 {No new pages} one {# new page} other {# new pages}}"
   }
 }

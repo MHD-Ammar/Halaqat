@@ -17,6 +17,7 @@ import {
 import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 
+import { ParentLinkCard } from "@/components/parents/parent-link-card";
 import { StudentPlanCard } from "@/components/plans/student-plan-card";
 import { PointsItem } from "@/components/points-item";
 import { RecitationItem } from "@/components/recitation-item";
@@ -190,6 +191,13 @@ export default function StudentProfilePage() {
 
       {/* Memorization plan */}
       <StudentPlanCard
+        studentId={student.id}
+        studentName={student.name}
+        canEdit={hasRole(["TEACHER", "ADMIN"])}
+      />
+
+      {/* Parents' link to the weekly report */}
+      <ParentLinkCard
         studentId={student.id}
         studentName={student.name}
         canEdit={hasRole(["TEACHER", "ADMIN"])}

@@ -24,6 +24,9 @@ export interface ImportedStudent {
   name: string;
   username: string;
   rawPassword: string;
+  /** The parents' link secret and its 6-digit code, for the card */
+  parentToken: string | null;
+  parentCode: string | null;
 }
 
 /** Read an Excel or CSV file (base64) into the students it lists. */

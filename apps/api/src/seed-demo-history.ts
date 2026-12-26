@@ -7,10 +7,12 @@
  */
 
 import { AttendanceStatus, Gender, RecitationQuality, SessionStatus, UserRole } from "@halaqat/types";
+import * as bcrypt from "bcrypt";
 import { DataSource, EntityManager } from "typeorm";
 
 import { awardXp } from "./gamification/award-xp";
 import { applyMosqueDefaults } from "./mosques/mosque-defaults";
+import { newLinkToken } from "./parent-access/parent-access-rules";
 
 export const SECOND_MOSQUE_ID = "00000000-0000-4000-a000-000000000002";
 
@@ -333,3 +335,29 @@ export async function seedMemorizationPlans(dataSource: DataSource, mosqueId: st
   );
   return rows.length;
 }
+
+/**
+ * A parent link for every student who has none, with the same demo code
+ * (123456) so the parent report can be tried. Only for demo data: real
+ * students get a random code on their login card.
+ */
+export async function seedParentLinks(dataSource: DataSource, mosqueId: string): Promise<number> {
+  const students: Array<{ id: string }> = await dataSource.query(
+    `SELECT s.id FROM "student" s
+     WHERE s.mosque_id = $1 AND s.deleted_at IS NULL
+       AND NOT EXISTS (SELECT 1 FROM "parent_access" p WHERE p.student_id = s.id AND p.deleted_at IS NULL)`,
+    [mosqueId],
+  );
+  if (students.length === 0) return 0;
+  const codeHash = await bcrypt.hash(DEMO_PARENT_CODE, 10);
+  for (const student of students) {
+    await dataSource.query(
+      `INSERT INTO "parent_access" (student_id, mosque_id, token, code_hash) VALUES ($1, $2, $3, $4)`,
+      [student.id, mosqueId, newLinkToken(), codeHash],
+    );
+  }
+  return students.length;
+}
+
+/** The code every demo parent link opens with */
+export const DEMO_PARENT_CODE = "123456";

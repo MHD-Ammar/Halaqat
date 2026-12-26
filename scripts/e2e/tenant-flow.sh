@@ -675,6 +675,30 @@ check "changing a plan keeps the old one as an earlier version; saving the same 
 check "removing a plan works once, then it's gone" "$(code -X DELETE $API/plans/student/$STA -H "$(H $TA)")|$(code -X DELETE $API/plans/student/$STA -H "$(H $TA)")|$(curl -s $API/plans/student/$STA -H "$(H $TA)" | jq -r .plan)" "204|404|null"
 check "setting a plan again after removing it works" "$(code -X PUT $API/plans/student/$STA -H "$(H $AA)" -H "$J" -d "$PLAN")" 200
 
+# --- Parent report: a secret link and a 6-digit code ---
+PA=$(curl -s -X POST $API/parent-access/student/$STA -H "$(H $TA)")
+PTOK=$(echo "$PA" | jq -r .token); PCODE=$(echo "$PA" | jq -r .code)
+check "the teacher makes a parent link with a 6-digit code" "$([ ${#PTOK} = 43 ] && echo "$PCODE" | grep -Eq '^[0-9]{6}$' && echo ok)|$($PSQL "select mosque_id||'|'||count(*) over () from parent_access where student_id='$STA' and deleted_at is null")" "ok|$MA|1"
+check "the link alone, a wrong code or a bad token doesn't open the report" "$(code -X POST $API/parent/report -H "$J" -d "{\"token\":\"$PTOK\"}")|$(code -X POST $API/parent/report -H "$J" -d "{\"token\":\"$PTOK\",\"code\":\"000000\"}")|$(code -X POST $API/parent/report -H "$J" -d '{"token":"nope","code":"123456"}')" "401|401|404"
+REP=$(curl -s -X POST $API/parent/report -H "$J" -d "{\"token\":\"$PTOK\",\"code\":\"$PCODE\"}")
+check "the right code opens the report, with the student, the plan and a key for this device" "$(echo "$REP" | jq -r '"\(.report.studentName|length > 0)|\(.report.plan|has("nextLesson"))|\(.report.attendance.lastFourWeeks|has("present"))|\(.remember|length > 10)"')" "true|true|true|true"
+PREM=$(echo "$REP" | jq -r .remember)
+check "the device key opens it again without the code" "$(code -X POST $API/parent/report -H "$J" -d "{\"token\":\"$PTOK\",\"remember\":\"$PREM\"}")" 200
+for _ in 1 2 3 4 5; do curl -s -o /dev/null -X POST $API/parent/report -H "$J" -d "{\"token\":\"$PTOK\",\"code\":\"000000\"}"; done
+check "five wrong codes lock the link, even for the right code; a remembered device still gets in" "$(code -X POST $API/parent/report -H "$J" -d "{\"token\":\"$PTOK\",\"code\":\"$PCODE\"}")|$(code -X POST $API/parent/report -H "$J" -d "{\"token\":\"$PTOK\",\"remember\":\"$PREM\"}")" "429|200"
+check "the teacher's note for the parents shows on the report" "$(code -X PUT $API/parent-access/student/$STA/note -H "$(H $TA)" -H "$J" -d '{"note":"  ماشاء الله، التزام ممتاز  "}')|$(curl -s -X POST $API/parent/report -H "$J" -d "{\"token\":\"$PTOK\",\"remember\":\"$PREM\"}" | jq -r .report.teacherNote)" "204|ماشاء الله، التزام ممتاز"
+check "another mosque's admin can't see, make, stop or annotate the link" "$(code $API/parent-access/student/$STA -H "$(H $AB)")|$(code -X POST $API/parent-access/student/$STA -H "$(H $AB)")|$(code -X DELETE $API/parent-access/student/$STA -H "$(H $AB)")|$(code -X PUT $API/parent-access/student/$STA/note -H "$(H $AB)" -H "$J" -d '{"note":"x"}')" "404|404|404|404"
+check "a teacher of another circle can't see or make the link; a supervisor sees it but can't make one" "$(code $API/parent-access/student/$STA -H "$(H $T2)")|$(code -X POST $API/parent-access/student/$STA -H "$(H $T2)")|$(code $API/parent-access/student/$STA -H "$(H $SUP)")|$(code -X POST $API/parent-access/student/$STA -H "$(H $SUP)")" "403|403|200|403"
+check "staff see the link (not the code) and the guardian's WhatsApp number when there is one" "$(curl -s $API/parent-access/student/$STA -H "$(H $AA)" | jq -r '"\(.token == "'"$PTOK"'")|\(has("code"))"')" "true|false"
+check "a remembered device keeps its key rather than getting a newer one" "$(curl -s -X POST $API/parent/report -H "$J" -d "{\"token\":\"$PTOK\",\"remember\":\"$PREM\"}" | jq -r .remember)" "$PREM"
+curl -s -o /dev/null -X DELETE $API/parent-access/student/$STA -H "$(H $TA)"
+NEW=$(curl -s -X POST $API/parent-access/student/$STA -H "$(H $AA)")
+check "a new link (also after stopping one) stops the old one and its remembered devices, and keeps the note" "$(code -X POST $API/parent/report -H "$J" -d "{\"token\":\"$PTOK\",\"remember\":\"$PREM\"}")|$(curl -s -X POST $API/parent/report -H "$J" -d "{\"token\":\"$(echo "$NEW" | jq -r .token)\",\"code\":\"$(echo "$NEW" | jq -r .code)\"}" | jq -r .report.teacherNote)" "404|ماشاء الله، التزام ممتاز"
+check "stopping the link works once" "$(code -X DELETE $API/parent-access/student/$STA -H "$(H $TA)")|$(code -X DELETE $API/parent-access/student/$STA -H "$(H $TA)")" "204|404"
+check "imported students come with their parents' links and codes for the cards" "$(curl -s -X POST $API/students/bulk -H "$(H $AA)" -H "$J" -d "{\"circleId\":\"$CA\",\"students\":[{\"name\":\"طالب مع أهله\"}]}" | jq -r '.created[0] | "\(.parentToken|length)|\(.parentCode|test("^[0-9]{6}$"))"')" "43|true"
+DEMO_TOK=$($PSQL "select token from parent_access where student_id='f6666666-6666-4666-a666-666666666666' and deleted_at is null")
+check "demo students have parent links that open with the demo code" "$(code -X POST $API/parent/report -H "$J" -d "{\"token\":\"$DEMO_TOK\",\"code\":\"123456\"}")" 200
+
 # --- A mosque signs up from the web and waits for the platform owner (admin A here) ---
 MRQ='{"mosqueName":"مسجد الطلب","adminName":"Admin R","email":"Admin.R@halaqat.test","phoneNumber":"0999000222","password":"request-pass-1"}'
 RQ=$(curl -s -X POST $API/mosque-requests -H "$J" -d "$MRQ")

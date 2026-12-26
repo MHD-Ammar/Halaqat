@@ -95,7 +95,14 @@ export function ImportStudentsDialog() {
   const circleName = circles.find((c) => c.id === circleId)?.name;
   // Kept between renders, so the QR codes aren't drawn again on every render
   const cards = useMemo(
-    () => (created ?? []).map((s) => ({ id: s.id, name: s.name, username: s.username, password: s.rawPassword })),
+    () => (created ?? []).map((s) => ({
+        id: s.id,
+        name: s.name,
+        username: s.username,
+        password: s.rawPassword,
+        parentToken: s.parentToken,
+        parentCode: s.parentCode,
+      })),
     [created],
   );
 
