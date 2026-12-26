@@ -3,8 +3,10 @@ name: Browser check
 # The real web app against the real API with the demo seed, in a headless
 # browser, in Arabic, as each role, on a phone and a desktop screen.
 # Screenshots of every screen are kept for 3 days as the run's "screenshots"
-# artifact for a person to look over. Runs on pushes to temporary qa/
-# branches, on pull requests and by hand; it never touches main or deploys.
+# artifact, and a push to a qa/ branch also puts them on the qa-shots branch
+# (one folder per qa/ branch, newest run only) so they can be read without the
+# artifact store. Runs on pushes to temporary qa/ branches, on pull requests
+# and by hand; it never touches main or deploys.
 on:
   pull_request:
   push:
@@ -19,6 +21,8 @@ jobs:
   browser-check:
     name: 🖥️ Browser check
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     timeout-minutes: 30
     services:
       postgres:
@@ -119,3 +123,69 @@ jobs:
           path: apps/web/e2e/report/
           retention-days: 3
           if-no-files-found: ignore
+
+  qa-shots:
+    # Its own job, so only this step holds a token that can write, and only
+    # to the qa-shots branch's folder for this qa/ branch.
+    name: 📸 Screenshots to qa-shots
+    needs: browser-check
+    if: always() && github.event_name == 'push' && needs.browser-check.result != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # One update of the branch at a time, so two qa/ runs can't overwrite each other
+    concurrency:
+      group: qa-shots
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout the qa-shots branch
+        uses: actions/checkout@v4
+        with:
+          ref: qa-shots
+          fetch-depth: 1
+        continue-on-error: true # the first run makes the branch
+
+      - name: Get the screenshots
+        uses: actions/download-artifact@v4
+        with:
+          name: screenshots
+          path: /tmp/shots
+        continue-on-error: true # a run that failed before the browser tests has none
+
+      - name: Replace this qa/ branch's folder and push
+        # One folder per qa/ branch that still exists, newest run only. The
+        # branch is one commit with no history, so old pictures don't pile up.
+        env:
+          QA_BRANCH: ${{ github.ref_name }}
+          TESTS: ${{ needs.browser-check.result }}
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          if [ ! -d .git ]; then
+            git init -q -b qa-shots
+            git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git"
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          base=$(git rev-parse -q --verify HEAD || true)
+          folder="${QA_BRANCH#qa/}"
+          # Folders of qa/ branches that were deleted go
+          live=$(git ls-remote --heads origin 'qa/*' | sed 's#.*refs/heads/qa/##')
+          for d in */; do
+            d="${d%/}"
+            [ -d "$d" ] || continue
+            echo "$live" | grep -qxF "$d" || rm -rf "$d"
+          done
+          rm -rf "$folder"; mkdir -p "$folder"
+          if [ -d /tmp/shots ] && [ -n "$(ls -A /tmp/shots)" ]; then
+            cp -r /tmp/shots/. "$folder"/
+            note="screenshots from this run"
+          else
+            note="no screenshots: the run stopped before the browser tests"
+          fi
+          echo "Run ${GITHUB_RUN_ID}, commit ${GITHUB_SHA::7}, tests ${TESTS}, $(date -u +%FT%TZ): ${note}" > "$folder/RUN.txt"
+          git add -A
+          commit=$(git commit-tree "$(git write-tree)" -m "chore: screenshots from the browser check")
+          git push -q --force-with-lease="qa-shots:${base}" origin "$commit:refs/heads/qa-shots"

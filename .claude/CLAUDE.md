@@ -40,7 +40,8 @@ pnpm + Turbo monorepo. Read this file first; it saves a scan of the code.
   `mosque:create "name"`, `platform-owner you@example.com`.
 - E2E: `bash scripts/e2e/run-all.sh` (needs a `DB_NAME` ending in `_test`).
 - Browser check: GitHub Actions `browser-check.yml` on pushes to `qa/**`
-  branches (screenshots kept 3 days as the run's artifact); locally
+  branches. Screenshots: the `qa-shots` branch, folder named after the qa/
+  branch (`git fetch origin qa-shots`), also the run's artifact for 3 days; locally
   `pnpm --filter @halaqat/web test:browser` with the API and web running.
 - Seed logins: admin@ (also platform owner), teacher@, teacher2@, examiner@,
   supervisor@ `halaqat.test`, password `password123`. Second mosque
