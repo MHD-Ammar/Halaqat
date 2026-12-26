@@ -22,10 +22,10 @@ export function MyPlanCard() {
   if (!today?.plan) return null;
 
   return (
-    <Card className="rounded-3xl border-emerald-200/60 dark:border-emerald-500/20">
+    <Card className="rounded-3xl border-success/30">
       <CardContent className="p-4 space-y-3">
         <p className="flex items-center gap-2 font-bold">
-          <CalendarClock className="h-5 w-5 text-emerald-600" />
+          <CalendarClock className="h-5 w-5 text-success" />
           {t("myTitle")}
         </p>
         <PlanLines today={today} />

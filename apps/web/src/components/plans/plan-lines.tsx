@@ -43,9 +43,9 @@ export function PlanLines({ today, compact, showEmpty = true, className }: PlanL
   return (
     <div className={cn("space-y-0.5", compact ? "text-xs" : "text-sm", className)}>
       <p className="flex items-center gap-1.5">
-        <BookOpen className={cn("shrink-0 text-emerald-600", compact ? "h-3 w-3" : "h-4 w-4")} />
+        <BookOpen className={cn("shrink-0 text-success", compact ? "h-3 w-3" : "h-4 w-4")} />
         {lesson?.done ? (
-          <span className="text-emerald-700 dark:text-emerald-400 font-medium">{t("done")}</span>
+          <span className="text-success font-medium">{t("done")}</span>
         ) : (
           <span>
             <span className="text-muted-foreground">{t("lesson")}: </span>
@@ -59,7 +59,7 @@ export function PlanLines({ today, compact, showEmpty = true, className }: PlanL
       {!today.studyDay && <p className="text-muted-foreground">{t("restDay")}</p>}
       {today.dueReview.length > 0 && (
         <p className="flex items-center gap-1.5">
-          <RotateCcw className={cn("shrink-0 text-sky-600", compact ? "h-3 w-3" : "h-4 w-4")} />
+          <RotateCcw className={cn("shrink-0 text-info", compact ? "h-3 w-3" : "h-4 w-4")} />
           <span>
             <span className="text-muted-foreground">{t("review")}: </span>
             {t("pages", { pages: pagesText(today.dueReview, locale) })}

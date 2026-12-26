@@ -135,7 +135,7 @@ function Report({ report }: { report: ParentReport }) {
       <Card>
         <CardContent className="space-y-3 p-4">
           <p className="flex items-center gap-2 font-semibold">
-            <CalendarCheck className="h-5 w-5 text-emerald-600" />
+            <CalendarCheck className="h-5 w-5 text-success" />
             {t("thisWeek")}
           </p>
           <p className="text-lg">
@@ -160,7 +160,7 @@ function Report({ report }: { report: ParentReport }) {
           <CardContent className="space-y-2 p-4 text-sm">
             <p className="font-semibold">{t("next")}</p>
             <p className="flex items-center gap-2">
-              <BookOpen className="h-4 w-4 text-emerald-600" />
+              <BookOpen className="h-4 w-4 text-success" />
               {lesson?.done
                 ? tPlan("done")
                 : lesson?.half
@@ -169,7 +169,7 @@ function Report({ report }: { report: ParentReport }) {
             </p>
             {report.plan.dueReview.length > 0 && (
               <p className="flex items-center gap-2">
-                <RotateCcw className="h-4 w-4 text-sky-600" />
+                <RotateCcw className="h-4 w-4 text-info" />
                 {tPlan("review")}: {tPlan("pages", { pages: pagesText(report.plan.dueReview, locale) })}
               </p>
             )}

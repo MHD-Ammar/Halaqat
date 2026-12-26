@@ -68,7 +68,7 @@ export default function MosqueRequestsPage() {
       </div>
 
       {/* Nothing checks the email or phone, and the admin account goes to whoever filled in the form */}
-      <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/30 dark:text-amber-200">
+      <p className="rounded-md border border-attention/40 bg-attention/10 p-3 text-sm text-foreground">
         {t("verifyFirst")}
       </p>
 
