@@ -315,3 +315,21 @@ async function seedLeagueWeeks(
     }
   }
 }
+
+/**
+ * A memorization plan for every student who has none yet: forward through
+ * the last juz' from the page the four weeks of history started near, one
+ * new page and two pages of review a study day (Saturday to Thursday).
+ */
+export async function seedMemorizationPlans(dataSource: DataSource, mosqueId: string): Promise<number> {
+  const rows: Array<{ id: string }> = await dataSource.query(
+    `INSERT INTO "memorization_plan" (student_id, mosque_id, direction, start_page, target_page, new_pages, review_pages)
+     SELECT s.id, s.mosque_id, 'forward', 582, 604, 1, 2
+     FROM "student" s
+     WHERE s.mosque_id = $1 AND s.deleted_at IS NULL
+       AND NOT EXISTS (SELECT 1 FROM "memorization_plan" p WHERE p.student_id = s.id AND p.deleted_at IS NULL)
+     RETURNING id`,
+    [mosqueId],
+  );
+  return rows.length;
+}

@@ -20,7 +20,7 @@ import { DataSource } from "typeorm";
 import { AppModule } from "./app.module";
 import { starterCampaign } from "./mosques/data/mosque-starter-kit";
 import { applyMosqueDefaults, ensurePlatformDefaults } from "./mosques/mosque-defaults";
-import { SECOND_MOSQUE_ID, seedFourWeeksOfHistory, seedSecondMosque } from "./seed-demo-history";
+import { SECOND_MOSQUE_ID, seedFourWeeksOfHistory, seedMemorizationPlans, seedSecondMosque } from "./seed-demo-history";
 
 // Test data constants
 const TEST_PASSWORD = "password123";
@@ -479,6 +479,8 @@ async function seed() {
     for (const [mosqueId, seedNumber] of [[MOSQUE_ID, 24], [SECOND_MOSQUE_ID, 7]] as const) {
       const added = await seedFourWeeksOfHistory(dataSource, mosqueId, seedNumber);
       console.log(`   ${added ? "✓" : "↷ already there for"} ${mosqueId}`);
+      const plans = await seedMemorizationPlans(dataSource, mosqueId);
+      console.log(`   ✓ ${plans} memorization plans for ${mosqueId}`);
     }
     console.log("");
 

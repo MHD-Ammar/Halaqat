@@ -21,6 +21,7 @@ import { StudentAchievement } from "../gamification/entities/student-achievement
 import { StudentMilestone } from "../gamification/entities/student-milestone.entity";
 import { GamificationModule } from "../gamification/gamification.module";
 import { NotificationsModule } from "../notifications/notifications.module";
+import { PlansModule } from "../plans/plans.module";
 import { Recitation } from "../progress/entities/recitation.entity";
 import { QuestCompletion } from "../quests/entities/quest-completion.entity";
 import { Quest } from "../quests/entities/quest.entity";
@@ -42,6 +43,7 @@ import { Student } from "../students/entities/student.entity";
     ]),
     GamificationModule,
     NotificationsModule,
+    PlansModule,
   ],
   controllers: [StudentPortalController, LeaderboardController],
   providers: [StudentPortalService, AchievementService, StudentPortalLeaderboardService],

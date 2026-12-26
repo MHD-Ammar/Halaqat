@@ -12,6 +12,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { LeagueResultModal } from "@/components/league-result-modal";
+import { MyPlanCard } from "@/components/plans/my-plan-card";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -158,6 +159,9 @@ export default function StudentPortalPage() {
           <EventBanner event={dashboardData.activeEvent} />
         </div>
       )}
+
+      {/* Memorization plan: next lesson and today's review */}
+      <MyPlanCard />
 
       {/* Stats Grid */}
       <div className="grid grid-cols-2 gap-4">

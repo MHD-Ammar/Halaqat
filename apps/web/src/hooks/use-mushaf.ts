@@ -21,6 +21,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { fetchMushafPage, prefetchAdjacentPages } from "@/services/qurani.service";
 
+import { PLANS_KEY } from "./use-memorization-plan";
+
 // ── QuraniHub Page Hooks ──────────────────────────────────────────
 
 /**
@@ -294,6 +296,8 @@ export function useRecordMushafAssessment() {
       queryClient.invalidateQueries({
         queryKey: ["mushaf", "history", variables.studentId],
       });
+      // A new lesson or review changes what the plan asks for next.
+      queryClient.invalidateQueries({ queryKey: [PLANS_KEY] });
       // Recitations / points / profile changed → refresh student-facing data.
       queryClient.invalidateQueries({
         queryKey: ["student", "profile", variables.studentId],

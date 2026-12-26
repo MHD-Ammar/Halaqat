@@ -21,6 +21,7 @@ import { useTranslations, useFormatter } from "next-intl";
 import { useState, useMemo, useCallback, useEffect } from "react";
 
 import { CircleSwitcher } from "@/components/circle-switcher";
+import { PlanLines } from "@/components/plans/plan-lines";
 import { StudentActionSheet } from "@/components/student-action-sheet";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,6 +33,7 @@ import {
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useStartSession } from "@/hooks";
+import { useCirclePlans } from "@/hooks/use-memorization-plan";
 import { useSelectedCircle } from "@/hooks/use-selected-circle";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -101,6 +103,9 @@ export default function DashboardPage() {
     isError,
     refetch,
   } = useTodaySession(circleId);
+
+  // Each student's next lesson and due review from their memorization plan
+  const { data: plans } = useCirclePlans(session ? circleId : null);
 
   // Mutation for saving attendance
   const updateMutation = useUpdateAttendance(session?.id);
@@ -399,6 +404,7 @@ export default function DashboardPage() {
               student={attendance.student}
               sessionId={session.id}
               circleId={circleId}
+              plan={plans?.[attendance.studentId]}
             >
               <Card
                 className={`transition-all cursor-pointer hover:shadow-md ${hasChange ? "ring-2 ring-primary" : ""}`}
@@ -421,8 +427,14 @@ export default function DashboardPage() {
                         className="font-medium truncate hover:text-primary hover:underline block"
                         onClick={(e) => e.stopPropagation()}
                       > */}
-                      {attendance.student.name}
+                      <p className="font-medium truncate">{attendance.student.name}</p>
                       {/* </Link> */}
+                      <PlanLines
+                        today={plans?.[attendance.studentId]}
+                        compact
+                        showEmpty={false}
+                        className="mt-1"
+                      />
                     </div>
                   </div>
 

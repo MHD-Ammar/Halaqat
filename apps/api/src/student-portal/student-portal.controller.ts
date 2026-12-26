@@ -34,6 +34,7 @@ import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { RolesGuard } from "../auth/guards/roles.guard";
 import { StoreService } from "../gamification/store.service";
 import { NotificationService } from "../notifications/notification.service";
+import { PlansService } from "../plans/plans.service";
 
 @ApiTags("Student Portal")
 @ApiBearerAuth("JWT-auth")
@@ -46,6 +47,7 @@ export class StudentPortalController {
     private readonly studentPortalService: StudentPortalService,
     private readonly storeService: StoreService,
     private readonly notificationService: NotificationService,
+    private readonly plansService: PlansService,
   ) {}
 
   /**
@@ -241,6 +243,17 @@ export class StudentPortalController {
     @CurrentUser() user: { id: string; studentId: string },
   ) {
     return this.studentPortalService.getDashboardData(user.studentId);
+  }
+
+  /**
+   * GET /student-portal/plan
+   *
+   * The student's memorization plan: the next lesson and today's review.
+   */
+  @Get("plan")
+  @ApiOperation({ summary: "The student's plan, next lesson and due review" })
+  getPlan(@CurrentUser() user: { id: string; studentId: string; mosqueId: string }) {
+    return this.plansService.forOwnStudent(user.studentId, user.mosqueId);
   }
 
   /**

@@ -17,6 +17,7 @@ import {
 import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 
+import { StudentPlanCard } from "@/components/plans/student-plan-card";
 import { PointsItem } from "@/components/points-item";
 import { RecitationItem } from "@/components/recitation-item";
 import { StatsCard } from "@/components/stats-card";
@@ -26,7 +27,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useStudentProfile } from "@/hooks";
+import { useAuth, useStudentProfile } from "@/hooks";
 
 /**
  * Get initials from name
@@ -51,6 +52,7 @@ export default function StudentProfilePage() {
   const tStudentProfile = useTranslations("StudentProfile");
 
   const { data: profile, isLoading, error } = useStudentProfile(studentId);
+  const { hasRole } = useAuth();
 
   /**
    * Format attendance status with color and translation
@@ -185,6 +187,13 @@ export default function StudentProfilePage() {
           iconColor="text-amber-500"
         />
       </div>
+
+      {/* Memorization plan */}
+      <StudentPlanCard
+        studentId={student.id}
+        studentName={student.name}
+        canEdit={hasRole(["TEACHER", "ADMIN"])}
+      />
 
       {/* Tabbed Content */}
       <Tabs defaultValue="recitations" className="w-full">

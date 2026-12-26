@@ -11,6 +11,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/lib/api";
 
+import { PLANS_KEY } from "./use-memorization-plan";
+
 /**
  * Single page recitation detail
  */
@@ -65,6 +67,7 @@ export function useRecordRecitation() {
       });
       queryClient.invalidateQueries({ queryKey: ["session"] });
       queryClient.invalidateQueries({ queryKey: ["recitations"] });
+      queryClient.invalidateQueries({ queryKey: [PLANS_KEY] });
     },
   });
 }

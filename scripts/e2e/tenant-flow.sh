@@ -654,6 +654,26 @@ SAME=$(printf '"محمد",%.0s' $(seq 1 40)); SAME="[${SAME%,}]"
 check "a list with many students of the same name gets each a different username" "$(curl -s -X POST $API/students/bulk -H "$(H $AA)" -H "$J" -d "{\"circleId\":\"$CA\",\"names\":$SAME}" | jq '[.count, (.created|map(.username)|unique|length)]|tostring' -r)" "[40,40]"
 check "the older list of names still works" "$(curl -s -X POST $API/students/bulk -H "$(H $AA)" -H "$J" -d "{\"circleId\":\"$CA\",\"names\":[\"طالب بالاسم\"]}" | jq .count)" 1
 
+# --- Memorization plan: next lesson and due review, per student and per circle ---
+STC=$($PSQL "select circle_id from student where id='$STA'")
+PLAN='{"direction":"backward","startPage":604,"targetPage":582,"newPages":1,"reviewPages":2,"studyDays":[6,0,1,2,3,4]}'
+check "the teacher sets a plan for a student in their circle" "$(curl -s -X PUT $API/plans/student/$STA -H "$(H $TA)" -H "$J" -d "$PLAN" | jq -r '"\(.plan.direction)|\(.plan.startPage)|\(.plan.newPages)|\(.progress.total)"')" "backward|604|1|23"
+check "the plan is saved in the student's mosque, once" "$($PSQL "select mosque_id||'|'||count(*) over () from memorization_plan where student_id='$STA' and deleted_at is null")" "$MA|1"
+NL=$($PSQL "select max(p) from generate_series(582,604) p where p not in (select page_number from recitation where student_id='$STA' and type='NEW_LESSON' and quality<>'POOR')")
+check "the next lesson is the first page of the plan not memorized yet" "$(curl -s $API/plans/student/$STA -H "$(H $TA)" | jq -c '.nextLesson.pages')" "[$NL]"
+check "a target behind the start, an amount other than half a page or whole pages, and a bad day are refused" "$(code -X PUT $API/plans/student/$STA -H "$(H $TA)" -H "$J" -d '{"direction":"backward","startPage":580,"targetPage":600,"newPages":1,"reviewPages":2,"studyDays":[1]}')|$(code -X PUT $API/plans/student/$STA -H "$(H $TA)" -H "$J" -d '{"direction":"forward","startPage":1,"newPages":1.5,"reviewPages":2,"studyDays":[1]}')|$(code -X PUT $API/plans/student/$STA -H "$(H $TA)" -H "$J" -d '{"direction":"forward","startPage":1,"newPages":1,"reviewPages":2,"studyDays":[7]}')" "400|400|400"
+check "another mosque's admin can't read or set the plan" "$(code $API/plans/student/$STA -H "$(H $AB)")|$(code -X PUT $API/plans/student/$STA -H "$(H $AB)" -H "$J" -d "$PLAN")" "404|404"
+check "a teacher of another circle can't read or set the plan" "$(code $API/plans/student/$STA -H "$(H $T2)")|$(code -X PUT $API/plans/student/$STA -H "$(H $T2)" -H "$J" -d "$PLAN")" "403|403"
+check "a supervisor reads the plan but can't change it" "$(code $API/plans/student/$STA -H "$(H $SUP)")|$(code -X PUT $API/plans/student/$STA -H "$(H $SUP)" -H "$J" -d "$PLAN")" "200|403"
+check "the circle's list gives the student's next lesson" "$(curl -s $API/plans/circle/$STC -H "$(H $TA)" | jq -c --arg id "$STA" '.[$id].nextLesson.pages')|$(code $API/plans/circle/$STC -H "$(H $AB)")|$(code $API/plans/circle/$STC -H "$(H $T2)")" "[$NL]|404|403"
+check "the student sees their own plan, and student B doesn't see A's" "$(curl -s $API/student-portal/plan -H "$(H $SA)" | jq -r '.plan.studentId')|$(curl -s $API/student-portal/plan -H "$(H $SB)" | jq -r --arg id "$STA" '(.plan.studentId // "none") != $id')" "$STA|true"
+PLAN2='{"direction":"backward","startPage":604,"targetPage":582,"newPages":2,"reviewPages":3,"studyDays":[6,0,1,2,3,4]}'
+curl -s -o /dev/null -X PUT $API/plans/student/$STA -H "$(H $TA)" -H "$J" -d "$PLAN"
+curl -s -o /dev/null -X PUT $API/plans/student/$STA -H "$(H $TA)" -H "$J" -d "$PLAN2"
+check "changing a plan keeps the old one as an earlier version; saving the same plan adds none" "$($PSQL "select string_agg(version||':'||new_pages||':'||(deleted_at is null), ',' order by version) from memorization_plan where student_id='$STA'" | sed -E 's/^.*,([0-9]+:[0-9.]+:(true|false)),([0-9]+:[0-9.]+:(true|false))$/\1,\3/')" "$($PSQL "select max(version)-1 from memorization_plan where student_id='$STA'"):1.0:false,$($PSQL "select max(version) from memorization_plan where student_id='$STA'"):2.0:true"
+check "removing a plan works once, then it's gone" "$(code -X DELETE $API/plans/student/$STA -H "$(H $TA)")|$(code -X DELETE $API/plans/student/$STA -H "$(H $TA)")|$(curl -s $API/plans/student/$STA -H "$(H $TA)" | jq -r .plan)" "204|404|null"
+check "setting a plan again after removing it works" "$(code -X PUT $API/plans/student/$STA -H "$(H $AA)" -H "$J" -d "$PLAN")" 200
+
 # --- A mosque signs up from the web and waits for the platform owner (admin A here) ---
 MRQ='{"mosqueName":"مسجد الطلب","adminName":"Admin R","email":"Admin.R@halaqat.test","phoneNumber":"0999000222","password":"request-pass-1"}'
 RQ=$(curl -s -X POST $API/mosque-requests -H "$J" -d "$MRQ")

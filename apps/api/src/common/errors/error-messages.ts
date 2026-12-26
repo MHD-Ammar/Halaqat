@@ -64,6 +64,8 @@ export const KNOWN_MESSAGES_AR: Readonly<Record<string, string>> = {
   "This request was already decided": "هذا الطلب تمت معالجته من قبل",
   "Only the platform owner can do this": "هذا الإجراء لصاحب المنصة فقط",
   "Request not found": "الطلب غير موجود",
+  "This student has no plan": "لا توجد خطة حفظ لهذا الطالب",
+  "The target page must come after the start page in the plan's direction": "صفحة الهدف يجب أن تأتي بعد صفحة البداية في اتجاه الخطة",
   [PROXY_NOT_SET_UP]: "الخادم غير مُعدّ بعد، حاول مرة أخرى لاحقاً",
   "Shields are paused while the streak is paused": "الدروع متوقفة مؤقتاً مع توقف سلسلة الأيام",
   "Streak badges are paused while the streak is paused": "أوسمة سلسلة الأيام متوقفة مؤقتاً مع توقف السلسلة",
