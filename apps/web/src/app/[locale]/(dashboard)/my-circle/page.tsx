@@ -16,12 +16,14 @@ import {
   RefreshCw,
   Users,
   PlayCircle,
+  Coffee,
 } from "lucide-react";
 import { useTranslations, useFormatter } from "next-intl";
 import { useState, useMemo, useCallback, useEffect } from "react";
 
 import { QrAttendanceScanner } from "@/components/attendance/qr-attendance-scanner";
 import { CircleSwitcher } from "@/components/circle-switcher";
+import { isRestToday, RestDaysSheet } from "@/components/commitment/rest-days-sheet";
 import { PlanLines } from "@/components/plans/plan-lines";
 import { StudentActionSheet } from "@/components/student-action-sheet";
 import { Button } from "@/components/ui/button";
@@ -41,6 +43,7 @@ import {
   useTodaySession,
   useUpdateAttendance,
 } from "@/hooks/use-today-session";
+import { useRestDays } from "@/hooks/use-week";
 
 /**
  * Status cycle order for toggling
@@ -69,6 +72,7 @@ export default function DashboardPage() {
   const t = useTranslations("MyCircle");
   const tCommon = useTranslations("Common");
   const tSession = useTranslations("DailySession");
+  const tRest = useTranslations("RestDays");
   const format = useFormatter();
 
   // Local state for tracking changes
@@ -107,6 +111,7 @@ export default function DashboardPage() {
 
   // Each student's next lesson and due review from their memorization plan
   const { data: plans } = useCirclePlans(session ? circleId : null);
+  const { data: restDays } = useRestDays(circleId);
 
   // Mutation for saving attendance
   const updateMutation = useUpdateAttendance(session?.id);
@@ -349,8 +354,18 @@ export default function DashboardPage() {
           </h1>
           <p className="text-muted-foreground">{session?.circle?.name ?? circleName}</p>
         </div>
-        <CircleSwitcher disabled={hasChanges} value={circleId} />
+        <div className="flex items-center gap-2">
+          <RestDaysSheet circleId={circleId} />
+          <CircleSwitcher disabled={hasChanges} value={circleId} />
+        </div>
       </div>
+
+      {isRestToday(restDays) && (
+        <div className="mb-4 flex items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm font-medium text-sky-800 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-300">
+          <Coffee className="h-4 w-4 shrink-0" />
+          {tRest("todayRest")}
+        </div>
+      )}
 
       {/* Start Session Card */}
       {!session && !sessionLoading && circleId && (

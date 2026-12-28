@@ -32,3 +32,32 @@ export async function mosqueTimeZone(manager: EntityManager, mosqueId: string): 
 export async function mosqueToday(manager: EntityManager, mosqueId: string, now: Date = new Date()): Promise<string> {
   return dayInTimeZone(await mosqueTimeZone(manager, mosqueId), now);
 }
+
+/** The day `n` days after a day (before it for a negative `n`). */
+export function addDays(day: string, n: number): string {
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Whole days from one day to another (negative when `to` comes first). */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
+
+/** Whether a "YYYY-MM-DD" string is a real calendar day (not 2027-02-30). */
+export function isRealDay(day: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+  const parsed = Date.parse(`${day}T00:00:00Z`);
+  return !Number.isNaN(parsed) && new Date(parsed).toISOString().slice(0, 10) === day;
+}
+
+/** The weekday of a day: 0 = Sunday … 6 = Saturday. */
+export function weekdayOf(day: string): number {
+  return new Date(`${day}T00:00:00Z`).getUTCDay();
+}
+
+/** The Saturday a mosque week starts on, for any day in it (weeks run Saturday to Friday). */
+export function weekStartOf(day: string): string {
+  return addDays(day, -((weekdayOf(day) + 1) % 7));
+}

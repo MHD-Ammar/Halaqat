@@ -390,6 +390,52 @@ XP0=$($PSQL "select total_xp from student where id='$STA'")
 check "assessment saves both pages" "$(curl -s -X POST $API/progress/recitations/assess -H "$(H $TA)" -H "$J" -d "$AS" | jq .pageCount)" 2
 check "assessment saves the page's mistake" "$($PSQL "select r.mistakes_count||'|'||count(m.id) from recitation r left join recitation_mistake m on m.recitation_id=r.id where r.session_id='$SID' and r.page_number=10 group by r.id")" "1|1"
 check "assessment adds the pages' XP" "$($PSQL "select total_xp - $XP0 = (select sum(xp_awarded) from recitation where session_id='$SID' and page_number in (10,11)) from student where id='$STA'")" t
+# --- Weekly commitment, comebacks and rest days (ADR 0002) ---
+TODAY=$($PSQL "select to_char(now() at time zone time_zone, 'YYYY-MM-DD') from mosque where id='$MA'")
+day() { date -u -d "$TODAY $1 day" +%F; }
+WSTART=$(date -u -d "$TODAY -$(( ( $(date -u -d "$TODAY" +%u) + 1 ) % 7 )) day" +%F)
+STW=00000000-0000-4000-a000-0000000000e7
+$PSQL "insert into student(id,name,circle_id,mosque_id) values ('$STW','Week Student','$CA','$MA')" >/dev/null
+# Four past sessions: present, absent, excused, present -> one comeback (an excused day is no absence)
+for i in 1 2 3 4; do $PSQL "insert into session(id,date,status,circle_id,mosque_id) values ('00000000-0000-4000-b000-00000000000$i','$(day -$((40-i)))','CLOSED','$CA','$MA')" >/dev/null; done
+$PSQL "insert into attendance(session_id,student_id,mosque_id,status) values
+ ('00000000-0000-4000-b000-000000000001','$STW','$MA','PRESENT'), ('00000000-0000-4000-b000-000000000002','$STW','$MA','ABSENT'),
+ ('00000000-0000-4000-b000-000000000003','$STW','$MA','EXCUSED'), ('00000000-0000-4000-b000-000000000004','$STW','$MA','PRESENT')" >/dev/null
+# Today the circle meets and the student comes
+$PSQL "insert into session(id,date,status,circle_id,mosque_id) values ('00000000-0000-4000-b000-000000000005','$TODAY','OPEN','$CA','$MA');
+ insert into attendance(session_id,student_id,mosque_id,status) values ('00000000-0000-4000-b000-000000000005','$STW','$MA','PRESENT')" >/dev/null
+SW=$(slogin $STW "$AA")
+W=$(curl -s $API/student-portal/week -H "$(H $SW)")
+check "the week starts on Saturday and runs seven days" "$(echo "$W" | jq -r '"\(.weekStart)|\(.days|length)"')" "$WSTART|7"
+check "with no plan the goal is the circle's session days, and today is kept" "$(echo "$W" | jq -r '"\(.goal>=1)|\(.done>=1)|\(.days[]|select(.date=="'"$TODAY"'")|.kept)"')" "true|true|true"
+check "one comeback, an excused day is no absence" "$(echo "$W" | jq .comebacks)" 1
+# Rest days: the teacher of the circle declares them; nobody else outside it can
+REST=$(curl -s -X POST $API/circles/$CA/rest-days -H "$(H $TA)" -H "$J" -d "{\"startDate\":\"$TODAY\",\"endDate\":\"$TODAY\",\"reason\":\"exams\"}" | jq -r .id)
+check "teacher A declares a rest day for their circle" "$($PSQL "select mosque_id||'|'||reason from circle_rest_day where id='$REST'")" "$MA|exams"
+W=$(curl -s $API/student-portal/week -H "$(H $SW)")
+check "a rest day leaves the goal" "$(echo "$W" | jq -r '.days[]|select(.date=="'"$TODAY"'")|"\(.rest)|\(.planned)"')" "true|false"
+check "teacher2 cannot declare rest days for teacher A's circle" "$(code -X POST $API/circles/$CA/rest-days -H "$(H $T2)" -H "$J" -d "{\"startDate\":\"$TODAY\",\"endDate\":\"$TODAY\"}")" 403
+check "admin B cannot declare rest days for A's circle" "$(code -X POST $API/circles/$CA/rest-days -H "$(H $AB)" -H "$J" -d "{\"startDate\":\"$TODAY\",\"endDate\":\"$TODAY\"}")" 404
+check "admin B cannot list A's rest days" "$(code $API/circles/$CA/rest-days -H "$(H $AB)")" 404
+check "the supervisor lists A's rest days, with the mosque's today" "$(curl -s $API/circles/$CA/rest-days -H "$(H $SUP)" | jq -r "([.restDays[]|select(.id==\"$REST\")]|length|tostring) + \"|\" + .today")" "1|$TODAY"
+check "a student cannot declare rest days" "$(code -X POST $API/circles/$CA/rest-days -H "$(H $SW)" -H "$J" -d "{\"startDate\":\"$TODAY\",\"endDate\":\"$TODAY\"}")" 403
+check "the last day before the first is refused" "$(code -X POST $API/circles/$CA/rest-days -H "$(H $TA)" -H "$J" -d "{\"startDate\":\"$(day +2)\",\"endDate\":\"$TODAY\"}")" 400
+check "more than 60 days at a time is refused" "$(code -X POST $API/circles/$CA/rest-days -H "$(H $TA)" -H "$J" -d "{\"startDate\":\"$TODAY\",\"endDate\":\"$(day +60)\"}")" 400
+check "a week that has ended can't get rest days" "$(code -X POST $API/circles/$CA/rest-days -H "$(H $TA)" -H "$J" -d "{\"startDate\":\"$(day -8)\",\"endDate\":\"$(day -8)\"}")" 400
+check "a date that doesn't exist is refused" "$(code -X POST $API/circles/$CA/rest-days -H "$(H $TA)" -H "$J" -d '{"startDate":"2027-02-30","endDate":"2027-03-01"}')" 400
+check "teacher2 cannot take back A's rest day" "$(code -X DELETE $API/circles/$CA/rest-days/$REST -H "$(H $T2)")" 403
+check "admin B cannot take back A's rest day" "$(code -X DELETE $API/circles/$CA/rest-days/$REST -H "$(H $AB)")" 404
+check "teacher A takes the rest day back" "$(code -X DELETE $API/circles/$CA/rest-days/$REST -H "$(H $TA)")" 204
+check "the day is in the goal again" "$(curl -s $API/student-portal/week -H "$(H $SW)" | jq -r '.days[]|select(.date=="'"$TODAY"'")|.planned')" true
+# Taking back a run that began last week keeps last week's days
+RLW=$($PSQL "insert into circle_rest_day(circle_id,mosque_id,start_date,end_date) values ('$CA','$MA','$(date -u -d "$WSTART -2 day" +%F)','$TODAY') returning id" | head -1)
+check "a run that began last week is cut short, not removed" "$(code -X DELETE $API/circles/$CA/rest-days/$RLW -H "$(H $TA)")|$($PSQL "select to_char(end_date,'YYYY-MM-DD')||'|'||(deleted_at is null) from circle_rest_day where id='$RLW'")" "204|$(date -u -d "$WSTART -1 day" +%F)|true"
+# A session missed on a rest day isn't an absence: no comeback is counted after it
+$PSQL "update attendance set status='PRESENT' where session_id='00000000-0000-4000-b000-000000000002' and student_id='$STW';
+ update attendance set status='ABSENT' where session_id='00000000-0000-4000-b000-000000000003' and student_id='$STW';
+ insert into circle_rest_day(circle_id,mosque_id,start_date,end_date) values ('$CA','$MA','$(day -37)','$(day -37)')" >/dev/null
+check "a session missed on a rest day isn't an absence" "$(curl -s $API/student-portal/week -H "$(H $SW)" | jq .comebacks)" 0
+
 # --- How well each page is held (stability map and due review) ---
 check "the recited pages get their stability at once" "$($PSQL "select count(*) from page_memory where student_id='$STA' and page in (10,11) and learned and mosque_id='$MA'")" 2
 MAP=$(curl -s $API/memory/student/$STA -H "$(H $TA)")

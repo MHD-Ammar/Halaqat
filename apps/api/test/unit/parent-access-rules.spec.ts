@@ -10,7 +10,6 @@ import {
   parentTracker,
   rememberKey,
   REMEMBER_DAYS,
-  weekStartSaturday,
   whatsappNumber,
 } from "../../src/parent-access/parent-access-rules";
 
@@ -62,13 +61,6 @@ describe("whatsappNumber", () => {
   });
 });
 
-describe("weekStartSaturday", () => {
-  it("is the Saturday on or before the date", () => {
-    expect(weekStartSaturday("2026-12-26")).toBe("2026-12-26"); // a Saturday
-    expect(weekStartSaturday("2026-12-31")).toBe("2026-12-26"); // a Thursday
-    expect(weekStartSaturday("2027-01-01")).toBe("2026-12-26"); // a Friday
-  });
-});
 
 describe("parentTracker", () => {
   it("counts report opens per link, whatever the address", () => {

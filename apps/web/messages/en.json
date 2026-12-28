@@ -1517,5 +1517,22 @@
     "saveFailed": "The exam rules couldn't be saved",
     "loadError": "The exam rules couldn't load",
     "retry": "Try again"
+  },
+  "RestDays": {
+    "open": "Rest days",
+    "title": "Rest days for the circle",
+    "description": "On rest days no attendance is expected, and the students' weekly commitment isn't lowered.",
+    "from": "From",
+    "to": "To",
+    "reason": "Reason (optional), such as exams",
+    "add": "Add rest days",
+    "listTitle": "Coming rest days",
+    "none": "No rest days coming.",
+    "rangeTo": "to",
+    "remove": "Remove these rest days",
+    "saved": "Rest days saved",
+    "removed": "Rest days removed",
+    "saveFailed": "The rest days weren't saved, try again",
+    "todayRest": "Today is a rest day for the circle"
   }
 }

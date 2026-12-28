@@ -103,6 +103,15 @@ export const KNOWN_MESSAGES_AR: Readonly<Record<string, string>> = {
   "Teacher ID is required": "اختر أستاذاً للحلقة",
   "Some of the submitted data is invalid": "بعض البيانات المُدخلة غير صحيحة",
   "The data changed while saving, please try again": "تعذّر الحفظ لأن البيانات تغيّرت، حاول مرة أخرى",
+  "Rest days must be real dates": "أيام الراحة يجب أن تكون تواريخ صحيحة",
+  "The last rest day can't be before the first": "آخر يوم راحة لا يمكن أن يكون قبل أوله",
+  "Rest days can be up to 60 days at a time": "يمكن تحديد 60 يوم راحة بالأكثر في المرة الواحدة",
+  "Rest days start this week or later": "تبدأ أيام الراحة من هذا الأسبوع أو بعده",
+  "Rest days can be set up to a year ahead": "يمكن تحديد أيام الراحة قبل سنة بالأكثر",
+  "Rest days not found": "أيام الراحة غير موجودة",
+  "Rest days in a week that has ended stay as they were": "أيام الراحة في أسبوع انتهى تبقى كما هي",
+  "startDate must be a date like 2027-01-09": "اختر تاريخ أول يوم راحة",
+  "endDate must be a date like 2027-01-09": "اختر تاريخ آخر يوم راحة",
 };
 
 export function arabicMessage(message: string, code: ErrorCode): string {

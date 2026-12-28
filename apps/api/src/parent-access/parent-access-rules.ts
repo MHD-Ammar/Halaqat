@@ -88,14 +88,6 @@ export function whatsappNumber(phone: string | null | undefined): string | null 
   return digits.length >= 10 && digits.length <= 15 ? digits : null;
 }
 
-/** The Saturday (YYYY-MM-DD) that starts the week a date falls in: circles count the week from Saturday. */
-export function weekStartSaturday(day: string): string {
-  const date = new Date(`${day}T00:00:00Z`);
-  const back = (date.getUTCDay() + 1) % 7; // Saturday = 6 → 0 days back
-  date.setUTCDate(date.getUTCDate() - back);
-  return date.toISOString().slice(0, 10);
-}
-
 /** The rate-limit key for opening a report: the link it opens */
 export function parentTracker(body: unknown): string {
   const token = (body as { token?: unknown } | undefined)?.token;

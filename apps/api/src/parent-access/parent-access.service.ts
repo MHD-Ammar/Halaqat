@@ -28,10 +28,9 @@ import {
   newLinkToken,
   newParentCode,
   rememberKey,
-  weekStartSaturday,
   whatsappNumber,
 } from "./parent-access-rules";
-import { dayInTimeZone, mosqueTimeZone } from "../common/utils/mosque-day";
+import { dayInTimeZone, mosqueTimeZone, weekStartOf } from "../common/utils/mosque-day";
 import { isUniqueViolation } from "../common/utils/unique-violation";
 import { PlansService, PlanToday } from "../plans/plans.service";
 import { assertCanReadStudent, SessionCaller } from "../sessions/session-access";
@@ -220,7 +219,7 @@ export class ParentAccessService {
 
     const timeZone = await mosqueTimeZone(manager, access.mosqueId);
     const today = dayInTimeZone(timeZone);
-    const weekStart = weekStartSaturday(today);
+    const weekStart = weekStartOf(today);
     const fourWeeksStart = new Date(`${weekStart}T00:00:00Z`);
     fourWeeksStart.setUTCDate(fourWeeksStart.getUTCDate() - 21);
     const since = fourWeeksStart.toISOString().slice(0, 10);

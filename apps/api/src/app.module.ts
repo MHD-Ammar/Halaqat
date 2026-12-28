@@ -15,6 +15,7 @@ import { AppController } from "./app.controller";
 import { AppService } from "./app.service";
 import { AuthModule } from "./auth/auth.module";
 import { CirclesModule } from "./circles/circles.module";
+import { CommitmentModule } from "./commitment/commitment.module";
 import { RequestIdMiddleware } from "./common/middleware/request-id.middleware";
 import { envValidationSchema, typeOrmConfig } from "./config";
 import { CurriculumModule } from "./curriculum/curriculum.module";
@@ -68,6 +69,7 @@ import { UsersModule } from "./users/users.module";
     MosqueRequestsModule,
     PlansModule,
     MemoryModule,
+    CommitmentModule,
     ParentAccessModule,
     GamificationModule,
     NotificationsModule,

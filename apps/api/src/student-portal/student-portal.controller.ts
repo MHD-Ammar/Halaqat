@@ -32,6 +32,7 @@ import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { RolesGuard } from "../auth/guards/roles.guard";
+import { CommitmentService } from "../commitment/commitment.service";
 import { StoreService } from "../gamification/store.service";
 import { MemoryService } from "../memory/memory.service";
 import { NotificationService } from "../notifications/notification.service";
@@ -50,6 +51,7 @@ export class StudentPortalController {
     private readonly notificationService: NotificationService,
     private readonly plansService: PlansService,
     private readonly memoryService: MemoryService,
+    private readonly commitmentService: CommitmentService,
   ) {}
 
   /**
@@ -239,6 +241,18 @@ export class StudentPortalController {
   @ApiOperation({ summary: "The student's stability map" })
   getMemory(@CurrentUser() user: { studentId: string }) {
     return this.memoryService.mapFor(user.studentId);
+  }
+
+  /**
+   * GET /student-portal/week
+   *
+   * This week's commitment (Saturday to Friday): the goal, the days kept,
+   * rest days, and how many times the student came back after an absence.
+   */
+  @Get("week")
+  @ApiOperation({ summary: "The student's weekly commitment and comebacks" })
+  getWeek(@CurrentUser() user: { studentId: string; mosqueId: string }) {
+    return this.commitmentService.weekOf(user.studentId, user.mosqueId);
   }
 
   /**
