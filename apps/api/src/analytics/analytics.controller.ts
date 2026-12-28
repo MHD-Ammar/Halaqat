@@ -14,6 +14,7 @@ import {
   ApiQuery,
 } from "@nestjs/swagger";
 
+import { AlertsService } from "./alerts.service";
 import { AnalyticsService } from "./analytics.service";
 import { CurrentMosqueId } from "../auth/decorators/current-mosque-id.decorator";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
@@ -26,7 +27,22 @@ import { RolesGuard } from "../auth/guards/roles.guard";
 @Controller("analytics")
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class AnalyticsController {
-  constructor(private readonly analyticsService: AnalyticsService) {}
+  constructor(
+    private readonly analyticsService: AnalyticsService,
+    private readonly alertsService: AlertsService,
+  ) {}
+
+  /**
+   * GET /analytics/alerts
+   * The early warning list: students falling behind or drifting away, each
+   * with what happened, for the supervisor to act on.
+   */
+  @Get("alerts")
+  @Roles(UserRole.ADMIN, UserRole.SUPERVISOR)
+  @ApiOperation({ summary: "Students who need a look: two absences, no recitation for 10 days, falling grades" })
+  alerts(@CurrentMosqueId() mosqueId: string) {
+    return this.alertsService.forMosque(mosqueId);
+  }
 
   /**
    * GET /analytics/overview

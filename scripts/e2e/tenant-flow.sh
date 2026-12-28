@@ -462,6 +462,17 @@ check "a goal the circle reached while the student came is their badge" "$(echo 
 check "mosque B's student sees neither A's goal nor A's badges" "$(curl -s $API/student-portal/circle-goal -H "$(H $SB)" | jq -r "\"\(.current.id // \"none\")|\([.badges[]|select(.id==\"$GOLD\" or .id==\"$GOAL\")]|length)\"")" "none|0"
 check "an ended goal stays as it was" "$(code -X DELETE $API/circles/$CA/challenges/$GOLD -H "$(H $TA)")" 400
 
+# --- The supervisor's early warning list ---
+STX=00000000-0000-4000-a000-0000000000e8
+$PSQL "insert into student(id,name,circle_id,mosque_id) values ('$STX','Away Student','$CA','$MA');
+ insert into attendance(session_id,student_id,mosque_id,status) values
+ ('00000000-0000-4000-b000-000000000004','$STX','$MA','ABSENT'), ('00000000-0000-4000-b000-000000000005','$STX','$MA','ABSENT')" >/dev/null
+check "the supervisor sees two absences in a row" "$(curl -s $API/analytics/alerts -H "$(H $SUP)" | jq -r ".[]|select(.studentId==\"$STX\")|.alerts[0]|\"\(.kind)|\(.count)\"")" "ABSENT_TWICE|2"
+check "admin B's list hides A's students" "$(curl -s $API/analytics/alerts -H "$(H $AB)" | jq "[.[]|select(.studentId==\"$STX\")]|length")" 0
+check "a teacher cannot read the mosque's alerts" "$(code $API/analytics/alerts -H "$(H $TA)")" 403
+$PSQL "update attendance set status='EXCUSED' where student_id='$STX' and session_id='00000000-0000-4000-b000-000000000005'" >/dev/null
+check "an excused session is no absence" "$(curl -s $API/analytics/alerts -H "$(H $SUP)" | jq "[.[]|select(.studentId==\"$STX\")]|length")" 0
+
 # --- How well each page is held (stability map and due review) ---
 check "the recited pages get their stability at once" "$($PSQL "select count(*) from page_memory where student_id='$STA' and page in (10,11) and learned and mosque_id='$MA'")" 2
 MAP=$(curl -s $API/memory/student/$STA -H "$(H $TA)")

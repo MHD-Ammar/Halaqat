@@ -28,6 +28,8 @@ import {
 import { useAdminStats, useTeacherPerformance, useUserProfile } from "@/hooks";
 import { useToast } from "@/hooks/use-toast";
 
+import { AlertsCard } from "./alerts-card";
+
 /**
  * Format date for display
  */
@@ -76,6 +78,9 @@ export function AdminDashboard() {
         </h1>
         <p className="text-muted-foreground">{t("adminDescription")}</p>
       </div>
+
+      {/* Who is falling behind: the first thing a supervisor sees */}
+      <AlertsCard />
 
       {/* Stats Grid */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">

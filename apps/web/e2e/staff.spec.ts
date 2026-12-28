@@ -151,6 +151,15 @@ test.describe("teacher on a phone", () => {
   });
 });
 
+test("a supervisor sees who needs a look first", async ({ page }) => {
+  const problems = watchForErrors(page);
+  await staffLogin(page, "supervisor@halaqat.test");
+  await page.goto("/ar/overview");
+  await expect(page.getByText(ar.Alerts.title)).toBeVisible();
+  await shot(page, "31-supervisor-alerts");
+  expect(problems).toEqual([]);
+});
+
 test("a supervisor reads the plan without an edit button", async ({ page }) => {
   const problems = watchForErrors(page);
   await staffLogin(page, "supervisor@halaqat.test");

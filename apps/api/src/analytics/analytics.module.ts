@@ -7,6 +7,7 @@
 import { Module } from "@nestjs/common";
 import { TypeOrmModule } from "@nestjs/typeorm";
 
+import { AlertsService } from "./alerts.service";
 import { AnalyticsController } from "./analytics.controller";
 import { AnalyticsService } from "./analytics.service";
 import { Circle } from "../circles/entities/circle.entity";
@@ -28,7 +29,7 @@ import { User } from "../users/entities/user.entity";
     ]),
   ],
   controllers: [AnalyticsController],
-  providers: [AnalyticsService],
+  providers: [AnalyticsService, AlertsService],
   exports: [AnalyticsService],
 })
 export class AnalyticsModule {}

@@ -1605,5 +1605,23 @@
     "pastReached": "Reached",
     "badgesTitle": "Circle badges",
     "badgesNone": "When your circle reaches a goal with you, its badge shows here."
+  },
+  "Alerts": {
+    "title": "Students who need a look",
+    "description": "A short list of who fell behind or stayed away, with a suggested step for each.",
+    "none": "Nothing to worry about right now.",
+    "error": "The list didn't load.",
+    "retry": "Try again",
+    "more": "and {count, plural, =1 {one more student} other {# more students}}",
+    "kind": {
+      "ABSENT_TWICE": "Missed {count} sessions in a row.",
+      "NO_RECITATION": "No recitation for {count} days.",
+      "QUALITY_DROP": "Grades fell in the last three recitations."
+    },
+    "step": {
+      "ABSENT_TWICE": "Suggestion: call the parents and ask after them kindly.",
+      "NO_RECITATION": "Suggestion: ask the teacher to hear them first next session.",
+      "QUALITY_DROP": "Suggestion: lighten new pages and add review for a week."
+    }
   }
 }
