@@ -125,6 +125,7 @@ export default function ExamSessionPage({ params }: { params: Promise<{ id: stri
         }),
       );
       setStep("DONE");
+      window.scrollTo({ top: 0 });
     } catch (error) {
       // The interceptor already put the Arabic message in place
       const message = (error as { response?: { data?: { message?: unknown } } }).response?.data?.message;
@@ -274,7 +275,7 @@ export default function ExamSessionPage({ params }: { params: Promise<{ id: stri
       </Button>
 
       <Sheet open={!!markingQuestion} onOpenChange={(open) => !open && setMarking(null)}>
-        <SheetContent side="bottom" className="h-[95vh] overflow-y-auto">
+        <SheetContent side="bottom" className="h-[95vh] overflow-y-auto px-3 sm:px-6">
           {markingQuestion && markingQuestion.fromPage !== null && markingQuestion.toPage !== null && (
             <>
               <SheetHeader>

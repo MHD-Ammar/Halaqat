@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { MarkedWord } from "@/hooks/use-exam-lab";
 import { useMushafPage } from "@/hooks/use-mushaf";
+import { cn } from "@/lib/utils";
 
 interface ExamQuestionMushafProps {
   fromPage: number;
@@ -98,7 +99,8 @@ export function ExamQuestionMushaf({ fromPage, toPage, words, onChange }: ExamQu
         </Button>
       </div>
 
-      <div className="rounded-xl border bg-card">
+      {/* While the mistake picker is open, a finger drag picks the type instead of scrolling */}
+      <div className={cn("-mx-3 overflow-x-hidden bg-card", radial.state !== null ? "touch-none" : "touch-pan-y")}>
         {isLoading ? (
           <Skeleton className="h-96 w-full" />
         ) : error ? (
@@ -110,7 +112,13 @@ export function ExamQuestionMushaf({ fromPage, toPage, words, onChange }: ExamQu
             </Button>
           </div>
         ) : pageData ? (
-          <MushafPageRenderer page={pageData} interactive highlightedWords={marked} onWordPointerDown={onWordPointerDown} />
+          <MushafPageRenderer
+            page={pageData}
+            interactive
+            highlightedWords={marked}
+            onWordPointerDown={onWordPointerDown}
+            className="px-1 py-3"
+          />
         ) : null}
       </div>
 
