@@ -20,7 +20,7 @@ import {
   StoredPage,
 } from "./page-memory-rules";
 import { pageReviews, refreshPageMemory, replayPages } from "./page-memory-store";
-import { dayInTimeZone } from "../daily-challenge/daily-streak";
+import { dayInTimeZone } from "../common/utils/mosque-day";
 import { RecitationMistake } from "../mushaf/entities/recitation-mistake.entity";
 import { assertCanReadStudent, SessionCaller } from "../sessions/session-access";
 import { Student } from "../students/entities/student.entity";

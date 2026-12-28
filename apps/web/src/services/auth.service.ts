@@ -78,8 +78,8 @@ export async function getProfile(): Promise<{
  */
 export async function studentLogin(
   credentials: StudentLoginCredentials,
-): Promise<AuthResponse & { student: { id: string; name: string; username: string; totalXp: number; currentLevel: number; currentStreak: number } }> {
-  const response = await api.post<AuthResponse & { student: { id: string; name: string; username: string; totalXp: number; currentLevel: number; currentStreak: number } }>(
+): Promise<AuthResponse & { student: { id: string; name: string; username: string; totalXp: number; earnedXp: number; currentLevel: number } }> {
+  const response = await api.post<AuthResponse & { student: { id: string; name: string; username: string; totalXp: number; earnedXp: number; currentLevel: number } }>(
     "/auth/student/login",
     credentials,
   );

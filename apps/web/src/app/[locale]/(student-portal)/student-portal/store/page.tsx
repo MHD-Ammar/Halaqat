@@ -31,7 +31,7 @@ export default function StudentStorePage() {
   const { toast } = useToast();
   
   const { data: storeItems, isLoading: isStoreLoading } = useStoreItems();
-  const { data: dashboardData, isLoading: isDashboardLoading } = useStudentDashboard("ramadan");
+  const { data: dashboardData, isLoading: isDashboardLoading } = useStudentDashboard();
   const purchaseMutation = usePurchaseItem();
 
   const [selectedItem, setSelectedItem] = useState<StoreItemWithStatus | null>(null);

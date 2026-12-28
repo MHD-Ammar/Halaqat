@@ -64,6 +64,9 @@ memorization plan.
      when the student attended a session or recited), move the shields onto it,
      then remove the daily-challenge module, its routes and its tables with a
      migration.
+   - 28 Dec 2026: done another way. ADR 0002 replaced the streak with a weekly
+     commitment, so the streak, its shields and the daily-challenge module
+     were removed; the tables stay as history (see ADR 0002, point 3).
    - Mid-January: decide whether a simple Ramadan template comes back as a
      "challenge" under point 2. Ramadan 1448 is expected around 8 Feb 2027.
 

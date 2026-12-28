@@ -1,4 +1,4 @@
-import { QuestCategory, STREAK_BONUS_PAUSED } from "@halaqat/types";
+import { QuestCategory } from "@halaqat/types";
 import { Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository, EntityManager, IsNull } from "typeorm";
@@ -64,12 +64,8 @@ export class AchievementService {
       let conditionMet = false;
 
       switch (achievement.criteriaType) {
-        case AchievementCriteriaType.STREAK_DAYS:
-          // Nothing is earned from the streak while it is paused (ADR 0001)
-          conditionMet = !STREAK_BONUS_PAUSED && student.maxStreak >= achievement.criteriaTarget;
-          break;
         case AchievementCriteriaType.TOTAL_XP:
-          conditionMet = student.totalXp >= achievement.criteriaTarget;
+          conditionMet = student.earnedXp >= achievement.criteriaTarget;
           break;
         case AchievementCriteriaType.TOTAL_QUESTS_CATEGORY:
           if (achievement.criteriaCategory) {
@@ -106,9 +102,7 @@ export class AchievementService {
   ): Promise<number> {
     switch (achievement.criteriaType) {
       case AchievementCriteriaType.TOTAL_XP:
-        return student?.totalXp ?? 0;
-      case AchievementCriteriaType.STREAK_DAYS:
-        return student?.maxStreak ?? 0;
+        return student?.earnedXp ?? 0;
       case AchievementCriteriaType.TOTAL_QUESTS_CATEGORY: {
         if (!achievement.criteriaCategory) return 0;
         if (totalQuestsCountCache[achievement.criteriaCategory] !== undefined) {
@@ -148,9 +142,8 @@ export class AchievementService {
 
     for (const a of allAchievements) {
       const isUnlocked = unlockedMap.has(a.id);
-      // While the streak is paused no student can work toward a streak badge,
-      // so only one already earned is shown (ADR 0001)
-      if (STREAK_BONUS_PAUSED && !isUnlocked && a.criteriaType === AchievementCriteriaType.STREAK_DAYS) continue;
+      // The daily streak is gone (ADR 0002): a streak badge shows only if it was earned
+      if (!isUnlocked && a.criteriaType === AchievementCriteriaType.STREAK_DAYS) continue;
       let currentProgress = 0;
       let progressPercent = 0;
 

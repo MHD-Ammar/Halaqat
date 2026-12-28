@@ -118,44 +118,23 @@ export class Student extends BaseEntity {
   totalPoints!: number;
 
   /**
-   * Lifetime experience points for the gamification engine
+   * The store balance: XP earned minus XP spent in the store (ADR 0002)
    */
   @Column({ name: "total_xp", type: "int", default: 0 })
   totalXp!: number;
 
   /**
-   * Current level (calculated based on XP thresholds)
+   * Everything the student has earned. The level comes from it, so spending
+   * in the store never lowers it (ADR 0002)
+   */
+  @Column({ name: "earned_xp", type: "int", default: 0 })
+  earnedXp!: number;
+
+  /**
+   * Current level, from the XP earned; it never goes down
    */
   @Column({ name: "current_level", type: "int", default: 1 })
   currentLevel!: number;
-
-  /**
-   * Current consecutive daily login/submission streak
-   */
-  @Column({ name: "current_streak", type: "int", default: 0 })
-  currentStreak!: number;
-
-  /**
-   * All-time best streak record
-   */
-  @Column({ name: "max_streak", type: "int", default: 0 })
-  maxStreak!: number;
-
-  /** Number of streak shields the student currently owns (max 3) */
-  @Column({ name: 'streak_shields', type: 'int', default: 1 })
-  streakShields!: number;
-
-  /**
-   * When an admin last reset the streaks: daily-challenge submissions made
-   * before it no longer count toward a streak, in any campaign. A plain
-   * timestamp like created_at, so the two compare as written.
-   */
-  @Column({ name: 'streak_reset_at', type: 'timestamp', nullable: true })
-  streakResetAt!: Date | null;
-
-  /** Date when the last streak shield was auto-consumed */
-  @Column({ name: 'last_shield_used_at', type: 'timestamp', nullable: true })
-  lastShieldUsedAt!: Date | null;
 
   /** The student's currently active title (earned from milestones) */
   @Column({ name: 'active_title', type: 'varchar', nullable: true })

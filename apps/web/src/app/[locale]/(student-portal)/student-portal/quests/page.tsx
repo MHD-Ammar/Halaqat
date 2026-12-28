@@ -9,7 +9,6 @@ import { LevelUpModal } from "@/components/level-up-modal";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { type Achievement } from "@/hooks/use-student-achievements";
-import { useStudentDashboard } from "@/hooks/use-student-portal";
 import { QuestWithCompletion, useCompleteQuest, useStudentQuests } from "@/hooks/use-student-quests";
 import { useToast } from "@/hooks/use-toast";
 
@@ -19,18 +18,15 @@ export default function QuestsPage() {
   const t = useTranslations();
   const { toast } = useToast();
   const { data: groupedQuests, isLoading: isQuestsLoading } = useStudentQuests();
-  const { data: dashboardData } = useStudentDashboard("ramadan");
   const completeQuestMutation = useCompleteQuest();
 
-  // 1 while the streak is paused (ADR 0001); the API sends the bonus that applies
-  const streakMultiplier = dashboardData?.streakMultiplier ?? 1.0;
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showLevelUp, setShowLevelUp] = useState(false);
   const [levelUpData, setLevelUpData] = useState({
     newLevel: 0,
     earnedXp: 0,
-    newTotalXp: 0,
+    newEarnedXp: 0,
   });
   const [showAchievements, setShowAchievements] = useState(false);
   const [unlockedAchievements, setUnlockedAchievements] = useState<Achievement[]>([]);
@@ -51,7 +47,7 @@ export default function QuestsPage() {
         setLevelUpData({
           newLevel: result.newLevel,
           earnedXp: result.earnedXp,
-          newTotalXp: result.newTotalXp,
+          newEarnedXp: result.newEarnedXp,
         });
         setShowLevelUp(true);
       }
@@ -136,7 +132,6 @@ export default function QuestsPage() {
               quests={tabData.daily} 
               onComplete={handleCompleteQuest} 
               isSubmitting={isSubmitting || completeQuestMutation.isPending} 
-              streakMultiplier={streakMultiplier}
             />
           </TabsContent>
           
@@ -145,8 +140,7 @@ export default function QuestsPage() {
                quests={tabData.halqah} 
                onComplete={handleCompleteQuest} 
                isSubmitting={isSubmitting || completeQuestMutation.isPending} 
-               streakMultiplier={streakMultiplier}
-            />
+             />
           </TabsContent>
           
           <TabsContent value="extra" className="mt-0 focus-visible:outline-none focus-visible:ring-0">
@@ -154,8 +148,7 @@ export default function QuestsPage() {
                quests={tabData.extra} 
                onComplete={handleCompleteQuest} 
                isSubmitting={isSubmitting || completeQuestMutation.isPending} 
-               streakMultiplier={streakMultiplier}
-            />
+             />
           </TabsContent>
         </Tabs>
 
@@ -164,7 +157,7 @@ export default function QuestsPage() {
           isOpen={showLevelUp}
           newLevel={levelUpData.newLevel}
           earnedXp={levelUpData.earnedXp}
-          newTotalXp={levelUpData.newTotalXp}
+          newEarnedXp={levelUpData.newEarnedXp}
           onClose={() => setShowLevelUp(false)}
         />
 
@@ -184,12 +177,10 @@ function QuestList({
   quests, 
   onComplete, 
   isSubmitting,
-  streakMultiplier
 }: { 
   quests: QuestWithCompletion[], 
   onComplete: (id: string) => Promise<void>,
   isSubmitting: boolean,
-  streakMultiplier: number
 }) {
   const t = useTranslations();
   
@@ -240,7 +231,6 @@ function QuestList({
             quest={quest} 
             onComplete={onComplete} 
             isSubmitting={isSubmitting} 
-            streakMultiplier={streakMultiplier}
           />
         </motion.div>
       ))}

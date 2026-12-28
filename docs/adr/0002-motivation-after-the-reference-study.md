@@ -20,16 +20,22 @@ progress strengthen it. A streak that breaks after one missed day leads to
    the examiner witnessed, plus small capped activity points. The student sees
    their **level** (from everything they earned, never goes down) and their
    **store balance** (earned minus spent). No second currency is earned on its
-   own. *To do:* a column for everything earned, since spending lowers
-   `total_xp` today.
+   own. *Done (28 Dec):* `student.earned_xp` holds everything earned and the
+   level follows it; `total_xp` is the store balance. A refund goes back to
+   the balance only, and leaderboards and XP badges use what was earned.
 2. **No daily login bonus.** Opening the app earns nothing. *Done:* the
    endpoint, the student home pop-up and `student.last_login_bonus_at` are gone.
 3. **No shields.** Rest days are declared by the teacher for the circle, and
    commitment is weekly, so one missed day breaks nothing. *Done:* shields are
    no longer sold; old shield items were soft-deleted (purchases keep them) and
-   `STREAK_SHIELD` stays in the type list only for those old rows. *To do with
-   the weekly commitment:* the daily streak, its shields and
-   `student.streak_shields` go.
+   `STREAK_SHIELD` stays in the type list only for those old rows. *Done (28 Dec):*
+   the daily streak, its shields, its XP multiplier and its reminders are
+   gone, with the student columns that held them. The daily challenge code
+   (routes, service, Ramadan form) went with it, as ADR 0001 planned; it is
+   kept on the branch `archive/daily-challenge`. Its tables (`campaign`,
+   `daily_submission`) stay in the database as history, untouched, until the
+   mid-January decision on a Ramadan challenge. Old streak badges show only
+   to students who earned them, and no new ones can be made.
 4. **Nothing left to chance.** No mystery boxes, wheels or random XP. A level
    gift shows what it holds before it is opened.
 5. **Mastery comes only from teacher recitations and the exam lab.** What a

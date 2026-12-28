@@ -1,13 +1,11 @@
 /**
  * What a new mosque gets on day one, so it works without anyone digging
- * through settings: a small store. The year-round daily challenge
- * (starterCampaign, still used by the demo seed) is left out while the daily
- * challenge is out of the app (docs/adr/0001-simplify-gamification.md).
+ * through settings: a small store.
  * Point rules come from POINT_RULE_DATA; quests, milestones, achievements and
  * league tiers are the shared platform defaults.
  */
 
-import { RAMADAN_FORM, StoreItemType } from "@halaqat/types";
+import { StoreItemType } from "@halaqat/types";
 
 export const STARTER_STORE_ITEMS = [
   {
@@ -23,28 +21,3 @@ export const STARTER_STORE_ITEMS = [
     description: "Show this title on your profile", descriptionAr: "يظهر هذا اللقب على ملفك",
   },
 ] as const;
-
-/** Questions of the year-round daily challenge: the Ramadan form without its Ramadan-only parts. */
-const RAMADAN_ONLY_QUESTIONS = new Set(["taraweeh"]);
-
-/**
- * A year-round daily challenge that runs for one year. It starts the day
- * before today's UTC date, so it is already open on the mosque's local "today"
- * whatever its time zone (submissions use the user's local date).
- */
-export function starterCampaign(now: Date = new Date()) {
-  const start = new Date(now);
-  start.setUTCDate(start.getUTCDate() - 1);
-  const end = new Date(start);
-  end.setUTCFullYear(end.getUTCFullYear() + 1);
-  return {
-    title: "التحدي اليومي",
-    startDate: start.toISOString().slice(0, 10),
-    endDate: end.toISOString().slice(0, 10),
-    isActive: true,
-    formConfig: {
-      submitted_xp: 5,
-      questions: RAMADAN_FORM.filter((q) => !RAMADAN_ONLY_QUESTIONS.has(q.id)),
-    },
-  };
-}

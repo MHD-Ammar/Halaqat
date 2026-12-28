@@ -27,8 +27,6 @@ export interface Student {
   totalPoints?: number;
   totalXp?: number;
   currentLevel?: number;
-  currentStreak?: number;
-  maxStreak?: number;
   username?: string;
   createdAt: string;
 }

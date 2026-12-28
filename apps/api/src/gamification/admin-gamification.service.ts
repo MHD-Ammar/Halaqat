@@ -1,16 +1,15 @@
-import { SELLABLE_STORE_ITEM_TYPES, STREAK_BONUS_PAUSED, StoreItemType, clashesWithLevelTitle } from "@halaqat/types";
+import { SELLABLE_STORE_ITEM_TYPES, StoreItemType, clashesWithLevelTitle } from "@halaqat/types";
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { IsNull, Repository } from "typeorm";
 
-import { awardXp } from "./award-xp";
+import { refundToBalance } from "./award-xp";
 import { Achievement, AchievementCriteriaType } from "./entities/achievement.entity";
 import { EventQuest } from "./entities/event-quest.entity";
 import { MilestoneReward, RewardType } from "./entities/milestone-reward.entity";
 import { SeasonalEvent } from "./entities/seasonal-event.entity";
 import { StoreItem } from "./entities/store-item.entity";
 import { StorePurchase } from "./entities/store-purchase.entity";
-import { STREAK_BADGES_PAUSED_MESSAGE } from "./streak-shields";
 import { Circle } from "../circles/entities/circle.entity";
 import { writableFields } from "../common/utils/writable-fields";
 import { Quest } from "../quests/entities/quest.entity";
@@ -25,10 +24,10 @@ function assertNotLevelTitle(type: string | undefined, rewardValue: string | und
   }
 }
 
-/** No new streak badge while the streak is paused: nobody could earn it. */
-function assertStreakBadgesOpen(criteriaType: string | undefined) {
-  if (criteriaType === AchievementCriteriaType.STREAK_DAYS && STREAK_BONUS_PAUSED) {
-    throw new BadRequestException(STREAK_BADGES_PAUSED_MESSAGE);
+/** No new streak badge: the daily streak is gone (ADR 0002), so nobody could earn it. */
+function assertNotStreakBadge(criteriaType: string | undefined) {
+  if (criteriaType === AchievementCriteriaType.STREAK_DAYS) {
+    throw new BadRequestException("Streak badges can't be made: the daily streak was removed");
   }
 }
 
@@ -137,7 +136,7 @@ export class AdminGamificationService {
 
   async createAchievement(mosqueId: string, data: Partial<Achievement>) {
     const achievement = this.achievementRepo.create({ ...writableFields(data), mosqueId });
-    assertStreakBadgesOpen(achievement.criteriaType);
+    assertNotStreakBadge(achievement.criteriaType);
     return this.achievementRepo.save(achievement);
   }
 
@@ -147,7 +146,7 @@ export class AdminGamificationService {
     if (!achievement) throw new NotFoundException(`Achievement with ID ${id} not found`);
     const before = achievement.criteriaType;
     Object.assign(achievement, writableFields(data));
-    if (achievement.criteriaType !== before) assertStreakBadgesOpen(achievement.criteriaType);
+    if (achievement.criteriaType !== before) assertNotStreakBadge(achievement.criteriaType);
     return this.achievementRepo.save(achievement);
   }
 
@@ -311,9 +310,8 @@ export class AdminGamificationService {
         throw new BadRequestException("This purchase was already handled");
       }
       if (status === "cancelled") {
-        // The refund counts as earned XP, so it can raise the level (levels
-        // never go down, so spending never lowered it in the first place).
-        await awardXp(manager, purchase.studentId, purchase.xpSpent);
+        // The XP goes back to the store balance only: it was earned once already
+        await refundToBalance(manager, purchase.studentId, purchase.xpSpent);
         // The unit goes back on the shelf for another student
         if (item.stock !== null) {
           await manager.increment(StoreItem, { id: item.id }, "stock", 1);

@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 // --- Types ---
 
 export type RewardType = "BONUS_XP" | "AVATAR_FRAME" | "TITLE";
+/** STREAK_DAYS is only on old badges: the daily streak is gone (ADR 0002) */
 export type AchievementCriteriaType = "TOTAL_QUESTS_CATEGORY" | "STREAK_DAYS" | "TOTAL_XP";
 
 export interface Quest {

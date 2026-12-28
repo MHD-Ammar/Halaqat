@@ -39,7 +39,10 @@ export interface CompleteQuestResponse {
   earnedXp: number;
   baseXp: number;
   multiplier: number;
+  /** The store balance after the quest */
   newTotalXp: number;
+  /** Everything earned after the quest; the level follows it */
+  newEarnedXp: number;
   levelUp: boolean;
   newLevel: number;
   newAchievements?: {
@@ -63,6 +66,7 @@ export interface LogProgressResponse {
   baseXp?: number;
   multiplier?: number;
   newTotalXp?: number;
+  newEarnedXp?: number;
   levelUp?: boolean;
   newLevel?: number;
   unlockedMilestones?: unknown[];

@@ -23,9 +23,9 @@ import {
   RecitedPage,
 } from "./plan-schedule";
 import { Circle } from "../circles/entities/circle.entity";
+import { dayInTimeZone, mosqueTimeZone } from "../common/utils/mosque-day";
 import { findInMosqueOrFail } from "../common/utils/tenant-scope";
 import { isUniqueViolation } from "../common/utils/unique-violation";
-import { dayInTimeZone, mosqueTimeZone } from "../daily-challenge/daily-streak";
 import { DueRequest, MemoryService } from "../memory/memory.service";
 import { Recitation } from "../progress/entities/recitation.entity";
 import { assertCallerOwnsCircle, assertCanReadStudent, SessionCaller } from "../sessions/session-access";

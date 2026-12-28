@@ -28,11 +28,9 @@ export const PLATFORM_MILESTONES = [
 ] as const;
 
 export const PLATFORM_ACHIEVEMENTS = [
-  { id: "91111111-1111-4111-a111-111111111111", title: "فارس الفجر", badgeIcon: "🏅", criteriaType: AchievementCriteriaType.STREAK_DAYS, criteriaTarget: 7, criteriaCategory: null, rarity: AchievementRarity.COMMON, description: "واظب على أداء المهام 7 أيام متتالية" },
   { id: "92222222-2222-4222-a222-222222222222", title: "القارئ الماهر", badgeIcon: "📚", criteriaType: AchievementCriteriaType.TOTAL_QUESTS_CATEGORY, criteriaTarget: 50, criteriaCategory: QuestCategory.QURAN, rarity: AchievementRarity.RARE, description: "أكمل 50 مهمة في القرآن الكريم" },
   { id: "93333333-3333-4333-a333-333333333333", title: "شعلة النشاط", badgeIcon: "🔥", criteriaType: AchievementCriteriaType.TOTAL_XP, criteriaTarget: 1000, criteriaCategory: null, rarity: AchievementRarity.COMMON, description: "اجمع 1000 نقطة خبرة" },
   { id: "94444444-4444-4444-a444-444444444444", title: "رفيق المسجد", badgeIcon: "🕌", criteriaType: AchievementCriteriaType.TOTAL_QUESTS_CATEGORY, criteriaTarget: 30, criteriaCategory: QuestCategory.PRAYER, rarity: AchievementRarity.RARE, description: "أكمل 30 مهمة صلاة" },
-  { id: "95555555-5555-4555-a555-555555555555", title: "الثابت", badgeIcon: "💎", criteriaType: AchievementCriteriaType.STREAK_DAYS, criteriaTarget: 30, criteriaCategory: null, rarity: AchievementRarity.EPIC, description: "واظب 30 يوماً متتالية" },
   { id: "96666666-6666-4666-a666-666666666666", title: "نجم الحلقة", badgeIcon: "👑", criteriaType: AchievementCriteriaType.TOTAL_XP, criteriaTarget: 5000, criteriaCategory: null, rarity: AchievementRarity.LEGENDARY, description: "اجمع 5000 نقطة خبرة" },
 ] as const;
 

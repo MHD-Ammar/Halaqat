@@ -221,21 +221,20 @@ export async function seedFourWeeksOfHistory(dataSource: DataSource, mosqueId: s
 
     await seedLeagueWeeks(manager, mosqueId, students, weeklyXp, utcWeekStart(today));
 
-    // Totals follow the history: points from the point log, XP from
-    // recitations and daily submissions. The XP goes through awardXp, so the
-    // level, the level title and milestone unlocks follow the same rules as
-    // in the app.
+    // Totals follow the history: points from the point log, XP earned from
+    // recitations. The XP goes through awardXp, so the level, the level title
+    // and milestone unlocks follow the same rules as in the app.
     const totals: Array<{ id: string; points: number; xp: number; current_xp: number }> = await manager.query(
-      `SELECT s.id, s.total_xp AS current_xp,
+      `SELECT s.id, s.earned_xp AS current_xp,
               coalesce((SELECT sum(amount) FROM point_transaction p WHERE p.student_id = s.id), 0)::int AS points,
-              (coalesce((SELECT sum(xp_awarded) FROM recitation r WHERE r.student_id = s.id), 0)
-             + coalesce((SELECT sum(xp_earned) FROM daily_submission d WHERE d.student_id = s.id), 0))::int AS xp
+              coalesce((SELECT sum(xp_awarded) FROM recitation r WHERE r.student_id = s.id), 0)::int AS xp
        FROM student s WHERE s.mosque_id = $1`,
       [mosqueId],
     );
     for (const row of totals) {
       await manager.query(`UPDATE "student" SET total_points = $2 WHERE id = $1`, [row.id, row.points]);
-      // Sets the XP to the history's total through awardXp, which never lowers a
+      // Sets the XP earned to the history's total through awardXp (the store
+      // balance moves by the same amount), which never lowers a
       // level: on a fresh seed the level follows the history; a student who was
       // already higher (an older database) keeps their level and its rewards.
       await awardXp(manager, row.id, row.xp - row.current_xp);

@@ -4,8 +4,8 @@
  * - Platform defaults (quests, level milestones, achievements, league tiers)
  *   are shared by every mosque; `ensurePlatformDefaults` inserts any that are
  *   missing and never changes existing rows.
- * - `applyMosqueDefaults` gives one mosque its point rules, a starter store
- *   and an active daily challenge, once: it marks the mosque with
+ * - `applyMosqueDefaults` gives one mosque its point rules and a starter store,
+ *   once: it marks the mosque with
  *   `defaults_applied_at`, so an admin who later deletes a starter item does
  *   not get it back on the next restart.
  */
@@ -87,9 +87,7 @@ export async function applyMosqueDefaults(manager: EntityManager, mosqueId: stri
 
   await insertMissing(manager, PointRule, defaultPointRuleRows(mosqueId));
 
-  // A mosque that already set up its own store keeps it as it is. New mosques get
-  // no daily-challenge campaign while the daily challenge is out of the app
-  // (docs/adr/0001-simplify-gamification.md).
+  // A mosque that already set up its own store keeps it as it is
   if (!(await manager.exists(StoreItem, { where: { mosqueId }, withDeleted: true }))) {
     await insertMissing(manager, StoreItem, STARTER_STORE_ITEMS.map((item) => ({ ...item, mosqueId })));
   }

@@ -50,7 +50,7 @@ export default function StudentPortalLayout({
   const studentProfile = profile as unknown as StudentProfile | undefined;
 
   // The dashboard gives the freshest XP and level for the top bar
-  const { data: dashboardData } = useStudentDashboard("ramadan");
+  const { data: dashboardData } = useStudentDashboard();
 
   // Interaction States
   const [profileSheetOpen, setProfileSheetOpen] = useState(false);

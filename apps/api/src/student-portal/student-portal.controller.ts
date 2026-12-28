@@ -211,7 +211,7 @@ export class StudentPortalController {
   @Get("dashboard")
   @ApiOperation({
     summary: "Get student dashboard data",
-    description: "Returns aggregated stats, streak calendar, and recent recitations for the dashboard",
+    description: "Returns XP, level, store balance and recent recitations for the dashboard",
   })
   async getDashboard(
     @CurrentUser() user: { id: string; studentId: string },

@@ -6,6 +6,7 @@ import { Mosque } from "../../mosques/entities/mosque.entity";
 
 export enum AchievementCriteriaType {
   TOTAL_QUESTS_CATEGORY = "TOTAL_QUESTS_CATEGORY",
+  /** Old badges only: the daily streak is gone (ADR 0002), so none is earned or made now */
   STREAK_DAYS = "STREAK_DAYS",
   TOTAL_XP = "TOTAL_XP",
 }

@@ -69,7 +69,7 @@ export function LeaderboardPodium({ topStudents, currentUserId }: LeaderboardPod
               {student.name}
             </div>
             <div className="mt-1 font-mono text-xs font-bold opacity-90 md:text-sm">
-              {student.totalXp} {t("xp")}
+              {student.earnedXp} {t("xp")}
             </div>
           </div>
         </div>

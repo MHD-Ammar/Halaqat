@@ -46,7 +46,7 @@ export default function StudentPortalPage() {
   const { data: profile, isLoading: isProfileLoading } = useUserProfile();
   const student = profile as unknown as StudentProfile | undefined;
 
-  const { data: dashboardData, isLoading: isDashboardLoading } = useStudentDashboard("ramadan");
+  const { data: dashboardData, isLoading: isDashboardLoading } = useStudentDashboard();
   const { data: lastWeekLeagueResult, isLoading: isLeagueResultLoading } = useLastWeekLeagueResult();
   const markLastWeekLeagueResultSeen = useMarkLastWeekLeagueResultSeen();
   const markRecitationRewardSeen = useMarkRecitationRewardSeen();

@@ -23,21 +23,6 @@ export { SELLABLE_STORE_ITEM_TYPES, StoreItemType, isStoreItemType } from "./Sto
 // Level titles
 export { LEVEL_TITLES, isLevelTitle, clashesWithLevelTitle } from "./LevelTitles";
 
-// Challenge Config
-export {
-  RAMADAN_FORM,
-  CAMPAIGN_CONFIGS,
-  CAMPAIGN_FORMS,
-  getCampaignConfig,
-  getCampaignForm,
-} from "./ChallengeConfig";
-export type {
-  QuestionType,
-  FormQuestion,
-  QuestionScoringConfig,
-  CampaignConfig,
-} from "./ChallengeConfig";
-
 // Mushaf
 export { MistakeType, isMistakeType } from "./MistakeType";
 export type {
@@ -60,6 +45,5 @@ export type {
   PageScoreResult,
   MistakeCounts,
 } from "./MushafScoring";
-export { STREAK_BONUS_PAUSED } from "./StreakPause";
 export { JUZ_START_PAGES, MUSHAF_PAGES, juzOfPage, juzPageRange } from "./JuzPages";
 export { DEFAULT_EXAM_RULES, examRulesOf, type ExamRules } from "./ExamRules";

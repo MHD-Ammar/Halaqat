@@ -23,7 +23,8 @@ interface LevelUpModalProps {
   isOpen: boolean;
   newLevel: number;
   earnedXp: number;
-  newTotalXp: number;
+  /** Everything earned now: the level follows it, spending doesn't lower it */
+  newEarnedXp: number;
   unlockedMilestones?: unknown[]; // the milestones unlocked from this level up
   onClose: () => void;
 }
@@ -32,7 +33,7 @@ export function LevelUpModal({
   isOpen,
   newLevel,
   earnedXp,
-  newTotalXp,
+  newEarnedXp,
   unlockedMilestones = [],
   onClose,
 }: LevelUpModalProps) {
@@ -128,7 +129,7 @@ export function LevelUpModal({
           <div className="h-12 border-l border-white/20" />
           <div className="flex-1 text-center">
             <p className="text-sm text-gray-300">{t("Gamification.totalXp")}</p>
-            <p className="text-2xl font-bold text-yellow-300">{newTotalXp}</p>
+            <p className="text-2xl font-bold text-yellow-300">{newEarnedXp}</p>
           </div>
         </div>
 

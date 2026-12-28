@@ -31,8 +31,8 @@ import {
   weekStartSaturday,
   whatsappNumber,
 } from "./parent-access-rules";
+import { dayInTimeZone, mosqueTimeZone } from "../common/utils/mosque-day";
 import { isUniqueViolation } from "../common/utils/unique-violation";
-import { dayInTimeZone, mosqueTimeZone } from "../daily-challenge/daily-streak";
 import { PlansService, PlanToday } from "../plans/plans.service";
 import { assertCanReadStudent, SessionCaller } from "../sessions/session-access";
 import { Student } from "../students/entities/student.entity";

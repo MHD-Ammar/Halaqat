@@ -4,7 +4,7 @@
  * Handles authentication endpoints: register, login, profile, and admin-only test.
  */
 
-import { STREAK_BONUS_PAUSED, UserRole } from "@halaqat/types";
+import { UserRole } from "@halaqat/types";
 import {
   Body,
   Controller,
@@ -34,7 +34,6 @@ import { StudentLoginDto } from "./dto/student-login.dto";
 import { JwtAuthGuard } from "./guards/jwt-auth.guard";
 import { RolesGuard } from "./guards/roles.guard";
 import { loginThrottleLimit, signedInTracker, STUDENT_LOGIN_ADDRESS_FACTOR } from "../common/utils/http-config";
-import { streakShownToStudent } from "../daily-challenge/daily-streak";
 import { StudentsService } from "../students/students.service";
 import { ChangePasswordDto } from "../users/dto/change-password.dto";
 import { UpdateProfileDto } from "../users/dto/update-profile.dto";
@@ -156,10 +155,8 @@ export class AuthController {
           role: UserRole.STUDENT,
           username: student.username,
           totalXp: student.totalXp,
+          earnedXp: student.earnedXp,
           currentLevel: student.currentLevel,
-          // The same streak the dashboard shows (shields and resets included)
-          currentStreak: await streakShownToStudent(this.studentsService.getRepository().manager, student),
-          maxStreak: STREAK_BONUS_PAUSED ? 0 : student.maxStreak,
           mosqueId: student.mosqueId,
         },
       };

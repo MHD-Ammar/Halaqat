@@ -11,7 +11,7 @@ export interface LeagueLeaderboardEntry {
   rank: number;
   id: string;
   name: string;
-  totalXp: number;
+  earnedXp: number;
   currentLevel: number;
   activeTitle: string | null;
   activeAvatarFrame: string | null;
@@ -246,7 +246,7 @@ export class LeagueService {
       rank: index + 1,
       id: row.student.id,
       name: row.student.name,
-      totalXp: row.student.totalXp,
+      earnedXp: row.student.earnedXp,
       currentLevel: row.student.currentLevel,
       activeTitle: row.student.activeTitle,
       activeAvatarFrame: row.student.activeAvatarFrame,

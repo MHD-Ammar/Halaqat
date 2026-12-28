@@ -19,7 +19,6 @@ import { DataSource } from "typeorm";
 
 import { AppModule } from "./app.module";
 import { MemoryService } from "./memory/memory.service";
-import { starterCampaign } from "./mosques/data/mosque-starter-kit";
 import { applyMosqueDefaults, ensurePlatformDefaults } from "./mosques/mosque-defaults";
 import {
   DEMO_PARENT_CODE,
@@ -429,52 +428,7 @@ async function seed() {
     console.log("");
 
     // ========================================
-    // 10. Campaigns & Daily Submissions
-    // ========================================
-    console.log("📅 Seeding campaigns and daily submissions...");
-
-    const campaignId = "c1111111-1111-4111-a111-111111111111";
-    const demoCampaign = starterCampaign();
-    // Only one active campaign per mosque: the demo campaign takes that place.
-    await dataSource.query(
-      `UPDATE "campaign" SET is_active = false WHERE mosque_id = $1 AND id <> $2 AND is_active`,
-      [MOSQUE_ID, campaignId],
-    );
-    await dataSource.query(
-      `
-      INSERT INTO "campaign" (id, title, start_date, end_date, is_active, form_config, mosque_id, created_at, updated_at)
-      VALUES ($1, $2, $3, $4, true, $5, $6, NOW(), NOW())
-      ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title, start_date = EXCLUDED.start_date,
-        end_date = EXCLUDED.end_date, form_config = EXCLUDED.form_config,
-        mosque_id = EXCLUDED.mosque_id, is_active = true
-    `,
-      // The same running campaign and form a new mosque starts with, so the demo
-      // mosque's daily challenge page has a form to fill in today.
-      [campaignId, demoCampaign.title, demoCampaign.startDate, demoCampaign.endDate, JSON.stringify(demoCampaign.formConfig), MOSQUE_ID],
-    );
-
-    for (const student of students.slice(0, 5)) {
-      // Create 3 days of history for each of the first 5 students
-      for (let i = 0; i < 3; i++) {
-        const date = new Date(today);
-        date.setDate(date.getDate() - i);
-        const dateStr = date.toISOString().split('T')[0];
-
-        await dataSource.query(
-          `
-          INSERT INTO "daily_submission" (id, submission_date, campaign_id, student_id, mosque_id, submission_data, xp_earned, streak, created_at, updated_at)
-          VALUES (uuid_generate_v4(), $1, $2, $3, $4, $5, $6, $7, NOW(), NOW())
-          ON CONFLICT (student_id, submission_date, campaign_id) DO NOTHING
-        `,
-          [dateStr, campaignId, student.id, MOSQUE_ID, JSON.stringify({ prayers: { fajr: 'mosque' } }), 20, i + 1],
-        );
-      }
-      console.log(`   ✓ Submissions for ${student.name}`);
-    }
-    console.log("");
-
-    // ========================================
-    // 11. Starter defaults (point rules; store and campaign are already seeded above)
+    // 10. Starter defaults (point rules; the store is already seeded above)
     // ========================================
     await dataSource.transaction((manager) => applyMosqueDefaults(manager, MOSQUE_ID));
     console.log("   ✓ Mosque starter defaults\n");

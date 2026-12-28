@@ -12,10 +12,9 @@ interface QuestCardProps {
   quest: QuestWithCompletion;
   onComplete: (questId: string) => Promise<void>;
   isSubmitting: boolean;
-  streakMultiplier?: number;
 }
 
-export function QuestCard({ quest, onComplete, isSubmitting, streakMultiplier = 1.0 }: QuestCardProps) {
+export function QuestCard({ quest, onComplete, isSubmitting }: QuestCardProps) {
   const tQuestCategory = useTranslations("QuestCategory");
   const t = useTranslations("StudentPortal");
   const [isPending, setIsPending] = useState(false);
@@ -128,17 +127,9 @@ export function QuestCard({ quest, onComplete, isSubmitting, streakMultiplier = 
                 showAsCompleted
                   ? "bg-gradient-to-r from-emerald-400 to-green-500 text-white"
                   : "bg-gradient-to-r from-amber-400 to-yellow-500 text-white"
-              } ${!showAsCompleted && streakMultiplier > 1.0 ? "animate-pulse" : ""}`}
+              }`}
             >
-              {streakMultiplier > 1.0 ? (
-                <>
-                  <span className="text-[10px]">🔥</span>
-                  <span>+{quest.xpReward} × {streakMultiplier} = </span>
-                  <span className="text-sm font-black">{Math.round(quest.xpReward * streakMultiplier)} {t("xp")}</span>
-                </>
-              ) : (
-                <>+{quest.xpReward} {t("xp")}</>
-              )}
+              +{quest.xpReward} {t("xp")}
             </motion.div>
           </div>
           

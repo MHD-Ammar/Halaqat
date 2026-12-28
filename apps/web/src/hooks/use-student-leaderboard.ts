@@ -8,7 +8,7 @@ export interface LeaderboardEntry {
   rank: number;
   id: string;
   name: string;
-  totalXp: number;
+  earnedXp: number;
   currentLevel: number;
   activeTitle: string | null;
   activeAvatarFrame: string | null;

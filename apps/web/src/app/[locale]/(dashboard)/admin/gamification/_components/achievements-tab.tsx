@@ -1,6 +1,6 @@
 "use client";
 
-import { QuestCategory, STREAK_BONUS_PAUSED } from "@halaqat/types";
+import { QuestCategory } from "@halaqat/types";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -284,14 +284,9 @@ export function AchievementsTab() {
                       </FormControl>
                       <SelectContent>
                         {CRITERIA_TYPES
-                          // No new streak badge while the streak is paused (ADR 0001);
-                          // an existing one keeps its criterion when edited
-                          .filter(
-                            (t) =>
-                              !STREAK_BONUS_PAUSED ||
-                              t !== "STREAK_DAYS" ||
-                              editingAchievement?.criteriaType === t,
-                          )
+                          // No new streak badge: the daily streak is gone (ADR 0002);
+                          // an old one keeps its criterion when edited
+                          .filter((t) => t !== "STREAK_DAYS" || editingAchievement?.criteriaType === t)
                           .map((t) => (
                             <SelectItem key={t} value={t}>{t.replace(/_/g, " ")}</SelectItem>
                           ))}

@@ -79,7 +79,7 @@ No deploy and no server work until the owner decides to go live.
   Shared helpers: `common/utils/tenant-scope.ts`, `common/utils/writable-fields.ts`,
   `common/utils/query-int.ts` (`?page=`/`?limit=`), `common/utils/unique-violation.ts`,
   `common/utils/email.ts`, `sessions/session-access.ts`, `gamification/award-xp.ts`,
-  `gamification/milestone-unlocks.ts`, `daily-challenge/daily-streak.ts`
+  `gamification/milestone-unlocks.ts`, `common/utils/mosque-day.ts`
   (`dayInTimeZone`, `mosqueTimeZone`), `common/constants/student-titles.ts`;
   web: `lib/utils.ts` (`localizedText`, `surahTitle`, `joinList`),
   `components/plans/plan-format.ts` (`pagesText`).
@@ -104,7 +104,9 @@ No deploy and no server work until the owner decides to go live.
   `assertCanReadStudent(..., { forWrite: true })`. A recitation recorded in a teacher's
   session stays readable to them through `assertCanReadRecitation`.
 - XP changes go through `awardXp` inside a transaction (row lock, level never goes down,
-  milestones unlock, a chosen title is kept).
+  milestones unlock, a chosen title is kept). It raises the store balance (`total_xp`) and
+  everything earned (`earned_xp`, which the level follows); a store refund goes back to the
+  balance only, through `refundToBalance`.
 - Every new endpoint gets a two-mosque check in `scripts/e2e/tenant-flow.sh`.
 - Pure helpers (levels, titles, XP, access checks, schedules) get a Jest test in `apps/api/test/unit`.
 - CI (`.github/workflows/tests.yml`) runs type checks, unit tests, the e2e checks and the

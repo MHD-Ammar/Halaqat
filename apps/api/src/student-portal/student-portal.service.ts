@@ -1,9 +1,8 @@
 /**
  * Student Portal Service
- * - Daily quests submission
+ * - Quests
  * - XP calculation and accumulation
  * - Level calculation based on XP thresholds
- * - Streak calculation and maintenance
  * - Atomic database transactions for data integrity
  */
 
@@ -20,10 +19,6 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { DataSource, EntityManager, In, Repository, MoreThan } from "typeorm";
 
 import { XP_LEVEL_CURVE } from "../common/constants/leveling-curve";
-import { getNextMultiplierTier, STREAK_BONUS_PAUSED, streakBonusFor } from "../common/constants/streak-multiplier";
-import { mosqueToday, streakShownToStudent } from "../daily-challenge/daily-streak";
-import { Campaign } from "../daily-challenge/entities/campaign.entity";
-import { DailySubmission } from "../daily-challenge/entities/daily-submission.entity";
 import { AchievementService } from "../gamification/achievement.service";
 import { awardXp, AwardXpResult } from "../gamification/award-xp";
 import { Achievement } from "../gamification/entities/achievement.entity";
@@ -34,7 +29,6 @@ import { StudentLeague } from "../gamification/entities/student-league.entity";
 import { StudentMilestone } from "../gamification/entities/student-milestone.entity";
 import { LastWeekLeagueResultResponse, LeagueService } from "../gamification/league.service";
 import { SeasonalEventService } from "../gamification/seasonal-event.service";
-import { MAX_STREAK_SHIELDS } from "../gamification/streak-shields";
 import { Recitation } from "../progress/entities/recitation.entity";
 import { QuestCompletion } from "../quests/entities/quest-completion.entity";
 import { Quest } from "../quests/entities/quest.entity";
@@ -62,12 +56,8 @@ export class StudentPortalService {
   constructor(
     @InjectRepository(Student)
     private studentRepo: Repository<Student>,
-    @InjectRepository(DailySubmission)
-    private submissionRepo: Repository<DailySubmission>,
     @InjectRepository(Recitation)
     private recitationRepo: Repository<Recitation>,
-    @InjectRepository(Campaign)
-    private campaignRepo: Repository<Campaign>,
     @InjectRepository(Quest)
     private questRepo: Repository<Quest>,
     @InjectRepository(QuestCompletion)
@@ -114,7 +104,10 @@ export class StudentPortalService {
     earnedXp: number;
     baseXp: number;
     multiplier: number;
+    /** The store balance after the quest */
     newTotalXp: number;
+    /** Everything earned after the quest; the level follows it */
+    newEarnedXp: number;
     levelUp: boolean;
     newLevel: number;
     unlockedMilestones: StudentMilestone[];
@@ -126,16 +119,12 @@ export class StudentPortalService {
     });
     if (!student) throw new NotFoundException("Student not found");
 
-    // The streak the student stands on (shields included) multiplies the XP,
-    // except while the streak is paused (ADR 0001; then 0, with no lookup)
-    const streak = await streakShownToStudent(manager, student);
-    const { multiplier: streakMultiplier } = streakBonusFor(streak);
     const activeEvent = await this.eventService.getActiveEvent(student.mosqueId);
     const eventMultiplier = activeEvent?.xpMultiplier ?? 1.0;
     const questBonusXp = await this.eventService.getQuestBonusXp(student.mosqueId, questId);
     
     const baseXp = baseXpReward + questBonusXp;
-    const earnedXp = Math.round(baseXp * streakMultiplier * eventMultiplier);
+    const earnedXp = Math.round(baseXp * eventMultiplier);
 
     // awardXp writes the XP first, so TOTAL_XP achievements see this quest's XP
     const xp = await awardXp(manager, studentId, earnedXp);
@@ -144,8 +133,9 @@ export class StudentPortalService {
     return {
       earnedXp,
       baseXp,
-      multiplier: streakMultiplier * eventMultiplier,
+      multiplier: eventMultiplier,
       newTotalXp: xp.totalXp,
+      newEarnedXp: xp.earnedXp,
       levelUp: xp.levelUp,
       newLevel: xp.currentLevel,
       unlockedMilestones: xp.unlockedMilestones,
@@ -374,7 +364,10 @@ export class StudentPortalService {
     earnedXp: number;
     baseXp: number;
     multiplier: number;
+    /** The store balance after the quest */
     newTotalXp: number;
+    /** Everything earned after the quest; the level follows it */
+    newEarnedXp: number;
     levelUp: boolean;
     newLevel: number;
     unlockedMilestones: StudentMilestone[];
@@ -468,6 +461,7 @@ export class StudentPortalService {
     baseXp?: number;
     multiplier?: number;
     newTotalXp?: number;
+    newEarnedXp?: number;
     levelUp?: boolean;
     newLevel?: number;
     unlockedMilestones?: StudentMilestone[];
@@ -555,7 +549,7 @@ export class StudentPortalService {
 
       await queryRunner.manager.save(QuestCompletion, completion!);
 
-      let xpResult: { earnedXp: number; baseXp: number; multiplier: number; newTotalXp: number; levelUp: boolean; newLevel: number; unlockedMilestones: StudentMilestone[]; newAchievements: Achievement[]; } | null = null;
+      let xpResult: { earnedXp: number; baseXp: number; multiplier: number; newTotalXp: number; newEarnedXp: number; levelUp: boolean; newLevel: number; unlockedMilestones: StudentMilestone[]; newAchievements: Achievement[]; } | null = null;
       if (justCompleted) {
         const grantedXp = await this.grantQuestXp(queryRunner.manager, studentId, questId, quest.xpReward);
         xpResult = grantedXp;
@@ -596,45 +590,11 @@ export class StudentPortalService {
   async getDashboardData(studentId: string) {
     const student = await this.studentRepo.findOne({
       where: { id: studentId },
-      select: ["id", "mosqueId", "totalXp", "currentLevel", "currentStreak", "streakShields", "lastShieldUsedAt", "activeTitle", "activeAvatarFrame"],
+      select: ["id", "mosqueId", "totalXp", "earnedXp", "currentLevel", "activeTitle", "activeAvatarFrame"],
     });
 
     if (!student) {
       throw new NotFoundException("Student not found");
-    }
-
-    // Counted back from the mosque's day, the day submissions count for
-    const todayStr = await mosqueToday(this.submissionRepo.manager, student.mosqueId);
-    const last30Days: string[] = [];
-    for (let i = 0; i < 30; i++) {
-      const d = new Date(`${todayStr}T00:00:00Z`);
-      d.setUTCDate(d.getUTCDate() - i);
-      last30Days.push(d.toISOString().split("T")[0]!);
-    }
-
-    const query = this.submissionRepo
-      .createQueryBuilder("sub")
-      .where("sub.student_id = :studentId", { studentId })
-      .andWhere("sub.submission_date IN (:...dates)", { dates: last30Days });
-
-    const activeCampaign = await this.campaignRepo.findOne({
-      where: { mosqueId: student.mosqueId, isActive: true },
-    });
-
-    if (activeCampaign) {
-      query.andWhere("sub.campaign_id = :campaignId", { campaignId: activeCampaign.id });
-    } else {
-      query.andWhere("1 = 0"); // No active campaign = no submissions
-    }
-
-    const recentSubmissions = await query.getMany();
-
-    const streakCalendar: Record<string, boolean> = {};
-    for (const date of last30Days) {
-      streakCalendar[date] = false;
-    }
-    for (const sub of recentSubmissions) {
-      streakCalendar[sub.submissionDate] = true;
     }
 
     const recentRecitations = await this.recitationRepo.find({
@@ -673,10 +633,6 @@ export class StudentPortalService {
         }
       : null;
 
-    // "Done today" and the streak match what the next submission will do
-    const hasSubmittedToday = streakCalendar[todayStr] ?? false;
-    const currentStreak = await streakShownToStudent(this.submissionRepo.manager, student, todayStr);
-
     const currentLevelThreshold = XP_LEVEL_CURVE[student.currentLevel - 1] ?? 0;
     const isMaxLevel = student.currentLevel >= XP_LEVEL_CURVE.length;
     
@@ -686,29 +642,24 @@ export class StudentPortalService {
     let xpToNextLevel = 0;
 
     if (isMaxLevel) {
-      nextLevelXp = student.totalXp;
+      nextLevelXp = student.earnedXp;
       xpProgress = 100;
       xpToNextLevel = 0;
     } else {
       nextLevelXp = XP_LEVEL_CURVE[student.currentLevel] ?? (currentLevelThreshold + 500);
-      const xpIntoLevel = Math.max(0, student.totalXp - currentLevelThreshold);
+      const xpIntoLevel = Math.max(0, student.earnedXp - currentLevelThreshold);
       const xpNeededForLevel = nextLevelXp - currentLevelThreshold;
       xpProgress = xpNeededForLevel > 0 ? Math.min(Math.round((xpIntoLevel / xpNeededForLevel) * 100), 100) : 100;
-      xpToNextLevel = Math.max(0, nextLevelXp - student.totalXp);
+      xpToNextLevel = Math.max(0, nextLevelXp - student.earnedXp);
     }
-
-    const streakMultiplier = streakBonusFor(currentStreak);
-    // No next bonus to aim for while the streak is paused (ADR 0001)
-    const nextTier = STREAK_BONUS_PAUSED ? null : getNextMultiplierTier(currentStreak);
 
     const activeEvent = await this.eventService.getActiveEventWithCountdown(student.mosqueId);
 
     return {
-      streakCalendar: STREAK_BONUS_PAUSED ? {} : streakCalendar,
       recentRecitations: formattedRecitations,
-      hasSubmittedToday,
-      currentStreak,
+      // The store balance, and everything earned (the level follows it)
       totalXp: student.totalXp,
+      earnedXp: student.earnedXp,
       currentLevel: student.currentLevel,
       hasUnseenRecitationReward,
       unseenRecitationReward,
@@ -716,15 +667,6 @@ export class StudentPortalService {
       currentLevelXp,
       xpProgress,
       xpToNextLevel,
-      streakMultiplier: streakMultiplier.multiplier,
-      streakMultiplierLabel: streakMultiplier.labelAr,
-      streakMultiplierTier: streakMultiplier.tier,
-      nextMultiplierDaysNeeded: nextTier?.daysNeeded ?? null,
-      nextMultiplierLabel: nextTier?.nextMultiplier ?? null,
-      // No streak or shields are shown while the streak is paused (ADR 0001)
-      streakShields: STREAK_BONUS_PAUSED ? 0 : student.streakShields,
-      maxStreakShields: MAX_STREAK_SHIELDS,
-      lastShieldUsedAt: STREAK_BONUS_PAUSED ? null : student.lastShieldUsedAt,
       activeTitle: student.activeTitle,
       activeAvatarFrame: student.activeAvatarFrame,
       activeEvent: activeEvent ? {
@@ -902,7 +844,7 @@ export class StudentPortalService {
 
   /**
    * Get Live Social Feed
-   * Returns recent events (Quests, Achievements, Milestones, Levels, Streaks, Leagues) for the student's mosque
+   * Returns recent events (Quests, Achievements, Milestones, Levels, Leagues) for the student's mosque
    */
   async getLiveFeed(studentId: string) {
     const student = await this.studentRepo.findOne({
@@ -945,7 +887,7 @@ export class StudentPortalService {
         order: { createdAt: "DESC" },
         take: 5,
       }),
-      // 5. Level Ups & Streak Milestones (from Student updates)
+      // 5. Level ups (from student updates)
       this.studentRepo.find({
         where: { mosqueId },
         order: { updatedAt: "DESC" },
@@ -1006,7 +948,7 @@ export class StudentPortalService {
       })),
     ];
 
-    // Add virtual Level Up and Streak events from Student table
+    // Add virtual level-up events from the student table
     for (const s of recentStudents) {
       // Level Up (Level 2+)
       if (s.currentLevel > 1) {
@@ -1018,18 +960,6 @@ export class StudentPortalService {
           studentName: s.name,
           studentTitle: s.activeTitle,
           itemName: s.currentLevel.toString(),
-        });
-      }
-      // Streak Milestones (7, 14, 21, 30, etc.); none while the streak is paused (ADR 0001)
-      if (!STREAK_BONUS_PAUSED && s.currentStreak >= 7 && (s.currentStreak % 7 === 0 || s.currentStreak === 30)) {
-        feedItems.push({
-          id: `strk-${s.id}-${s.currentStreak}`,
-          type: "STREAK_MILESTONE",
-          date: s.updatedAt,
-          emoji: "🔥",
-          studentName: s.name,
-          studentTitle: s.activeTitle,
-          itemName: s.currentStreak.toString(),
         });
       }
     }

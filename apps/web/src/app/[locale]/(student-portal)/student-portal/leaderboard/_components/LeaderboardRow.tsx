@@ -85,7 +85,7 @@ export function LeaderboardRow({ student, isCurrentUser, mode = "default" }: Lea
                   {student.weeklyXp ?? 0} {t("xp")}
                 </div>
                 <div className="text-[11px] text-muted-foreground">
-                  {student.totalXp} {t("totalXp")}
+                  {student.earnedXp} {t("totalXp")}
                 </div>
               </div>
             </>
@@ -95,7 +95,7 @@ export function LeaderboardRow({ student, isCurrentUser, mode = "default" }: Lea
                 {t("levelBadge", { level: student.currentLevel })}
               </div>
               <div className="font-mono text-lg font-black text-indigo-600 dark:text-indigo-300">
-                {student.totalXp} {t("xp")}
+                {student.earnedXp} {t("xp")}
               </div>
             </>
           )}

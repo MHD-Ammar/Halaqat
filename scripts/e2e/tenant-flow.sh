@@ -31,9 +31,9 @@ insert into \"user\"(email,password,full_name,phone_number,role,mosque_id)
 insert into \"user\"(email,password,full_name,phone_number,role,mosque_id)
   select 'nomosque@halaqat.test', password, 'No Mosque', '0999000003', 'ADMIN', null from \"user\" where email='admin@halaqat.test';
 insert into circle(id,name,mosque_id) values ('$CB','Circle B','$MB');
-insert into student(id,name,circle_id,mosque_id,total_xp,current_level) values ('$STB','Student B','$CB','$MB',90,1);
+insert into student(id,name,circle_id,mosque_id,total_xp,earned_xp,current_level) values ('$STB','Student B','$CB','$MB',90,90,1);
 insert into student(id,name,circle_id,mosque_id) values ('$UNA','Unassigned A',null,'$MA');
-update student set total_xp=90, current_level=1 where id='$STA';
+update student set total_xp=90, earned_xp=90, current_level=1 where id='$STA';
 delete from student_milestones where student_id in ('$STA','$STB');
 delete from quest_completion where student_id in ('$STA','$STB');" >/dev/null
 
@@ -117,9 +117,9 @@ ACA=$(curl -s -X POST $API/gamification/admin/achievements -H "authorization: Be
 check "admin A creates achievement -> mosque A" "$($PSQL "select mosque_id from achievement where id='$ACA'")" "$MA"
 check "student B achievements hide A's" "$(curl -s $API/student-portal/achievements -H "authorization: Bearer $SB" | jq --arg id "$ACA" '[.. | objects | select(.id?==$id)]|length')" 0
 check "student A achievements show A's" "$(curl -s $API/student-portal/achievements -H "authorization: Bearer $SA" | jq --arg id "$ACA" '[.. | objects | select(.id?==$id)]|length')" 1
-check "no new streak badge while the streak is paused" "$(code -X POST $API/gamification/admin/achievements -H "authorization: Bearer $AA" -H "$J" -d '{"title":"A streak badge","description":"x","badgeIcon":"🔥","criteriaType":"STREAK_DAYS","criteriaTarget":99}')" 400
+check "no new streak badge: the daily streak is gone" "$(code -X POST $API/gamification/admin/achievements -H "authorization: Bearer $AA" -H "$J" -d '{"title":"A streak badge","description":"x","badgeIcon":"🔥","criteriaType":"STREAK_DAYS","criteriaTarget":99}')" 400
 ACS=$($PSQL "insert into achievement(mosque_id,title,description,badge_icon,criteria_type,criteria_target) values ('$MA','Old streak badge','x','🔥','STREAK_DAYS',99) returning id" | head -1)
-check "a streak badge not yet earned is hidden while the streak is paused" "$(curl -s $API/student-portal/achievements -H "authorization: Bearer $SA" | jq --arg id "$ACS" '[.. | objects | select(.id?==$id)]|length')" 0
+check "an old streak badge not earned is hidden" "$(curl -s $API/student-portal/achievements -H "authorization: Bearer $SA" | jq --arg id "$ACS" '[.. | objects | select(.id?==$id)]|length')" 0
 
 # --- Store items and seasonal events ---
 check "admin B store list hides A's items" "$(curl -s $API/gamification/admin/store-items -H "authorization: Bearer $AB" | jq "[.[]|select(.mosqueId==\"$MA\")]|length")" 0
@@ -141,7 +141,7 @@ check "admin A cannot target mosque B's circle" "$(code -X POST $API/gamificatio
 check "admin A cannot move own quest to B's circle" "$(code -X PUT $API/gamification/admin/quests/$QA -H "authorization: Bearer $AA" -H "$J" -d "{\"circleId\":\"$CB\"}")" 404
 curl -s -o /dev/null -X PUT $API/gamification/admin/quests/$QA -H "authorization: Bearer $AA" -H "$J" -d '{"isActive":false}'
 check "inactive foreign quest still looks missing (404)" "$(code -X POST $API/student-portal/quests/$QA/complete -H "authorization: Bearer $SB")" 404
-XPB=$($PSQL "select total_xp from student where id='$STB'")
+XPB=$($PSQL "select earned_xp from student where id='$STB'")
 ACX=$(curl -s -X POST $API/gamification/admin/achievements -H "authorization: Bearer $AB" -H "$J" \
   -d "{\"title\":\"XP badge\",\"description\":\"x\",\"badgeIcon\":\"⭐\",\"criteriaType\":\"TOTAL_XP\",\"criteriaTarget\":$((XPB+1))}" | jq -r .id)
 GQ2=$($PSQL "select id from quest where mosque_id is null and circle_id is null and is_active and target<=1 and id<>'$GQ' order by xp_reward desc limit 1")
@@ -369,85 +369,8 @@ check "teacher2 cannot delete teacher A's student's mistake" "$(code -X DELETE $
 check "admin B cannot delete A's mistake" "$(code -X DELETE $API/mushaf/mistakes/$MKID -H "$(H $AB)")" 404
 check "A's mistake still there" "$($PSQL "select deleted_at is null from recitation_mistake where id='$MKID'")" t
 
-# --- Daily challenge (staff routes) ---
-SUBA=$($PSQL "select id from daily_submission where mosque_id='$MA' limit 1")
-WK=$($PSQL "select to_char(submission_date,'YYYY-MM-DD') from daily_submission where id='$SUBA'")
-check "admin B cannot read A's weekly board" "$(code "$API/daily-challenge/submissions/weekly?circleId=$CA&startDate=$WK" -H "$(H $AB)")" 404
-check "admin A weekly board shows own students" "$(curl -s "$API/daily-challenge/submissions/weekly?circleId=$CA&startDate=$WK" -H "$(H $AA)" | jq 'length>0')" true
-check "admin B cannot read A's submission" "$(code $API/daily-challenge/submission/$SUBA -H "$(H $AB)")" 404
-check "admin B cannot override A's submission" "$(code -X PATCH $API/daily-challenge/submissions/$SUBA -H "$(H $AB)" -H "$J" -d '{"xpEarned":999}')" 404
-check "admin B admin-list hides A's students" "$(curl -s "$API/daily-challenge/submissions/admin-list?startDate=2020-01-01&endDate=2030-01-01" -H "$(H $AB)" | jq "[.data[]|select(.student.id==\"$STA\")]|length")" 0
-curl -s -o $TMP/exB.xlsx "$API/daily-challenge/export/excel?startDate=2020-01-01&endDate=2030-01-01" -H "$(H $AB)"
-check "admin B Excel export has no A students" "$(unzip -p $TMP/exB.xlsx xl/sharedStrings.xml 2>/dev/null | grep -c "$($PSQL "select name from student where id='$STA'")")" 0
-curl -s -o $TMP/exA.xlsx "$API/daily-challenge/export/excel?startDate=2020-01-01&endDate=2030-01-01" -H "$(H $AA)"
-check "admin A Excel export has own students" "$(unzip -p $TMP/exA.xlsx xl/sharedStrings.xml 2>/dev/null | grep -c "$($PSQL "select name from student where id='$STA'")")" 1
-$PSQL "update student set current_streak=5 where id='$STA'" >/dev/null
-curl -s -o /dev/null -X POST $API/daily-challenge/campaigns/reset-streaks -H "$(H $AB)" -H "$J" -d "{\"mosqueId\":\"$MA\"}"
-curl -s -o /dev/null -X POST $API/daily-challenge/campaigns/reset-streaks -H "$(H $AB)" -H "$J" -d "{\"circleId\":\"$CA\"}"
-check "admin B streak reset leaves A's students alone" "$($PSQL "select current_streak from student where id='$STA'")" 5
-
-# --- Daily challenge form routes need a staff login and stay in the caller's mosque ---
-for r in active-campaign circles students/$CA student-info/$STA leaderboard; do
-  check "daily-challenge/$r needs a login" "$(code $API/daily-challenge/$r)" 401
-done
-check "daily-challenge submit needs a login" "$(code -X POST $API/daily-challenge/submit -H "$J" -d "{\"studentId\":\"$STA\",\"submissionData\":{}}")" 401
-check "student cannot use the staff challenge form" "$(code $API/daily-challenge/circles -H "$(H $SA)")" 403
-check "admin B circles list hides A's circles" "$(curl -s "$API/daily-challenge/circles?mosqueId=$MA" -H "$(H $AB)" | jq "[.[]|select(.id==\"$CA\")]|length")" 0
-check "admin A circles list shows own circle" "$(curl -s $API/daily-challenge/circles -H "$(H $AA)" | jq "[.[]|select(.id==\"$CA\")]|length")" 1
-check "admin B cannot list A's circle students" "$(code $API/daily-challenge/students/$CA -H "$(H $AB)")" 404
-check "admin B cannot read A's student info" "$(code $API/daily-challenge/student-info/$STA -H "$(H $AB)")" 404
-# The daily challenge only takes the mosque's today (its time zone), so these
-# checks use dates around it and lay down earlier days in the database.
-TODAY=$($PSQL "select to_char(now() at time zone time_zone, 'YYYY-MM-DD') from mosque where id='$MA'")
-day() { date -u -d "$TODAY $1 day" +%F; }
-CAMPA0=$($PSQL "select id from campaign where mosque_id='$MA' and is_active limit 1")
-$PSQL "update daily_submission set submission_date='2020-01-01' where id='$SUBA'" >/dev/null
-# lastday <date> <streak> <shields>: STA's only recent submission was on <date>
-lastday() { $PSQL "delete from daily_submission where student_id='$STA' and id<>'$SUBA'; update student set current_streak=$2, streak_shields=$3 where id='$STA'; insert into daily_submission(student_id,mosque_id,campaign_id,submission_date,submission_data,xp_earned,streak) values ('$STA','$MA','$CAMPA0','$1','{}',5,$2)" >/dev/null; }
-lastday "$(day -10)" 1 0
-check "admin B cannot submit for A's student" "$(code -X POST $API/daily-challenge/submit -H "$(H $AB)" -H "$J" -d "{\"studentId\":\"$STA\",\"localDate\":\"$TODAY\",\"submissionData\":{}}")" 404
-check "no submission made by that attempt" "$($PSQL "select count(*) from daily_submission where student_id='$STA' and submission_date='$TODAY'")" 0
-check "teacher A submits for own student" "$(code -X POST $API/daily-challenge/submit -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$STA\",\"localDate\":\"$TODAY\",\"submissionData\":{}}")" 201
-check "that submission is in mosque A" "$($PSQL "select mosque_id from daily_submission where student_id='$STA' and submission_date='$TODAY'")" "$MA"
-check "teacher2 cannot submit for teacher A's student" "$(code -X POST $API/daily-challenge/submit -H "$(H $T2)" -H "$J" -d "{\"studentId\":\"$STA\",\"localDate\":\"$TODAY\",\"submissionData\":{}}")" 403
-# --- Daily challenge: points reach the student; shields do nothing while the streak is paused ---
-dc() { curl -s -X POST $API/daily-challenge/submit -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$STA\",\"localDate\":\"$1\",\"submissionData\":{}}"; }
-dccode() { code -X POST $API/daily-challenge/submit -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$STA\",\"localDate\":\"$1\",\"submissionData\":{}}"; }
-lastday "$(day -2)" 1 1
-XP0=$($PSQL "select total_xp from student where id='$STA'")
-WXP0=$($PSQL "select coalesce(sum(weekly_xp),0) from student_league where student_id='$STA'")
-R=$(dc "$TODAY")
-check "while paused a missed day uses no shield and the streak starts again" "$(echo "$R" | jq -r '"\(.streak)|\(.shieldsUsed)|\(.streakShields)"')" "1|0|0"
-check "the student gets the challenge's points" "$($PSQL "select total_xp from student where id='$STA'")" "$((XP0 + $(echo "$R" | jq .xpEarned)))"
-check "the points count in the weekly league" "$($PSQL "select coalesce(sum(weekly_xp),0) from student_league where student_id='$STA'")" "$((WXP0 + $(echo "$R" | jq .xpEarned)))"
-check "the student's streak and shields are saved" "$($PSQL "select current_streak||'|'||streak_shields from student where id='$STA'")" "1|1"
-lastday "$(day -3)" 1 0
-check "two missed days with no shield start the streak again" "$(dc "$TODAY" | jq -r '"\(.streak)|\(.shieldsUsed)"')" "1|0"
-lastday "$(day -3)" 1 1
-check "two missed days with one shield start again and keep the shield" "$(dc "$TODAY" | jq -r '"\(.streak)|\(.shieldsUsed)"')|$($PSQL "select streak_shields from student where id='$STA'")" "1|0|1"
-lastday "$(day -3)" 1 3
-check "while paused three shields are kept and not used" "$(dc "$TODAY" | jq -r '"\(.streak)|\(.shieldsUsed)|\(.streakShields)"')|$($PSQL "select streak_shields from student where id='$STA'")" "1|0|0|3"
-check "while paused the teacher sees no shields that count" "$(curl -s "$API/daily-challenge/student-info/$STA?localDate=$TODAY" -H "$(H $TA)" | jq -r '"\(.streakShields)|\(.hasSubmittedToday)"')" "0|true"
-check "the same day twice is refused" "$(dccode "$TODAY")" 400
-check "a date that isn't a date is refused" "$(dccode tomorrow)" 400
-check "a day that doesn't exist is refused" "$(dccode 2026-02-30)" 400
-check "an old day can't be filled in later" "$(dccode "$(day -5)")" 400
-check "a day ahead can't be recorded" "$(dccode "$(day +3)")" 400
-# A seventh day in a row unlocks no streak badge while the streak is paused
-lastday "$(day -1)" 6 0
-$PSQL "update student set max_streak=6 where id='$STA'; delete from student_achievement where student_id='$STA' and achievement_id='91111111-1111-4111-a111-111111111111'" >/dev/null
-check "the seventh day recorded by the teacher" "$(dc "$TODAY" | jq .streak)" 7
-check "while paused the 7-day streak badge stays locked" "$($PSQL "select count(*) from student_achievement where student_id='$STA' and achievement_id='91111111-1111-4111-a111-111111111111'")" 0
-lastday "$(day -1)" 5 2
-check "admin A resets the circle's streaks" "$(code -X POST $API/daily-challenge/campaigns/reset-streaks -H "$(H $AA)" -H "$J" -d "{\"circleId\":\"$CA\"}")" 201
-check "after an admin reset the teacher sees no streak" "$(curl -s "$API/daily-challenge/student-info/$STA?localDate=$TODAY" -H "$(H $TA)" | jq .currentStreak)" 0
-check "after an admin reset the streak starts again" "$(dc "$TODAY" | jq -r '"\(.streak)|\(.shieldsUsed)"')" "1|0"
-check "yesterday can't be filled in after the day has passed" "$(dc "$(day -1)" | jq -r .message)" "The daily challenge can only be recorded for today"
-$PSQL "update campaign set is_active=false where id='$CAMPA0'" >/dev/null
-check "a campaign that isn't running takes no new days" "$(code -X POST $API/daily-challenge/submit -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$STA\",\"campaignId\":\"$CAMPA0\",\"submissionData\":{}}")" 400
-check "students can't record the daily challenge themselves (staff only)" "$(code -X POST $API/student-portal/quests/submit -H "$(H $SA)" -H "$J" -d "{\"submissionData\":{}}")|$(code $API/student-portal/quests/today -H "$(H $SA)")" "404|404"
-check "a campaign that isn't running shows no streak to the teacher" "$(curl -s "$API/daily-challenge/student-info/$STA?campaign=$CAMPA0" -H "$(H $TA)" | jq -r '"\(.currentStreak)|\(.hasSubmittedToday)"')" "0|false"
-$PSQL "update campaign set is_active=true where id='$CAMPA0'" >/dev/null
+# --- The daily challenge is gone (ADR 0002); its history tables stay ---
+check "daily challenge routes are gone" "$(code $API/daily-challenge/circles -H "$(H $AA)")|$(code -X POST $API/daily-challenge/submit -H "$(H $AA)" -H "$J" -d '{}')" "404|404"
 # Shields aren't sold any more: rest days come from the teacher
 check "a mosque can't put a shield in its store" "$(code -X POST $API/gamification/admin/store-items -H "$(H $AA)" -H "$J" -d '{"name":"Shield","nameAr":"درع","type":"STREAK_SHIELD","xpCost":10,"rewardValue":"1","icon":"🛡️"}')" 400
 check "an item can't be changed into a shield" "$(code -X PUT $API/gamification/admin/store-items/$ITL -H "$(H $AA)" -H "$J" -d '{"name":"Old","nameAr":"قديم","type":"STREAK_SHIELD","xpCost":20,"rewardValue":"1","icon":"🛡️"}')" 400
@@ -457,55 +380,9 @@ XPSH=$($PSQL "select total_xp from student where id='$STA'")
 check "a left-over shield isn't in the student's store" "$(curl -s $API/student-portal/store -H "$(H $SA)" | jq "[.[]|select(.id==\"$ITSH\")]|length")" 0
 check "a left-over shield can't be bought, and no XP is taken" "$(code -X POST $API/student-portal/store/$ITSH/purchase -H "$(H $SA)")|$($PSQL "select total_xp from student where id='$STA'")" "400|$XPSH"
 $PSQL "update store_item set deleted_at=now() where id='$ITSH'" >/dev/null
-check "while paused the student dashboard shows no streak" "$(curl -s "$API/student-portal/dashboard?localDate=$TODAY" -H "$(H $SA)" | jq -r '"\(.currentStreak)|\(.hasSubmittedToday)"')" "0|true"
-# A row dated after today (saved by an older app) doesn't hold the shown streak up
-lastday "$(day -1)" 3 0
-$PSQL "insert into daily_submission(student_id,mosque_id,campaign_id,submission_date,submission_data,xp_earned,streak) values ('$STA','$MA','$CAMPA0','$(day +2)','{}',5,9)" >/dev/null
-check "while paused the dashboard still shows no streak" "$(curl -s "$API/student-portal/dashboard" -H "$(H $SA)" | jq .currentStreak)" 0
-check "a future-dated row doesn't change the teacher's view" "$(curl -s "$API/daily-challenge/student-info/$STA" -H "$(H $TA)" | jq .currentStreak)" 3
-check "while paused the student's profile shows no streak" "$(curl -s $API/auth/profile -H "$(H $SA)" | jq .user.currentStreak)" 0
+check "the student's profile and dashboard have no streak" "$(curl -s $API/auth/profile -H "$(H $SA)" | jq '.user | has("currentStreak")')|$(curl -s $API/student-portal/dashboard -H "$(H $SA)" | jq 'has("currentStreak")')" "false|false"
 # No XP for only opening the app (reference study): the daily login bonus is gone
 check "there is no daily login bonus" "$(code -X POST $API/student-portal/claim-login-bonus -H "$(H $SA)")" 404
-check "teacher2 circle list hides teacher A's circle" "$(curl -s $API/daily-challenge/circles -H "$(H $T2)" | jq "[.[]|select(.id==\"$CA\")]|length")" 0
-check "admin A circle list shows teacher A's circle" "$(curl -s $API/daily-challenge/circles -H "$(H $AA)" | jq "[.[]|select(.id==\"$CA\")]|length")" 1
-check "teacher2 cannot list teacher A's circle students" "$(code $API/daily-challenge/students/$CA -H "$(H $T2)")" 403
-check "teacher2 cannot read teacher A's weekly board" "$(code "$API/daily-challenge/submissions/weekly?circleId=$CA&startDate=$WK" -H "$(H $T2)")" 403
-check "teacher2 cannot read teacher A's student info" "$(code $API/daily-challenge/student-info/$STA -H "$(H $T2)")" 403
-check "teacher2 cannot read teacher A's submission" "$(code $API/daily-challenge/submission/$SUBA -H "$(H $T2)")" 403
-check "teacher A reads own circle's weekly board" "$(code "$API/daily-challenge/submissions/weekly?circleId=$CA&startDate=$WK" -H "$(H $TA)")" 200
-check "examiner cannot use the daily challenge" "$(code $API/daily-challenge/active-campaign -H "$(H $EXA)")" 403
-check "admin B leaderboard ignores ?mosqueId and hides A" "$(curl -s "$API/daily-challenge/leaderboard?mosqueId=$MA" -H "$(H $AB)" | jq "[.students[]|select(.studentId==\"$STA\")]|length")" 0
-check "admin A leaderboard shows own student" "$(curl -s $API/daily-challenge/leaderboard -H "$(H $AA)" | jq "[.students[]|select(.studentId==\"$STA\")]|length")" 1
-
-# --- Campaigns belong to one mosque ---
-CAMPA=$($PSQL "select id from campaign where mosque_id='$MA' and is_active limit 1")
-check "seeded active campaign is mosque A's" "$([ -n "$CAMPA" ] && echo ok)" ok
-check "seeded campaign is running today with a form" "$($PSQL "select start_date <= current_date and end_date >= current_date and jsonb_array_length(form_config->'questions') > 0 from campaign where id='$CAMPA'")" t
-check "demo mosque's daily challenge page has a form" "$(curl -s $API/daily-challenge/active-campaign -H "$(H $AA)" | jq -r '(.campaignId!=null) and ((.config.questions|length)>0)')" true
-NCA=$(curl -s -X POST $API/admin/campaigns -H "$(H $AA)" -H "$J" -d "{\"title\":\"A extra\",\"startDate\":\"2030-01-01\",\"endDate\":\"2030-02-01\",\"formConfig\":{},\"mosqueId\":\"$MB\"}" | jq -r .id)
-check "admin A's new campaign lands in mosque A (body mosqueId ignored)" "$($PSQL "select mosque_id from campaign where id='$NCA'")" "$MA"
-CAMPB=$(curl -s -X POST $API/admin/campaigns -H "$(H $AB)" -H "$J" -d '{"title":"B camp","startDate":"2030-01-01","endDate":"2030-12-31","isActive":true,"formConfig":{"submitted_xp":7}}' | jq -r .id)
-# Two campaigns switched on at the same time: both requests succeed, one stays active
-C1=$(curl -s -X POST $API/admin/campaigns -H "$(H $AB)" -H "$J" -d '{"title":"B race 1","startDate":"2030-01-01","endDate":"2030-12-31","formConfig":{}}' | jq -r .id)
-C2=$(curl -s -X POST $API/admin/campaigns -H "$(H $AB)" -H "$J" -d '{"title":"B race 2","startDate":"2030-01-01","endDate":"2030-12-31","formConfig":{}}' | jq -r .id)
-for c in $C1 $C2; do curl -s -o /dev/null -w '%{http_code}\n' -X PUT $API/admin/campaigns/$c -H "$(H $AB)" -H "$J" -d '{"isActive":true}' & done > $TMP/camp_codes; wait
-check "both activations answered 200" "$(grep -c 200 $TMP/camp_codes)" 2
-check "mosque B has one active campaign" "$($PSQL "select count(*) from campaign where mosque_id='$MB' and is_active")" 1
-curl -s -o /dev/null -X PUT $API/admin/campaigns/$CAMPB -H "$(H $AB)" -H "$J" -d '{"isActive":true}'
-check "admin B's campaign is in mosque B" "$($PSQL "select mosque_id from campaign where id='$CAMPB'")" "$MB"
-check "B activating its campaign leaves A's active one alone" "$($PSQL "select is_active from campaign where id='$CAMPA'")" t
-check "admin B campaign list hides A's campaigns" "$(curl -s $API/admin/campaigns -H "$(H $AB)" | jq "[.[]|select(.mosqueId==\"$MA\")]|length")" 0
-check "admin A campaign list shows own campaigns" "$(curl -s $API/admin/campaigns -H "$(H $AA)" | jq "[.[]|select(.id==\"$CAMPA\")]|length")" 1
-check "admin B cannot update A's campaign" "$(code -X PUT $API/admin/campaigns/$CAMPA -H "$(H $AB)" -H "$J" -d '{"title":"hijack","isActive":false}')" 404
-check "A's campaign unchanged" "$($PSQL "select title||'|'||is_active from campaign where id='$CAMPA'")" "التحدي اليومي|true"
-curl -s -o /dev/null -X PUT $API/admin/campaigns/$NCA -H "$(H $AA)" -H "$J" -d "{\"mosqueId\":\"$MB\",\"title\":\"A extra 2\"}"
-check "update cannot move a campaign to another mosque" "$($PSQL "select title||'|'||mosque_id from campaign where id='$NCA'")" "A extra 2|$MA"
-check "admin B active campaign is B's" "$(curl -s $API/daily-challenge/active-campaign -H "$(H $AB)" | jq -r .campaignId)" "$CAMPB"
-check "admin A active campaign is A's" "$(curl -s $API/daily-challenge/active-campaign -H "$(H $AA)" | jq -r .campaignId)" "$CAMPA"
-check "admin B cannot submit into A's campaign" "$(code -X POST $API/daily-challenge/submit -H "$(H $AB)" -H "$J" -d "{\"studentId\":\"$STB\",\"campaignId\":\"$CAMPA\",\"localDate\":\"$TODAY\",\"submissionData\":{}}")" 404
-check "admin B submits for own student into B's campaign" "$(curl -s -X POST $API/daily-challenge/submit -H "$(H $AB)" -H "$J" -d "{\"studentId\":\"$STB\",\"localDate\":\"$TODAY\",\"submissionData\":{}}" | jq -r '.campaignId+"|"+(.xpEarned|tostring)')" "$CAMPB|7"
-check "admin B cannot export A's campaign" "$(code "$API/daily-challenge/export/excel?campaign=$CAMPA&startDate=2020-01-01&endDate=2040-01-01" -H "$(H $AB)")" 404
-check "no B submission in A's campaign" "$($PSQL "select count(*) from daily_submission where campaign_id='$CAMPA' and mosque_id='$MB'")" 0
 
 # --- A recitation, its points and its XP are saved together ---
 AS="{\"studentId\":\"$STA\",\"sessionId\":\"$SID\",\"pages\":[{\"pageNumber\":10,\"quality\":\"EXCELLENT\",\"type\":\"NEW_LESSON\",\"mistakes\":[{\"wordLocation\":\"2:5:1\",\"surahNumber\":2,\"ayahNumber\":5,\"wordPosition\":1,\"mistakeType\":\"TAJWEED\"}]},{\"pageNumber\":11,\"quality\":\"GOOD\",\"type\":\"NEW_LESSON\"}]}"
@@ -564,14 +441,14 @@ check "one purchase recorded" "$($PSQL "select count(*) from store_purchase wher
 
 # --- Shields, refunds and admin edits change only the fields they need ---
 ITC=$(curl -s -X POST $API/gamification/admin/store-items -H "$(H $AA)" -H "$J" -d '{"name":"Pen","nameAr":"قلم","type":"REAL_WORLD","xpCost":200,"rewardValue":"pen","icon":"🖊️"}' | jq -r .id)
-$PSQL "update student set total_xp=1200, current_level=50 where id='$STA'" >/dev/null
+$PSQL "update student set total_xp=1200, earned_xp=5000, current_level=50 where id='$STA'" >/dev/null
 check "student buys the pen" "$(code -X POST $API/student-portal/store/$ITC/purchase -H "$(H $SA)")" 201
 PUR=$($PSQL "select id from store_purchase where item_id='$ITC'"); BUYER=$STA
 SPENT=$($PSQL "select xp_spent from store_purchase where id='$PUR'")
 check "the purchase spent the item's price" "$SPENT" 200
 for i in 1 2; do curl -s -o /dev/null -w '%{http_code}\n' -X PATCH $API/gamification/admin/fulfillments/$PUR -H "$(H $AA)" -H "$J" -d '{"status":"cancelled"}' & done > $TMP/cancel_codes; wait
 check "two cancels at once: only one goes through" "$(sort $TMP/cancel_codes | tr '\n' ' ')" "200 400 "
-check "cancelled purchase refunds its XP once" "$($PSQL "select total_xp||'|'||current_level from student where id='$BUYER'")" "$((1000+SPENT))|50"
+check "cancelled purchase refunds its XP once, to the balance only" "$($PSQL "select total_xp||'|'||earned_xp||'|'||current_level from student where id='$BUYER'")" "$((1000+SPENT))|5000|50"
 check "admin B cannot cancel A's purchase" "$(code -X PATCH $API/gamification/admin/fulfillments/$PUR -H "$(H $AB)" -H "$J" -d '{"status":"cancelled"}')" 404
 # Cancelling puts the unit back in stock and frees the student's purchase limit
 ITS=$(curl -s -X POST $API/gamification/admin/store-items -H "$(H $AA)" -H "$J" -d '{"name":"Mug","nameAr":"كاسة","type":"REAL_WORLD","xpCost":10,"rewardValue":"mug","icon":"☕","stock":1,"maxPerStudent":1}' | jq -r .id)
@@ -582,22 +459,6 @@ check "admin cancels the mug" "$(code -X PATCH $API/gamification/admin/fulfillme
 check "cancelled mug back in stock" "$($PSQL "select stock from store_item where id='$ITS'")" 1
 check "store shows the mug can be bought again" "$(curl -s $API/student-portal/store -H "$(H $SA)" | jq -r ".[]|select(.id==\"$ITS\")|.canPurchase")" true
 check "student can buy the mug again" "$(code -X POST $API/student-portal/store/$ITS/purchase -H "$(H $SA)")" 201
-lastday "$(day -10)" 1 0
-for i in 1 2; do { dccode "$TODAY"; echo; } & done > $TMP/dsub_codes; wait
-check "double-tap submit: one saved, one told it is done" "$(sort $TMP/dsub_codes | tr '\n' ' ')" "201 400 "
-# While paused a submit after a missed day spends no shield, and the XP is kept.
-lastday "$(day -2)" 2 2
-$PSQL "update student set total_xp=500, current_level=50 where id='$STA'" >/dev/null
-SUB=$(dc "$TODAY")
-check "while paused a submit after a missed day uses no shield" "$(echo "$SUB" | jq -r .shieldsUsed)" 0
-check "shields kept, streak starts again, XP added" "$($PSQL "select streak_shields||'|'||current_streak||'|'||total_xp from student where id='$STA'")" "2|1|$((500+$(echo "$SUB" | jq -r .xpEarned)))"
-# An admin lowering a submission's XP takes the XP back but never the level
-DSID=$($PSQL "select id from daily_submission where student_id='$STA' and submission_date='$TODAY'")
-$PSQL "update daily_submission set xp_earned=40 where id='$DSID'; update student set total_xp=1000, current_level=50 where id='$STA'" >/dev/null
-WXP1=$($PSQL "select coalesce((select weekly_xp from student_league where student_id='$STA' order by week_start desc limit 1),0)")
-check "admin lowers a submission's XP" "$(code -X PATCH $API/daily-challenge/submissions/$DSID -H "$(H $AA)" -H "$J" -d '{"xpEarned":10}')" 200
-check "XP goes down by the difference, level stays" "$($PSQL "select total_xp||'|'||current_level from student where id='$STA'")" "970|50"
-check "the weekly league goes down by the same difference" "$($PSQL "select coalesce((select weekly_xp from student_league where student_id='$STA' order by week_start desc limit 1),0)")" "$(( WXP1 >= 30 ? WXP1 - 30 : 0 ))"
 # Editing a student's profile or login writes only those fields
 $PSQL "update student set total_xp=777, total_points=55 where id='$STA'" >/dev/null
 check "teacher edits own student's profile" "$(curl -s -X PATCH $API/students/$STA -H "$(H $TA)" -H "$J" -d '{"notes":"e2e note"}' | jq -r '.notes+"|"+(.totalXp|tostring)')" "e2e note|777"
@@ -646,16 +507,13 @@ check "mosque C created with an invite code" "$($PSQL "select length(code) from 
 check "mosque C defaults marked as applied" "$($PSQL "select defaults_applied_at is not null from mosque where id='$MC'")" t
 check "mosque C has every point rule" "$($PSQL "select count(*) from point_rule where mosque_id='$MC'")" "$($PSQL "select count(*) from point_rule where mosque_id='$MA'")"
 check "mosque C has a starter store (no shield)" "$($PSQL "select count(*) from store_item where mosque_id='$MC' and is_active")|$($PSQL "select count(*) from store_item where mosque_id='$MC' and type='STREAK_SHIELD'")" "3|0"
-check "mosque C gets no daily challenge (out of the app, ADR 0001)" "$($PSQL "select count(*) from campaign where mosque_id='$MC'")" 0
 $PSQL "insert into \"user\"(email,password,full_name,phone_number,role,mosque_id)
   select 'adminc@halaqat.test', password, 'Admin C', '0999000005', 'ADMIN', '$MC' from \"user\" where email='admin@halaqat.test'" >/dev/null
 AC=$(login adminc@halaqat.test)
 check "admin C sees the platform quests" "$(curl -s $API/gamification/admin/quests -H "$(H $AC)" | jq '[.[]|select(.mosqueId==null)]|length')" "$($PSQL "select count(*) from quest where mosque_id is null")"
 check "admin C sees the starter store" "$(curl -s $API/gamification/admin/store-items -H "$(H $AC)" | jq length)" 3
-check "admin C sees no active challenge" "$(curl -s $API/daily-challenge/active-campaign -H "$(H $AC)" | jq -r .campaignId)" null
 check "admin C sees its point rules" "$(curl -s $API/points/rules -H "$(H $AC)" | jq length)" "$($PSQL "select count(*) from point_rule where mosque_id='$MC'")"
 check "demo mosque defaults applied once" "$($PSQL "select defaults_applied_at is not null from mosque where id='$MA'")" t
-check "demo mosque kept its own campaign only" "$($PSQL "select count(*) from campaign where mosque_id='$MA' and title='التحدي اليومي' and id <> 'c1111111-1111-4111-a111-111111111111'")" 0
 check "platform quests are not duplicated" "$($PSQL "select count(*) - count(distinct title) from quest where mosque_id is null")" 0
 # A platform quest made by hand under another id is kept, not copied again
 check "platform quest moved to a hand-made id" "$($PSQL "with moved as (update quest set id=uuid_generate_v4() where id='95555555-5555-4555-a555-555555555555' returning 1) select count(*) from moved")" 1

@@ -8,15 +8,20 @@ import { titleAfterLevelUp } from "../common/constants/student-titles";
 import { Student } from "../students/entities/student.entity";
 
 export interface AwardXpResult {
+  /** The store balance after the award */
   totalXp: number;
+  /** Everything earned after the award; the level comes from it */
+  earnedXp: number;
   currentLevel: number;
   levelUp: boolean;
   unlockedMilestones: StudentMilestone[];
 }
 
 /**
- * Adds XP to a student under a row lock, recalculates the level, and on a
- * level-up updates the level title and unlocks milestones.
+ * Adds XP a student earned under a row lock: it raises both the store balance
+ * and everything earned, recalculates the level from what was earned, and on
+ * a level-up updates the level title and unlocks milestones. A negative award
+ * (a correction) lowers both, but never the level.
  *
  * Must run inside a transaction (pass its manager), so a concurrent XP award
  * can't overwrite this one.
@@ -29,7 +34,7 @@ export async function awardXp(
   const student = await manager.findOne(Student, {
     where: { id: studentId },
     lock: { mode: "pessimistic_write" },
-    select: ["id", "mosqueId", "totalXp", "currentLevel", "activeTitle"],
+    select: ["id", "mosqueId", "totalXp", "earnedXp", "currentLevel", "activeTitle"],
     // A removed (soft-deleted) student's XP still follows corrections to
     // their past submissions and refunds.
     withDeleted: true,
@@ -37,17 +42,34 @@ export async function awardXp(
   if (!student) throw new NotFoundException("Student not found");
 
   const totalXp = student.totalXp + xp;
-  // Spending XP in the store never lowers the level, so never move it down here.
-  const currentLevel = Math.max(student.currentLevel, calculateLevelFromXp(totalXp));
+  const earnedXp = student.earnedXp + xp;
+  // A level reached is kept, even after a correction lowers what was earned
+  const currentLevel = Math.max(student.currentLevel, calculateLevelFromXp(earnedXp));
   const levelUp = currentLevel > student.currentLevel;
 
   let unlockedMilestones: StudentMilestone[] = [];
-  const update: Partial<Student> = { totalXp, currentLevel };
+  const update: Partial<Student> = { totalXp, earnedXp, currentLevel };
   if (levelUp) {
     update.activeTitle = titleAfterLevelUp(student.activeTitle, currentLevel);
     unlockedMilestones = await unlockEligibleMilestones(manager, studentId, student.mosqueId, currentLevel);
   }
   await manager.update(Student, studentId, update);
 
-  return { totalXp, currentLevel, levelUp, unlockedMilestones };
+  return { totalXp, earnedXp, currentLevel, levelUp, unlockedMilestones };
+}
+
+/**
+ * Gives XP back to the store balance only, under a row lock: a refund of a
+ * cancelled purchase. The XP was earned once already, so neither the XP
+ * earned nor the level changes. Must run inside a transaction.
+ */
+export async function refundToBalance(manager: EntityManager, studentId: string, xp: number): Promise<void> {
+  const student = await manager.findOne(Student, {
+    where: { id: studentId },
+    lock: { mode: "pessimistic_write" },
+    select: ["id", "totalXp"],
+    withDeleted: true,
+  });
+  if (!student) throw new NotFoundException("Student not found");
+  await manager.update(Student, studentId, { totalXp: student.totalXp + xp });
 }

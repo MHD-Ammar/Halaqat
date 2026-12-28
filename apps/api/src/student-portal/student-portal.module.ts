@@ -2,7 +2,7 @@
  * Student Portal Module
  *
  * Feature module for the student-facing portal.
- * Includes gamification logic for daily quests, XP, leveling, and streaks.
+ * Includes gamification logic for quests, XP and leveling.
  */
 
 import { Module } from "@nestjs/common";
@@ -12,8 +12,6 @@ import { LeaderboardController } from "./leaderboard.controller";
 import { StudentPortalLeaderboardService } from "./leaderboard.service";
 import { StudentPortalController } from "./student-portal.controller";
 import { StudentPortalService } from "./student-portal.service";
-import { Campaign } from "../daily-challenge/entities/campaign.entity";
-import { DailySubmission } from "../daily-challenge/entities/daily-submission.entity";
 import { AchievementService } from "../gamification/achievement.service";
 import { Achievement } from "../gamification/entities/achievement.entity";
 import { MilestoneReward } from "../gamification/entities/milestone-reward.entity";
@@ -32,9 +30,7 @@ import { Student } from "../students/entities/student.entity";
   imports: [
     TypeOrmModule.forFeature([
       Student,
-      DailySubmission,
       Recitation,
-      Campaign,
       Quest,
       QuestCompletion,
       MilestoneReward,

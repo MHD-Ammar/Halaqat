@@ -17,8 +17,8 @@ CRED=$(curl -s -X POST $API/students/$STU/generate-credentials -H "authorization
 U=$(echo "$CRED" | jq -r '.username'); PW=$(echo "$CRED" | jq -r '.password')
 check "generate student credentials" "$([ "$U" != null ] && echo ok)" ok
 
-# Test setup: put the student 10 XP below level 2, no milestones yet, quest not done today.
-$PSQL "update student set total_xp=90, current_level=1 where id='$STU'; delete from student_milestones where student_id='$STU'; delete from quest_completion where student_id='$STU';" >/dev/null
+# Test setup: put the student 10 XP below level 2 (earned and balance), no milestones yet, quest not done today.
+$PSQL "update student set total_xp=90, earned_xp=90, current_level=1 where id='$STU'; delete from student_milestones where student_id='$STU'; delete from quest_completion where student_id='$STU';" >/dev/null
 
 STOK=$(curl -s -X POST $API/auth/student/login -H 'content-type: application/json' -d "{\"username\":\"$U\",\"password\":\"$PW\"}" | jq -r '.accessToken // .access_token // .token')
 check "student login" "$([ -n "$STOK" ] && [ "$STOK" != null ] && echo ok)" ok
@@ -47,7 +47,7 @@ LVL=$($PSQL "select current_level from student where id='$STU'")
 ELIG=$($PSQL "select count(*) from milestone_rewards m join student s on s.id='$STU' where m.target_level<=s.current_level and (m.mosque_id is null or m.mosque_id=s.mosque_id)")
 check "bonus XP level-up unlocks milestones (level $LVL)" "$($PSQL "select count(*) from student_milestones where student_id='$STU'")" "$ELIG"
 # Concurrent claims pay out once
-$PSQL "update student_milestones set is_claimed=false where id='$SMID'; update student set total_xp=950, current_level=4 where id='$STU'" >/dev/null
+$PSQL "update student_milestones set is_claimed=false where id='$SMID'; update student set total_xp=950, earned_xp=950, current_level=4 where id='$STU'" >/dev/null
 XP0=$($PSQL "select total_xp from student where id='$STU'")
 for i in 1 2 3 4 5; do curl -s -o $TMP/cc$i -w '%{http_code}\n' -X POST $API/student-portal/milestones/$SMID/claim -H "authorization: Bearer $STOK" & done > $TMP/cc_codes; wait
 check "5 parallel claims -> one succeeds" "$(grep -c 201 $TMP/cc_codes)" 1
@@ -65,10 +65,10 @@ $PSQL "update milestone_rewards set reward_value='100' where id=(select mileston
 # DOUBLE_XP store item: XP goes through level-up, milestones unlock, a chosen title is kept
 DX=dddddddd-0000-4000-a000-0000000000e1
 $PSQL "insert into store_item(id,name,name_ar,type,xp_cost,reward_value,mosque_id) select '$DX','Bonus','مكافأة','DOUBLE_XP',10,'200',mosque_id from student where id='$STU';
-update student set total_xp=950, current_level=4, active_title='my_custom_title' where id='$STU';
+update student set total_xp=950, earned_xp=950, current_level=4, active_title='my_custom_title' where id='$STU';
 delete from student_milestones sm using milestone_rewards m where m.id=sm.milestone_id and sm.student_id='$STU' and m.target_level=5" >/dev/null
 check "buy DOUBLE_XP item" "$(curl -s -o /dev/null -w '%{http_code}' -X POST $API/student-portal/store/$DX/purchase -H "authorization: Bearer $STOK")" 201
-check "DOUBLE_XP: 950 - 10 + 200 XP" "$($PSQL "select total_xp||'|'||current_level from student where id='$STU'")" "1140|5"
+check "DOUBLE_XP: balance 950 - 10 + 200, earned 950 + 200, level from earned" "$($PSQL "select total_xp||'|'||earned_xp||'|'||current_level from student where id='$STU'")" "1140|1150|5"
 check "DOUBLE_XP level-up unlocks level-5 milestone" "$($PSQL "select count(*) from student_milestones sm join milestone_rewards m on m.id=sm.milestone_id where sm.student_id='$STU' and m.target_level=5")" 1
 check "chosen title kept on level-up" "$($PSQL "select active_title from student where id='$STU'")" my_custom_title
 # Spending XP never lowers the level

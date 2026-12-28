@@ -76,7 +76,6 @@ export type { StudentPortalData, Student, StudentStats };
 // ── Gamification Hooks ───────────────────────────────────────────────
 
 export interface DashboardData {
-  streakCalendar: Record<string, boolean>;
   recentRecitations: {
     date: string;
     surah: string;
@@ -84,9 +83,10 @@ export interface DashboardData {
     mistakesCount: number;
     type: string;
   }[];
-  hasSubmittedToday: boolean;
-  currentStreak: number;
+  /** The store balance: earned minus spent */
   totalXp: number;
+  /** Everything earned; the level follows it */
+  earnedXp: number;
   currentLevel: number;
   hasUnseenRecitationReward: boolean;
   unseenRecitationReward: {
@@ -99,14 +99,6 @@ export interface DashboardData {
   currentLevelXp: number;
   xpProgress: number; // 0-100
   xpToNextLevel: number;
-  streakMultiplier: number;
-  streakMultiplierLabel: string;
-  streakMultiplierTier: number;
-  nextMultiplierDaysNeeded: number | null;
-  nextMultiplierLabel: string | null;
-  streakShields: number;
-  maxStreakShields: number;
-  lastShieldUsedAt: string | null;
   activeTitle: string | null;
   activeAvatarFrame: string | null;
   activeEvent: {
@@ -144,14 +136,11 @@ export interface LastWeekLeagueResultResponse {
 /**
  * Fetch dashboard aggregation data for the student
  */
-export function useStudentDashboard(campaignKey: string = "ramadan") {
+export function useStudentDashboard() {
   return useQuery({
-    queryKey: ["student-portal-dashboard", campaignKey],
+    queryKey: ["student-portal-dashboard"],
     queryFn: async () => {
-      const response = await api.get<DashboardData>(
-        `/student-portal/dashboard`,
-        { params: { campaignKey } },
-      );
+      const response = await api.get<DashboardData>(`/student-portal/dashboard`);
       return response.data;
     },
     staleTime: 30 * 1000,
@@ -210,7 +199,7 @@ export function useMarkLastWeekLeagueResultSeen() {
 export interface LiveFeedItem {
   id: string;
   emoji: string;
-  type: "QUEST" | "ACHIEVEMENT" | "MILESTONE" | "LEVEL_UP" | "STREAK_MILESTONE" | "LEAGUE_PROMOTION";
+  type: "QUEST" | "ACHIEVEMENT" | "MILESTONE" | "LEVEL_UP" | "LEAGUE_PROMOTION";
   studentName: string;
   studentTitle: string | null;
   itemName: string;

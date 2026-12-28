@@ -18,14 +18,13 @@ import { CirclesModule } from "./circles/circles.module";
 import { RequestIdMiddleware } from "./common/middleware/request-id.middleware";
 import { envValidationSchema, typeOrmConfig } from "./config";
 import { CurriculumModule } from "./curriculum/curriculum.module";
-import { DailyChallengeModule } from "./daily-challenge/daily-challenge.module";
 import { ExamsModule } from "./exams/exams.module";
 import { GamificationModule } from "./gamification/gamification.module";
+import { MemoryModule } from "./memory/memory.module";
 import { MosqueRequestsModule } from "./mosque-requests/mosque-requests.module";
 import { MosquesModule } from "./mosques/mosques.module";
 import { MushafModule } from "./mushaf/mushaf.module";
 import { NotificationsModule } from "./notifications/notifications.module";
-import { MemoryModule } from "./memory/memory.module";
 import { ParentAccessModule } from "./parent-access/parent-access.module";
 import { PlansModule } from "./plans/plans.module";
 import { PointsModule } from "./points/points.module";
@@ -70,7 +69,6 @@ import { UsersModule } from "./users/users.module";
     PlansModule,
     MemoryModule,
     ParentAccessModule,
-    DailyChallengeModule,
     GamificationModule,
     NotificationsModule,
     MushafModule,

@@ -9,7 +9,7 @@ export interface LeaderboardEntry {
   rank: number;
   id: string;
   name: string;
-  totalXp: number;
+  earnedXp: number;
   currentLevel: number;
   activeTitle: string | null;
   activeAvatarFrame: string | null;
@@ -43,7 +43,7 @@ export class StudentPortalLeaderboardService {
   private async getStudentOrFail(studentId: string, mosqueId: string) {
     const student = await this.studentRepo.findOne({
       where: { id: studentId, mosqueId },
-      select: ["id", "circleId", "totalXp", "currentLevel"],
+      select: ["id", "circleId", "earnedXp", "currentLevel"],
     });
 
     if (!student) {
@@ -56,7 +56,7 @@ export class StudentPortalLeaderboardService {
   private async computeMyRank(
     topStudents: Student[],
     studentId: string,
-    myTotalXp: number,
+    myEarnedXp: number,
     baseQuery: ReturnType<Repository<Student>["createQueryBuilder"]>,
   ): Promise<number> {
     const index = topStudents.findIndex((s) => s.id === studentId);
@@ -65,7 +65,7 @@ export class StudentPortalLeaderboardService {
     }
 
     const countHigherXp = await baseQuery
-      .andWhere("student.total_xp > :myTotalXp", { myTotalXp })
+      .andWhere("student.earned_xp > :myEarnedXp", { myEarnedXp })
       .getCount();
 
     return countHigherXp + 1;
@@ -76,7 +76,7 @@ export class StudentPortalLeaderboardService {
       rank: idx + 1,
       id: s.id,
       name: s.name,
-      totalXp: s.totalXp,
+      earnedXp: s.earnedXp,
       currentLevel: s.currentLevel,
       activeTitle: s.activeTitle,
       activeAvatarFrame: s.activeAvatarFrame,
@@ -95,12 +95,12 @@ export class StudentPortalLeaderboardService {
       .andWhere("student.circle_id = :circleId", { circleId: student.circleId });
 
     const topStudents = await query.clone()
-      .orderBy("student.total_xp", "DESC")
+      .orderBy("student.earned_xp", "DESC")
       .addOrderBy("student.name", "ASC")
       .limit(20)
       .getMany();
 
-    const myRank = await this.computeMyRank(topStudents, studentId, student.totalXp, query.clone());
+    const myRank = await this.computeMyRank(topStudents, studentId, student.earnedXp, query.clone());
 
     return {
       students: this.mapToEntries(topStudents),
@@ -115,12 +115,12 @@ export class StudentPortalLeaderboardService {
       .where("student.mosque_id = :mosqueId", { mosqueId });
 
     const topStudents = await query.clone()
-      .orderBy("student.total_xp", "DESC")
+      .orderBy("student.earned_xp", "DESC")
       .addOrderBy("student.name", "ASC")
       .limit(50)
       .getMany();
 
-    const myRank = await this.computeMyRank(topStudents, studentId, student.totalXp, query.clone());
+    const myRank = await this.computeMyRank(topStudents, studentId, student.earnedXp, query.clone());
 
     return {
       students: this.mapToEntries(topStudents),
