@@ -44,7 +44,9 @@ interface MemoryMapProps {
 
 export function MemoryMap({ data, isLoading, isError, onRetry, voice, studentId }: MemoryMapProps) {
   const t = useTranslations("MemoryMap");
+  // The juz stays in place while the sheet slides away, so it never flashes empty
   const [open, setOpen] = useState<JuzStability | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   if (isLoading) return <Skeleton className="h-64 w-full rounded-3xl" />;
   if (isError || !data) {
@@ -81,7 +83,10 @@ export function MemoryMap({ data, isLoading, isError, onRetry, voice, studentId 
                   key={j.juz}
                   type="button"
                   disabled={j.score === null}
-                  onClick={() => setOpen(j)}
+                  onClick={() => {
+                    setOpen(j);
+                    setSheetOpen(true);
+                  }}
                   aria-label={j.score === null ? t("juzEmpty", { juz: j.juz }) : t("juzScore", { juz: j.juz, score: j.score })}
                   className={cn(
                     "flex aspect-square flex-col items-center justify-center rounded-lg border text-xs font-semibold",
@@ -105,7 +110,7 @@ export function MemoryMap({ data, isLoading, isError, onRetry, voice, studentId 
         )}
       </CardContent>
 
-      <Sheet open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
+      <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
         <SheetContent side="bottom" className="max-h-[80vh] overflow-y-auto">
           {open && (
             <>
