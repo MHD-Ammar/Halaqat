@@ -9,6 +9,7 @@ import {
   Controller,
   Get,
   Patch,
+  Put,
   Body,
   UseGuards,
   UseInterceptors,
@@ -21,6 +22,7 @@ import {
   ApiBearerAuth,
 } from "@nestjs/swagger";
 
+import { ExamRulesDto } from "./dto/exam-rules.dto";
 import { UpdateMosqueDto } from "./dto/update-mosque.dto";
 import { MosquesService } from "./mosques.service";
 import { CurrentMosqueId } from "../auth/decorators/current-mosque-id.decorator";
@@ -77,5 +79,21 @@ export class MosquesController {
       message: "Mosque updated successfully",
       data: mosque,
     };
+  }
+
+  /** GET /api/mosques/my-mosque/exam-rules: how the mosque scores its exams */
+  @Get("my-mosque/exam-rules")
+  @Roles(UserRole.ADMIN, UserRole.EXAMINER, UserRole.TEACHER, UserRole.SUPERVISOR)
+  @ApiOperation({ summary: "My mosque's exam rules" })
+  getExamRules(@CurrentMosqueId() mosqueId: string) {
+    return this.mosquesService.examRules(mosqueId);
+  }
+
+  /** PUT /api/mosques/my-mosque/exam-rules: set how the mosque scores its exams (admin) */
+  @Put("my-mosque/exam-rules")
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({ summary: "Set my mosque's exam rules" })
+  setExamRules(@CurrentMosqueId() mosqueId: string, @Body() dto: ExamRulesDto) {
+    return this.mosquesService.setExamRules(mosqueId, dto);
   }
 }

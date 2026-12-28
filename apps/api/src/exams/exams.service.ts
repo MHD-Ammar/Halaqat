@@ -5,21 +5,22 @@
  * Handles exam creation, submission, and scoring.
  */
 
-import {  ExamStatus } from "@halaqat/types";
-import { ConflictException, Injectable } from "@nestjs/common";
+import { ExamStatus, examRulesOf } from "@halaqat/types";
+import { BadRequestException, ConflictException, Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { FindOperator, Raw, Repository } from "typeorm";
 
 import { CreateExamDto } from "./dto/create-exam.dto";
-import { SubmitExamDto, ExamQuestionDto } from "./dto/submit-exam.dto";
+import { SubmitExamDto } from "./dto/submit-exam.dto";
 import { ExamQuestion } from "./entities/exam-question.entity";
 import { Exam } from "./entities/exam.entity";
+import { FULL_SCORE, questionMistakes, questionsProblem, scoreExam } from "./exam-rules";
 import { findInMosqueOrFail } from "../common/utils/tenant-scope";
+import { refreshPageMemory } from "../memory/page-memory-store";
+import { Mosque } from "../mosques/entities/mosque.entity";
+import { RecitationMistake } from "../mushaf/entities/recitation-mistake.entity";
 import { assertCanReadStudent, SessionCaller, teacherStudentIdsSql } from "../sessions/session-access";
 import { StudentsService } from "../students/students.service";
-
-/** Points deducted per mistake for scoring calculation */
-const POINTS_PER_MISTAKE = 0.5;
 
 /**
  * The studentId condition of the exam list: the one student asked for, and
@@ -40,8 +41,6 @@ export class ExamsService {
   constructor(
     @InjectRepository(Exam)
     private examRepository: Repository<Exam>,
-    @InjectRepository(ExamQuestion)
-    private examQuestionRepository: Repository<ExamQuestion>,
     private studentsService: StudentsService,
   ) {}
 
@@ -96,50 +95,80 @@ export class ExamsService {
   }
 
   /**
-   * Submit an exam with questions and calculate the final score
+   * Submit what the examiner marked. Every score is worked out here from the
+   * mosque's exam rules; the mistakes marked on words are kept with the exam,
+   * and the pages tested update how well the student holds them.
    */
   async submitExam(examId: string, mosqueId: string, dto: SubmitExamDto): Promise<Exam> {
     const exam = await this.loadExam(examId, mosqueId);
-
     if (exam.status === ExamStatus.COMPLETED) {
       throw new ConflictException("Exam has already been completed");
     }
+    const mosque = await this.examRepository.manager.findOneOrFail(Mosque, { where: { id: mosqueId }, select: { id: true, examRules: true } });
+    const rules = examRulesOf(mosque.examRules);
+    const problem = questionsProblem(rules, exam.juzNumber, dto.questions);
+    if (problem) throw new BadRequestException(problem);
 
-    // Create question entities
-    const questionEntities = dto.questions.map((q) => {
-      const entity = this.calculateQuestionScore(examId, q);
-      // Explicitly link the relation for safety, though cascade should handle it
-      entity.exam = exam;
-      return entity;
+    const marked = dto.questions.map((q) => ({ ...q, counts: questionMistakes(q) }));
+    const score = scoreExam(
+      rules,
+      marked.map((q) => ({ type: q.type, juzNumber: q.juzNumber, mistakes: q.counts })),
+    );
+
+    await this.examRepository.manager.transaction(async (manager) => {
+      // Two sends at once: only the first one scores the exam
+      const locked = await manager.findOne(Exam, { where: { id: examId, mosqueId }, lock: { mode: "pessimistic_write" } });
+      if (!locked || locked.status === ExamStatus.COMPLETED) {
+        throw new ConflictException("Exam has already been completed");
+      }
+      exam.questions = marked.map((q, i) =>
+        manager.create(ExamQuestion, {
+          examId,
+          type: q.type,
+          questionJuzNumber: q.juzNumber,
+          questionText: q.questionText ?? null,
+          fromPage: q.fromPage ?? null,
+          toPage: q.toPage ?? null,
+          mistakes: q.counts,
+          mistakesCount: Object.values(q.counts).reduce((a, b) => a + (b ?? 0), 0),
+          maxScore: FULL_SCORE,
+          achievedScore: score.questionScores[i]!,
+        }),
+      );
+      exam.currentPartScore = score.currentPartScore;
+      exam.cumulativeScore = score.cumulativeScore;
+      exam.finalScore = score.finalScore;
+      exam.passed = score.passed;
+      exam.status = ExamStatus.COMPLETED;
+      exam.testedParts = [...new Set(dto.questions.map((q) => q.juzNumber))].sort((a, b) => a - b);
+      if (dto.notes) exam.notes = dto.notes;
+      await manager.save(exam);
+
+      const words = dto.questions.flatMap((q) => q.words ?? []);
+      if (words.length > 0) {
+        await manager.save(
+          words.map((w) =>
+            manager.create(RecitationMistake, {
+              examId,
+              recitationId: null,
+              studentId: exam.studentId,
+              mosqueId,
+              wordLocation: w.wordLocation,
+              pageNumber: w.pageNumber,
+              surahNumber: w.surahNumber,
+              ayahNumber: w.ayahNumber,
+              wordPosition: w.wordPosition,
+              mistakeType: w.mistakeType,
+              notes: w.notes ?? null,
+            }),
+          ),
+        );
+      }
+      const pages = dto.questions.flatMap((q) => pagesOf(q.fromPage, q.toPage));
+      await refreshPageMemory(manager, exam.studentId, mosqueId, [...new Set(pages)]);
     });
 
-    // Assign to exam to trigger cascade save
-    exam.questions = questionEntities;
-    
-    // NOTE: We do not call examQuestionRepository.save() here.
-    // The final examRepository.save(exam) will handle it due to cascade: true.
-
-    // Update Scores
-    exam.currentPartScore = dto.currentPartScore ?? null;
-    exam.cumulativeScore = dto.cumulativeScore ?? null;
-    exam.finalScore = dto.finalScore ?? null;
-    
-    exam.status = ExamStatus.COMPLETED;
-    
-    if (dto.notes) {
-      exam.notes = dto.notes;
-    }
-    if (dto.testedParts) {
-      exam.testedParts = dto.testedParts;
-    }
-    if (dto.passed !== undefined) {
-      exam.passed = dto.passed;
-    } else if (exam.finalScore !== null) {
-      // Fallback: Pass if final score >= 70
-       exam.passed = exam.finalScore >= 70;
-    }
-
-    return this.examRepository.save(exam);
+    return this.loadExam(examId, mosqueId);
   }
 
   /**
@@ -293,30 +322,10 @@ export class ExamsService {
       take: limit,
     });
   }
+}
 
-  /**
-   * Calculate achieved score for a question
-   */
-  private calculateQuestionScore(
-    examId: string,
-    dto: ExamQuestionDto,
-  ): ExamQuestion {
-    const deduction = dto.mistakesCount * POINTS_PER_MISTAKE;
-    const achievedScore = Math.max(0, Math.round(dto.maxScore - deduction));
-
-    const q = this.examQuestionRepository.create({
-      examId,
-      type: dto.type,
-      questionText: dto.questionText ?? null,
-      mistakesCount: dto.mistakesCount,
-      maxScore: dto.maxScore,
-      achievedScore,
-    });
-    
-    if (dto.questionJuzNumber) {
-        q.questionJuzNumber = dto.questionJuzNumber;
-    }
-    
-    return q;
-  }
+/** The pages from one to the other, both included (none without a range). */
+function pagesOf(from?: number, to?: number): number[] {
+  if (from === undefined || to === undefined) return [];
+  return Array.from({ length: to - from + 1 }, (_, i) => from + i);
 }

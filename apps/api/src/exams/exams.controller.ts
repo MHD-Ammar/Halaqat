@@ -12,6 +12,8 @@ import {
   Body,
   Param,
   ParseUUIDPipe,
+  ParseIntPipe,
+  BadRequestException,
   UseGuards,
   Query,
   UseInterceptors,
@@ -33,7 +35,10 @@ import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { RolesGuard } from "../auth/guards/roles.guard";
+import { MemoryService } from "../memory/memory.service";
 import { teacherScope } from "../sessions/session-access";
+
+const JUZ_RANGE = "juz must be between 1 and 30";
 
 @ApiTags("exams")
 @ApiBearerAuth()
@@ -41,7 +46,10 @@ import { teacherScope } from "../sessions/session-access";
 @UseInterceptors(ClassSerializerInterceptor)
 @Controller("exams")
 export class ExamsController {
-  constructor(private readonly examsService: ExamsService) {}
+  constructor(
+    private readonly examsService: ExamsService,
+    private readonly memoryService: MemoryService,
+  ) {}
 
   @Post()
   @Roles(UserRole.EXAMINER, UserRole.ADMIN)
@@ -95,6 +103,20 @@ export class ExamsController {
   @ApiOperation({ summary: "Get recent exams" })
   getRecent(@CurrentMosqueId() mosqueId: string) {
     return this.examsService.getRecentExams(mosqueId);
+  }
+
+  /** GET /exams/student/:studentId/hints?juz=: a juz's weakest pages and where the student stumbles */
+  @Get("student/:studentId/hints")
+  @Roles(UserRole.EXAMINER, UserRole.ADMIN, UserRole.TEACHER)
+  @ApiOperation({ summary: "The weakest pages of a juz and where the student stumbles, to pick questions" })
+  hints(
+    @Param("studentId", ParseUUIDPipe) studentId: string,
+    @Query("juz", new ParseIntPipe({ exceptionFactory: () => new BadRequestException(JUZ_RANGE) })) juz: number,
+    @CurrentMosqueId() mosqueId: string,
+    @CurrentUser() user: { id: string; role: UserRole },
+  ) {
+    if (juz < 1 || juz > 30) throw new BadRequestException(JUZ_RANGE);
+    return this.memoryService.examHints(studentId, juz, mosqueId, user);
   }
 
   /**

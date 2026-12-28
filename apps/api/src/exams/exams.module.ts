@@ -12,10 +12,11 @@ import { ExamQuestion } from "./entities/exam-question.entity";
 import { Exam } from "./entities/exam.entity";
 import { ExamsController } from "./exams.controller";
 import { ExamsService } from "./exams.service";
+import { MemoryModule } from "../memory/memory.module";
 import { StudentsModule } from "../students/students.module";
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Exam, ExamQuestion]), StudentsModule],
+  imports: [TypeOrmModule.forFeature([Exam, ExamQuestion]), StudentsModule, MemoryModule],
   controllers: [ExamsController],
   providers: [ExamsService],
   exports: [ExamsService],

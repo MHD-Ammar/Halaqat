@@ -4,6 +4,7 @@
  * Handles mosque lookup and validation for multi-tenancy.
  */
 
+import { ExamRules, examRulesOf } from "@halaqat/types";
 import { randomInt } from "crypto";
 
 import { Injectable, NotFoundException } from "@nestjs/common";
@@ -58,6 +59,20 @@ export class MosquesService {
     return this.mosqueRepository.find({
       order: { name: "ASC" },
     });
+  }
+
+  /** The mosque's exam rules, with the defaults for anything it didn't set. */
+  async examRules(id: string): Promise<ExamRules> {
+    const mosque = await this.mosqueRepository.findOne({ where: { id }, select: { id: true, examRules: true } });
+    if (!mosque) throw new NotFoundException("Mosque not found");
+    return examRulesOf(mosque.examRules);
+  }
+
+  /** Set the mosque's exam rules; exams already finished keep their scores. */
+  async setExamRules(id: string, rules: ExamRules): Promise<ExamRules> {
+    const result = await this.mosqueRepository.update({ id }, { examRules: rules });
+    if (!result.affected) throw new NotFoundException("Mosque not found");
+    return examRulesOf(rules);
   }
 
   /**

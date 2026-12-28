@@ -241,7 +241,7 @@ EXID=$(curl -s -X POST $API/exams -H "$(H $EXA)" -H "$J" -d "{\"studentId\":\"$S
 check "examiner A creates exam -> mosque A" "$($PSQL "select mosque_id from exam where id='$EXID'")" "$MA"
 check "admin B exam list hides A's" "$(curl -s $API/exams -H "$(H $AB)" | jq "[.[]|select(.id==\"$EXID\")]|length")" 0
 check "admin B cannot read A's exam" "$(code $API/exams/$EXID -H "$(H $AB)")" 404
-check "admin B cannot submit A's exam" "$(code -X POST $API/exams/$EXID/submit -H "$(H $AB)" -H "$J" -d '{"questions":[{"type":"CURRENT_PART","mistakesCount":0,"maxScore":10}]}')" 404
+check "admin B cannot submit A's exam" "$(code -X POST $API/exams/$EXID/submit -H "$(H $AB)" -H "$J" -d '{"questions":[{"type":"CURRENT_PART","juzNumber":30}]}')" 404
 check "admin B cannot read A's exam card" "$(code $API/exams/student/$STA/card -H "$(H $AB)")" 404
 check "admin B student exams for A's student is 404" "$(code $API/exams/student/$STA -H "$(H $AB)")" 404
 check "teacher A reads own student's exams" "$(code $API/exams/student/$STA -H "$(H $TA)")" 200
@@ -254,6 +254,28 @@ check "teacher2 cannot read teacher A's student's exam" "$(code $API/exams/$EXID
 check "teacher2's exam list leaves out teacher A's student" "$(curl -s "$API/exams?studentId=$STA" -H "$(H $T2)" | jq length)" 0
 check "admin A's exam list for the student matches the student's exams" "$(curl -s "$API/exams?studentId=$STA" -H "$(H $AA)" | jq length)" "$(curl -s $API/exams/student/$STA -H "$(H $AA)" | jq length)"
 check "admin B exam search by A's student id is empty" "$(curl -s "$API/exams/search?q=$STA" -H "$(H $AB)" | jq length)" 0
+# --- The exam lab: the server scores by the mosque's rules ---
+check "staff read the mosque's exam rules, with the defaults" "$(curl -s $API/mosques/my-mosque/exam-rules -H "$(H $EXA)" | jq -r '"\(.deductions.MEMORIZATION)|\(.deductions.TAJWEED)|\(.partPassScore)|\(.examPassScore)|\(.cumulativeEnabled)"')" "1|0.5|75|70|true"
+RULES='{"deductions":{"MEMORIZATION":1,"TASHKEEL":1,"TAJWEED":0.5},"partPassScore":80,"examPassScore":70,"cumulativeEnabled":true}'
+check "the admin sets the rules; a teacher can't; mosque B keeps its own" "$(code -X PUT $API/mosques/my-mosque/exam-rules -H "$(H $AA)" -H "$J" -d "$RULES")|$(code -X PUT $API/mosques/my-mosque/exam-rules -H "$(H $TA)" -H "$J" -d "$RULES")|$(curl -s $API/mosques/my-mosque/exam-rules -H "$(H $AB)" | jq .partPassScore)" "200|403|75"
+check "a score sent by the browser is refused" "$(code -X POST $API/exams/$EXID/submit -H "$(H $EXA)" -H "$J" -d '{"questions":[{"type":"CURRENT_PART","juzNumber":30}],"finalScore":100}')" 400
+check "questions must fit the exam: from the tested part, pages inside the juz" "$(code -X POST $API/exams/$EXID/submit -H "$(H $EXA)" -H "$J" -d '{"questions":[{"type":"CURRENT_PART","juzNumber":29}]}')|$(code -X POST $API/exams/$EXID/submit -H "$(H $EXA)" -H "$J" -d '{"questions":[{"type":"CURRENT_PART","juzNumber":30,"fromPage":570,"toPage":583}]}')" "400|400"
+W1='{"wordLocation":"78:1:1","pageNumber":582,"surahNumber":78,"ayahNumber":1,"wordPosition":1,"mistakeType":"MEMORIZATION"}'
+W2='{"wordLocation":"78:2:1","pageNumber":582,"surahNumber":78,"ayahNumber":2,"wordPosition":1,"mistakeType":"MEMORIZATION"}'
+W3='{"wordLocation":"78:31:1","pageNumber":583,"surahNumber":78,"ayahNumber":31,"wordPosition":1,"mistakeType":"TAJWEED"}'
+EXAM="{\"questions\":[{\"type\":\"CURRENT_PART\",\"juzNumber\":30,\"fromPage\":582,\"toPage\":583,\"words\":[$W1,$W2,$W3]},{\"type\":\"CUMULATIVE\",\"juzNumber\":29,\"mistakes\":{\"MEMORIZATION\":4}}],\"notes\":\"e2e\"}"
+DONE=$(curl -s -X POST $API/exams/$EXID/submit -H "$(H $EXA)" -H "$J" -d "$EXAM")
+check "the server scores the exam: words counted by type, each part out of 100" "$(echo "$DONE" | jq -r '"\(.currentPartScore)|\(.cumulativeScore)|\(.finalScore)|\(.passed)|\(.testedParts|join(","))"')" "97.5|96|96.8|true|29,30"
+check "the words marked stay with the exam, and the tested pages update their stability" "$($PSQL "select count(*) from recitation_mistake where exam_id='$EXID'")|$($PSQL "select count(*) from page_memory where student_id='$STA' and page in (582,583) and updated_at > now() - interval '1 minute'")" "3|2"
+EXM=$($PSQL "select id from recitation_mistake where exam_id='$EXID' limit 1")
+check "a mistake marked in an exam can't be deleted from the mushaf, and the exam can't be sent twice" "$(code -X DELETE $API/mushaf/mistakes/$EXM -H "$(H $TA)")|$(code -X POST $API/exams/$EXID/submit -H "$(H $EXA)" -H "$J" -d "$EXAM")" "400|409"
+HINTS=$(curl -s "$API/exams/student/$STA/hints?juz=30" -H "$(H $EXA)")
+check "the examiner gets the juz's weakest pages and where the student stumbles" "$(echo "$HINTS" | jq -r '"\(.weakest|length > 0)|\([.stumbles[].page]|index(582) != null)"')" "true|true"
+check "hints: another mosque 404, another circle's teacher 403, a bad juz 400" "$(code "$API/exams/student/$STA/hints?juz=30" -H "$(H $AB)")|$(code "$API/exams/student/$STA/hints?juz=30" -H "$(H $T2)")|$(code "$API/exams/student/$STA/hints?juz=31" -H "$(H $EXA)")" "404|403|400"
+curl -s -o /dev/null -X PUT $API/mosques/my-mosque/exam-rules -H "$(H $AA)" -H "$J" -d '{"deductions":{"MEMORIZATION":1,"TASHKEEL":1,"TAJWEED":0.5},"partPassScore":75,"examPassScore":70,"cumulativeEnabled":false}'
+EXID2=$(curl -s -X POST $API/exams -H "$(H $EXA)" -H "$J" -d "{\"studentId\":\"$STA\",\"juzNumber\":30}" | jq -r .id)
+check "with earlier parts switched off, a cumulative question is refused" "$(code -X POST $API/exams/$EXID2/submit -H "$(H $EXA)" -H "$J" -d '{"questions":[{"type":"CURRENT_PART","juzNumber":30},{"type":"CUMULATIVE","juzNumber":29}]}')" 400
+curl -s -o /dev/null -X PUT $API/mosques/my-mosque/exam-rules -H "$(H $AA)" -H "$J" -d '{"deductions":{"MEMORIZATION":1,"TASHKEEL":1,"TAJWEED":0.5},"partPassScore":75,"examPassScore":70,"cumulativeEnabled":true}'
 
 # --- Progress (recitations) ---
 REC="{\"studentId\":\"$STA\",\"sessionId\":\"$SID\",\"pageNumber\":1,\"type\":\"NEW_LESSON\",\"quality\":\"GOOD\"}"

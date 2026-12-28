@@ -5,6 +5,7 @@
  * Each user belongs to one mosque, identified by a unique invite code.
  */
 
+import { ExamRules } from "@halaqat/types";
 import { Entity, Column, Index, OneToMany } from "typeorm";
 
 import { Circle } from "../../circles/entities/circle.entity";
@@ -80,4 +81,11 @@ export class Mosque extends BaseEntity {
    */
   @Column({ name: "time_zone", type: "varchar", length: 64, default: "Asia/Damascus" })
   timeZone!: string;
+
+  /**
+   * How the mosque scores exams; null keeps the defaults. Read it through
+   * examRulesOf, which fills anything left out.
+   */
+  @Column({ name: "exam_rules", type: "jsonb", nullable: true })
+  examRules!: Partial<ExamRules> | null;
 }

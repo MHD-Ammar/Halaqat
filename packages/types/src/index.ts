@@ -62,3 +62,4 @@ export type {
 } from "./MushafScoring";
 export { STREAK_BONUS_PAUSED } from "./StreakPause";
 export { JUZ_START_PAGES, MUSHAF_PAGES, juzOfPage, juzPageRange } from "./JuzPages";
+export { DEFAULT_EXAM_RULES, examRulesOf, type ExamRules } from "./ExamRules";

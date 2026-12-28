@@ -4,14 +4,22 @@
  * transaction, so the stored state is always what a rebuild would give.
  */
 
+import { calculatePageScore, ExamStatus, MistakeCounts } from "@halaqat/types";
 import { EntityManager, In } from "typeorm";
 
 import { PageMemory } from "./entities/page-memory.entity";
 import { PageReview, replayPage, StoredPage } from "./page-memory-rules";
+import { ExamQuestion } from "../exams/entities/exam-question.entity";
+import { RecitationMistake } from "../mushaf/entities/recitation-mistake.entity";
 import { Recitation } from "../progress/entities/recitation.entity";
 import { Student } from "../students/entities/student.entity";
 
-/** Each page's recitations of one student, for the pages given (all when none). */
+/**
+ * Each page's reviews of one student, for the pages given (all when none):
+ * the recitations a teacher recorded, and the pages an examiner tested. A
+ * tested page is graded from the mistakes marked on it in that exam, the way
+ * a recitation of the page would be.
+ */
 export async function pageReviews(
   manager: EntityManager,
   studentId: string,
@@ -23,12 +31,52 @@ export async function pageReviews(
     order: { createdAt: "ASC" },
   });
   const byPage = new Map<number, PageReview[]>();
-  for (const r of rows) {
-    const list = byPage.get(r.pageNumber) ?? [];
-    list.push({ quality: r.quality, mistakesCount: r.mistakesCount, recitedAt: r.createdAt });
-    byPage.set(r.pageNumber, list);
-  }
+  const add = (page: number, review: PageReview) => byPage.set(page, [...(byPage.get(page) ?? []), review]);
+  for (const r of rows) add(r.pageNumber, { quality: r.quality, mistakesCount: r.mistakesCount, recitedAt: r.createdAt });
+  for (const [page, review] of await examPageReviews(manager, studentId, pages)) add(page, review);
   return byPage;
+}
+
+/** The pages tested in the student's finished exams, each once per exam, graded from its mistakes. */
+async function examPageReviews(
+  manager: EntityManager,
+  studentId: string,
+  pages?: readonly number[],
+): Promise<Array<[number, PageReview]>> {
+  const questions: Array<{ examId: string; fromPage: number; toPage: number; createdAt: Date }> = await manager
+    .createQueryBuilder(ExamQuestion, "q")
+    .innerJoin("q.exam", "e")
+    .select(["q.exam_id AS \"examId\"", "q.from_page AS \"fromPage\"", "q.to_page AS \"toPage\"", "q.created_at AS \"createdAt\""])
+    .where("e.student_id = :studentId", { studentId })
+    .andWhere("e.status = :done", { done: ExamStatus.COMPLETED })
+    .andWhere("q.from_page IS NOT NULL")
+    .andWhere("e.deleted_at IS NULL")
+    .getRawMany();
+  if (questions.length === 0) return [];
+  const wanted = pages ? new Set(pages) : null;
+  const mistakes = await manager.find(RecitationMistake, {
+    where: { studentId, examId: In([...new Set(questions.map((q) => q.examId))]) },
+    select: { examId: true, pageNumber: true, mistakeType: true },
+  });
+  const tally = new Map<string, MistakeCounts>();
+  for (const m of mistakes) {
+    const key = `${m.examId}:${m.pageNumber}`;
+    const counts = tally.get(key) ?? {};
+    counts[m.mistakeType] = (counts[m.mistakeType] ?? 0) + 1;
+    tally.set(key, counts);
+  }
+  const reviews: Array<[number, PageReview]> = [];
+  const seen = new Set<string>();
+  for (const q of questions) {
+    for (let page = q.fromPage; page <= q.toPage; page++) {
+      const key = `${q.examId}:${page}`;
+      if ((wanted && !wanted.has(page)) || seen.has(key)) continue;
+      seen.add(key);
+      const quality = calculatePageScore(tally.get(key) ?? {}).suggestedQuality;
+      reviews.push([page, { quality, mistakesCount: 0, recitedAt: new Date(q.createdAt) }]);
+    }
+  }
+  return reviews;
 }
 
 /** The state of each page from its recitations, leaving out pages with none. */

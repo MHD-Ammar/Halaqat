@@ -23,6 +23,7 @@ import { BaseEntity } from "../../common/entities/base.entity";
 import { Mosque } from "../../mosques/entities/mosque.entity";
 import { Recitation } from "../../progress/entities/recitation.entity";
 import { Student } from "../../students/entities/student.entity";
+import { Exam } from "../../exams/entities/exam.entity";
 
 @Entity("recitation_mistake")
 @Index(["studentId", "pageNumber"]) // Fast page-level lookups for Student Viewer
@@ -107,6 +108,15 @@ export class RecitationMistake extends BaseEntity {
     enum: MistakeType,
   })
   mistakeType!: MistakeType;
+
+  /** The exam the mistake was marked in, when it came from an exam rather than a recitation */
+  @ManyToOne(() => Exam, { onDelete: "CASCADE", nullable: true })
+  @JoinColumn({ name: "exam_id" })
+  exam?: Exam | null;
+
+  @Column({ name: "exam_id", type: "uuid", nullable: true })
+  @Index()
+  examId!: string | null;
 
   /**
    * Optional notes from the teacher about this specific mistake

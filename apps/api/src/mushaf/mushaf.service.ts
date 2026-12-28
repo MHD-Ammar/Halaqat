@@ -130,14 +130,16 @@ export class MushafService {
       return mistakes;
     }
 
-    if (mistakes.length === 0) return mistakes;
+    // The latest attempt is a recitation's: mistakes marked in exams stay out
+    const recited = mistakes.filter((m) => m.examId === null);
+    if (recited.length === 0) return recited;
 
-    const newest = mistakes[0]; // already sorted DESC by createdAt
+    const newest = recited[0]; // already sorted DESC by createdAt
     const latestKey = newest?.recitationId ?? null;
 
     if (latestKey !== null) {
       // Linked recitation: return exactly the mistakes for that attempt.
-      return mistakes.filter((m) => m.recitationId === latestKey);
+      return recited.filter((m) => m.recitationId === latestKey);
     }
 
     // Legacy path: the newest mistake has no recitationId. Scope to mistakes
@@ -149,7 +151,7 @@ export class MushafService {
         ? newest.createdAt.getTime()
         : new Date(newest?.createdAt as unknown as string).getTime();
     const cutoff = new Date(newestTime - 24 * 60 * 60 * 1000);
-    return mistakes.filter(
+    return recited.filter(
       (m) => m.recitationId === null && m.createdAt >= cutoff,
     );
   }
@@ -225,7 +227,7 @@ export class MushafService {
     // Append a synthetic entry for legacy null-recitationId mistakes if any
     // exist (mistakes recorded before recitation-linking was introduced).
     const legacyMistakes = await this.mistakeRepo.find({
-      where: { studentId, pageNumber, recitationId: IsNull() },
+      where: { studentId, pageNumber, recitationId: IsNull(), examId: IsNull() },
       order: { createdAt: "DESC" },
     });
 
@@ -323,6 +325,8 @@ export class MushafService {
     }
     // Same rule as adding it; a removed student's history stays as it is
     await this.assertCanUseStudent(mistake.studentId, mosqueId, caller, { forWrite: true });
+    // The exam's score was worked out with it, so it stays with the exam
+    if (mistake.examId) throw new BadRequestException("Mistakes marked in an exam stay with the exam");
 
     const parentRecitationId = mistake.recitationId;
     await this.mistakeRepo.softRemove(mistake);

@@ -6,7 +6,7 @@
  * Tracks mistakes and calculates achieved score based on the grading formula.
  */
 
-import { ExamQuestionType } from "@halaqat/types";
+import { ExamQuestionType, MistakeCounts } from "@halaqat/types";
 import { Exclude } from "class-transformer";
 import { Entity, Column, ManyToOne, JoinColumn, Index } from "typeorm";
 
@@ -67,9 +67,20 @@ export class ExamQuestion extends BaseEntity {
   maxScore!: number;
 
   /**
-   * Achieved score after deductions for mistakes
-   * Calculated as: maxScore - deductions (based on 0.5 points per mistake)
+   * The question's 100 less its own mistakes, by the mosque's exam rules
+   * (exam-rules.ts); worked out on the server
    */
-  @Column({ name: "achieved_score", type: "int", default: 0 })
+  @Column({ name: "achieved_score", type: "float", default: 0 })
   achievedScore!: number;
+
+  /** The pages the question covered, when it was asked on the mushaf */
+  @Column({ name: "from_page", type: "smallint", nullable: true })
+  fromPage!: number | null;
+
+  @Column({ name: "to_page", type: "smallint", nullable: true })
+  toPage!: number | null;
+
+  /** Mistakes by type (memorization, tashkeel, tajweed) */
+  @Column({ type: "jsonb", nullable: true })
+  mistakes!: MistakeCounts | null;
 }
