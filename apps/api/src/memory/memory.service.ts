@@ -3,9 +3,9 @@
  * its pages) and the review that is due, from page_memory.
  */
 
+import { juzPageRange } from "@halaqat/types";
 import { Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { juzPageRange } from "@halaqat/types";
 import { Between, EntityManager, In, Repository } from "typeorm";
 
 import { PageMemory } from "./entities/page-memory.entity";

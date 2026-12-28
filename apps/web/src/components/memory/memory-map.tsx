@@ -8,13 +8,14 @@
 
 import { juzOfPage } from "@halaqat/types";
 import { ArrowUp, Sparkles } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useExamHints } from "@/hooks/use-exam-lab";
 import {
   type JuzStability,
   type MemoryMap as MemoryMapData,
@@ -22,7 +23,7 @@ import {
   useMyMemory,
   useStudentMemory,
 } from "@/hooks/use-memory-map";
-import { cn } from "@/lib/utils";
+import { cn, joinList } from "@/lib/utils";
 
 const LABEL_STYLE: Record<StabilityLabel, string> = {
   stable: "bg-success/15 text-success border-success/40",
@@ -37,9 +38,11 @@ interface MemoryMapProps {
   onRetry: () => void;
   /** "mine" speaks to the student, "student" to staff about the student */
   voice: "mine" | "student";
+  /** For staff: the student, so a juz also shows where they stumble */
+  studentId?: string;
 }
 
-export function MemoryMap({ data, isLoading, isError, onRetry, voice }: MemoryMapProps) {
+export function MemoryMap({ data, isLoading, isError, onRetry, voice, studentId }: MemoryMapProps) {
   const t = useTranslations("MemoryMap");
   const [open, setOpen] = useState<JuzStability | null>(null);
 
@@ -118,6 +121,7 @@ export function MemoryMap({ data, isLoading, isError, onRetry, voice }: MemoryMa
                   )}
                 </SheetDescription>
               </SheetHeader>
+              {studentId && <JuzStumbles studentId={studentId} juz={open.juz} />}
               <ul className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4">
                 {juzPages.map((p) => (
                   <li key={p.page} className={cn("rounded-lg border p-2 text-center text-sm", LABEL_STYLE[p.label])}>
@@ -137,11 +141,30 @@ export function MemoryMap({ data, isLoading, isError, onRetry, voice }: MemoryMa
 /** A student's map on their profile (staff). */
 export function StudentMemoryMap({ studentId }: { studentId: string }) {
   const { data, isLoading, isError, refetch } = useStudentMemory(studentId);
-  return <MemoryMap data={data} isLoading={isLoading} isError={isError} onRetry={() => refetch()} voice="student" />;
+  return (
+    <MemoryMap data={data} isLoading={isLoading} isError={isError} onRetry={() => refetch()} voice="student" studentId={studentId} />
+  );
 }
 
 /** The signed-in student's own map on their home page. */
 export function MyMemoryMap() {
   const { data, isLoading, isError, refetch } = useMyMemory();
   return <MemoryMap data={data} isLoading={isLoading} isError={isError} onRetry={() => refetch()} voice="mine" />;
+}
+
+/** For staff: the pages of a juz the student stumbles on most (from recitations and exams). */
+function JuzStumbles({ studentId, juz }: { studentId: string; juz: number }) {
+  const t = useTranslations("ExamLab");
+  const locale = useLocale();
+  const { data } = useExamHints(studentId, juz);
+  if (!data?.stumbles.length) return null;
+  return (
+    <p className="mt-3 text-sm">
+      <span className="font-semibold">{t("stumblesTitle")}</span>{" "}
+      {joinList(
+        data.stumbles.map((s) => t("stumble", { page: s.page, mistakes: s.mistakes })),
+        locale,
+      )}
+    </p>
+  );
 }

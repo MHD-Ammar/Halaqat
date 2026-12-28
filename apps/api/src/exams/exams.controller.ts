@@ -107,7 +107,7 @@ export class ExamsController {
 
   /** GET /exams/student/:studentId/hints?juz=: a juz's weakest pages and where the student stumbles */
   @Get("student/:studentId/hints")
-  @Roles(UserRole.EXAMINER, UserRole.ADMIN, UserRole.TEACHER)
+  @Roles(UserRole.EXAMINER, UserRole.ADMIN, UserRole.TEACHER, UserRole.SUPERVISOR)
   @ApiOperation({ summary: "The weakest pages of a juz and where the student stumbles, to pick questions" })
   hints(
     @Param("studentId", ParseUUIDPipe) studentId: string,

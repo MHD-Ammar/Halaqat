@@ -4,9 +4,9 @@
  * Handles mosque lookup and validation for multi-tenancy.
  */
 
-import { ExamRules, examRulesOf } from "@halaqat/types";
 import { randomInt } from "crypto";
 
+import { ExamRules, examRulesOf } from "@halaqat/types";
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { EntityManager, Repository } from "typeorm";

@@ -14,6 +14,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { CreateCustomRuleDialog } from "@/components/create-custom-rule-dialog";
+import { ExamRulesCard } from "@/components/exams/exam-rules-card";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -247,6 +248,9 @@ export default function AdminSettingsPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* How the mosque scores its exams */}
+      <ExamRulesCard />
 
       {/* Section 2: System Scoring Rules */}
       <Card>
