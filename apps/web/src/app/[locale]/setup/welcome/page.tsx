@@ -53,7 +53,7 @@ export default function SetupWelcomePage() {
 
   // Form schema
   const formSchema = z.object({
-    name: z.string().min(2, tCommon("name") + " مطلوب"),
+    name: z.string().min(2, t("circleNameRequired")),
   });
 
   type FormData = z.infer<typeof formSchema>;

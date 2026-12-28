@@ -13,13 +13,13 @@
  */
 
 import { RecitationQuality } from "@halaqat/types";
+import { useTranslations } from "next-intl";
 import React from "react";
 
 import { cn } from "@/lib/utils";
 
 interface QualityOption {
   value: RecitationQuality;
-  label: string;
   /** Solid background when this option is the active choice. */
   activeClass: string;
   /** Hover background when this option is inactive. */
@@ -29,25 +29,21 @@ interface QualityOption {
 const OPTIONS: ReadonlyArray<QualityOption> = [
   {
     value: RecitationQuality.EXCELLENT,
-    label: "ممتاز",
     activeClass: "bg-emerald-500 text-white border-emerald-500",
     inactiveClass: "hover:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
   },
   {
     value: RecitationQuality.VERY_GOOD,
-    label: "جيد جداً",
     activeClass: "bg-green-500 text-white border-green-500",
     inactiveClass: "hover:bg-green-500/10 text-green-700 dark:text-green-300",
   },
   {
     value: RecitationQuality.GOOD,
-    label: "جيد",
     activeClass: "bg-blue-500 text-white border-blue-500",
     inactiveClass: "hover:bg-blue-500/10 text-blue-700 dark:text-blue-300",
   },
   {
     value: RecitationQuality.POOR,
-    label: "إعادة",
     activeClass: "bg-red-500 text-white border-red-500",
     inactiveClass: "hover:bg-red-500/10 text-red-700 dark:text-red-300",
   },
@@ -69,6 +65,7 @@ export const QualityOverridePicker: React.FC<QualityOverridePickerProps> = ({
   onChange,
   className,
 }) => {
+  const t = useTranslations("Mushaf");
   const effective = override ?? suggested;
 
   return (
@@ -79,15 +76,15 @@ export const QualityOverridePicker: React.FC<QualityOverridePickerProps> = ({
       )}
     >
       <div className="flex items-center justify-between px-1 text-[11px] text-muted-foreground">
-        <span className="font-medium">التقييم</span>
+        <span className="font-medium">{t("grade")}</span>
         {override !== null && override !== suggested && (
           <button
             type="button"
             onClick={() => onChange(null)}
             className="text-primary hover:underline"
-            title="استخدم التقييم المقترح تلقائياً"
+            title={t("useSuggestedTitle")}
           >
-            استخدم المقترح
+            {t("useSuggested")}
           </button>
         )}
       </div>
@@ -112,12 +109,12 @@ export const QualityOverridePicker: React.FC<QualityOverridePickerProps> = ({
                 !isActive && "border-transparent",
               )}
             >
-              {opt.label}
+              {t(`quality.${opt.value}`)}
               {isSuggested && !isActive && (
                 <span
                   className="absolute -top-1 -right-1 h-1.5 w-1.5 rounded-full bg-primary"
-                  title="مقترح تلقائياً"
-                  aria-label="مقترح تلقائياً"
+                  title={t("suggested")}
+                  aria-label={t("suggested")}
                 />
               )}
             </button>

@@ -8,6 +8,7 @@
  */
 
 import { UserPlus, Loader2, User } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useState, useEffect } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -30,6 +31,7 @@ import {
 import { useAssignStudentToCircle } from "@/hooks/use-assign-student-to-circle";
 import { useToast } from "@/hooks/use-toast";
 import { useUnassignedStudents } from "@/hooks/use-unassigned-students";
+import { getApiErrorMessage } from "@/lib/api-error";
 
 interface AddStudentToCircleDialogProps {
   /** The circle ID to add students to */
@@ -54,6 +56,8 @@ export function AddStudentToCircleDialog({
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const { toast } = useToast();
+  const t = useTranslations("AddToCircle");
+  const tErr = useTranslations("ApiErrors");
 
   // Debounce search input
   useEffect(() => {
@@ -82,22 +86,17 @@ export function AddStudentToCircleDialog({
       });
 
       toast({
-        title: "Student added!",
-        description: `${studentName} has been added to this circle.`,
+        title: t("added"),
+        description: t("addedDescription", { name: studentName }),
       });
 
       setOpen(false);
       setSearch("");
     } catch (error: unknown) {
-      const errorMessage =
-        error instanceof Error
-          ? error.message
-          : "Failed to add student. Please try again.";
-
       toast({
         variant: "destructive",
-        title: "Error",
-        description: errorMessage,
+        title: t("addFailed"),
+        description: getApiErrorMessage(error, tErr),
       });
     }
   };
@@ -107,8 +106,8 @@ export function AddStudentToCircleDialog({
       <DialogTrigger asChild>
         {children || (
           <Button size="sm">
-            <UserPlus className="h-4 w-4 mr-2" />
-            Add Student
+            <UserPlus className="h-4 w-4 me-2" />
+            {t("trigger")}
           </Button>
         )}
       </DialogTrigger>
@@ -116,15 +115,15 @@ export function AddStudentToCircleDialog({
         <DialogHeader className="p-6 pb-0">
           <DialogTitle className="flex items-center gap-2">
             <UserPlus className="h-5 w-5" />
-            Add Student to Circle
+            {t("title")}
           </DialogTitle>
           <DialogDescription>
-            Search for students not yet assigned to any circle.
+            {t("description")}
           </DialogDescription>
         </DialogHeader>
         <Command className="border-t" shouldFilter={false}>
           <CommandInput
-            placeholder="Search by name..."
+            placeholder={t("searchPlaceholder")}
             value={search}
             onValueChange={setSearch}
           />
@@ -133,17 +132,17 @@ export function AddStudentToCircleDialog({
               <div className="py-6 text-center">
                 <Loader2 className="h-6 w-6 animate-spin mx-auto text-muted-foreground" />
                 <p className="text-sm text-muted-foreground mt-2">
-                  Searching...
+                  {t("searching")}
                 </p>
               </div>
             ) : students.length === 0 ? (
               <CommandEmpty>
                 {debouncedSearch
-                  ? "No unassigned students found."
-                  : "Type to search for students..."}
+                  ? t("noResults")
+                  : t("typeToSearch")}
               </CommandEmpty>
             ) : (
-              <CommandGroup heading="Unassigned Students">
+              <CommandGroup heading={t("unassigned")}>
                 {students.map((student) => (
                   <CommandItem
                     key={student.id}
@@ -160,7 +159,7 @@ export function AddStudentToCircleDialog({
                         <p className="font-medium truncate">{student.name}</p>
                         {student.guardianName && (
                           <p className="text-xs text-muted-foreground truncate">
-                            Guardian: {student.guardianName}
+                            {t("guardian", { name: student.guardianName })}
                           </p>
                         )}
                       </div>

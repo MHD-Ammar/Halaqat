@@ -26,6 +26,7 @@
  */
 
 import type { MistakeType } from "@halaqat/types";
+import { useTranslations } from "next-intl";
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -72,6 +73,7 @@ export const RadialMistakePicker: React.FC<RadialMistakePickerProps> = ({
   radius = 72,
   chipSize = 56,
 }) => {
+  const t = useTranslations("Mushaf");
   // Portal target. We render into document.body so the picker can escape
   // any clipping/overflow on its ancestors (e.g. the bottom sheet content
   // has overflow:hidden).
@@ -130,7 +132,7 @@ export const RadialMistakePicker: React.FC<RadialMistakePickerProps> = ({
           >
             <Icon className="h-5 w-5" strokeWidth={2.5} />
             <span className="text-[10px] font-bold leading-none">
-              {style.label}
+              {t(`mistake.${type}`)}
             </span>
           </div>
         );
@@ -146,7 +148,7 @@ export const RadialMistakePicker: React.FC<RadialMistakePickerProps> = ({
             top: anchor.y + radius + 16,
           }}
         >
-          اسحب نحو نوع الخطأ
+          {t("dragHint")}
         </div>
       )}
     </div>,

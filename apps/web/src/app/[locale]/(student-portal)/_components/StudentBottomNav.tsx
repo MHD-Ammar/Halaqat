@@ -2,40 +2,42 @@
 
 import { motion } from "framer-motion";
 import { BookOpenText, ClipboardList, Home, Medal, Trophy } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 import { Link, usePathname } from "@/i18n/routing";
 
 export function StudentBottomNav() {
+  const t = useTranslations("StudentNav");
   const pathname = usePathname(); // e.g., "/student-portal" or "/student-portal/quests"
 
   const navItems = [
     {
-      label: "الرئيسية",
+      label: t("home"),
       href: "/student-portal",
       icon: Home,
       // For exact root match
       isActive: pathname === "/student-portal" || pathname === "/student-portal/",
     },
     {
-      label: "المصحف",
+      label: t("mushaf"),
       href: "/student-portal/mushaf",
       icon: BookOpenText,
       isActive: pathname.startsWith("/student-portal/mushaf"),
     },
     {
-      label: "المهام",
+      label: t("quests"),
       href: "/student-portal/quests",
       icon: ClipboardList,
       isActive: pathname.startsWith("/student-portal/quests"),
     },
     {
-      label: "الترتيب",
+      label: t("leaderboard"),
       href: "/student-portal/leaderboard",
       icon: Trophy,
       isActive: pathname.startsWith("/student-portal/leaderboard"),
     },
     {
-      label: "الإنجازات",
+      label: t("achievements"),
       href: "/student-portal/achievements",
       icon: Medal,
       isActive: pathname.startsWith("/student-portal/achievements"),

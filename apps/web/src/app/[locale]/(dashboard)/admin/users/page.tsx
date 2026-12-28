@@ -76,7 +76,7 @@ export default function AdminUsersPage() {
       });
     } catch {
       toast({
-        title: "Error updating role",
+        title: t("roleUpdateFailed"),
         variant: "destructive",
       });
     }

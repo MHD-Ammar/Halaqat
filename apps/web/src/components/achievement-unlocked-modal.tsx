@@ -81,7 +81,7 @@ export function AchievementUnlockedModal({
 
         <div className="text-center">
           <h2 className="text-xl font-bold uppercase tracking-widest text-yellow-500 drop-shadow-md">
-            تم فتح إنجاز جديد!
+            {t("Gamification.newAchievement")}
           </h2>
         </div>
 
@@ -124,7 +124,7 @@ export function AchievementUnlockedModal({
           onClick={handleNext}
           className="mt-6 w-full max-w-[200px] rounded-xl bg-gradient-to-r from-yellow-500 to-amber-600 px-8 py-6 text-lg font-bold text-white shadow-[0_0_20px_rgba(251,191,36,0.5)] transition-all hover:scale-105 hover:shadow-[0_0_30px_rgba(251,191,36,0.8)] active:scale-95"
         >
-          {currentIndex < achievements.length - 1 ? t("Common.continue") : "رائع!"}
+          {currentIndex < achievements.length - 1 ? t("Common.continue") : t("Gamification.great")}
         </Button>
       </div>
     </div>

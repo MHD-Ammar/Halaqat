@@ -1,8 +1,9 @@
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 
 import ar from "../messages/ar.json";
+import en from "../messages/en.json";
 
-export { ar };
+export { ar, en };
 
 export const API = process.env.API_URL ?? "http://localhost:3001/api";
 export const PASSWORD = "password123";

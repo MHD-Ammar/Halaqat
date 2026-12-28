@@ -8,7 +8,7 @@ export default function Loading() {
       <div className="relative w-16 h-16 animate-pulse">
         <Image
           src="/halaqat.png"
-          alt="Loading..."
+          alt="Halaqat"
           fill
           className="object-contain"
           priority

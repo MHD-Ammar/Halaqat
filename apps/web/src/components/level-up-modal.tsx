@@ -115,7 +115,7 @@ export function LevelUpModal({
           </p>
           {unlockedMilestones.length > 0 && (
             <p className="mt-4 animate-bounce text-xl font-black text-green-300 drop-shadow-md">
-              🎁 لقد فتحت صندوقاً جديداً! 
+              🎁 {t("Gamification.newChestUnlocked")}
             </p>
           )}
         </div>

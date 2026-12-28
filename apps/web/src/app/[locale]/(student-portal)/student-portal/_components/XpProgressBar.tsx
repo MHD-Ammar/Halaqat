@@ -86,7 +86,7 @@ export function XpProgressBar({
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
             <span className="text-xs font-medium text-white/80 uppercase tracking-widest drop-shadow-md">
-              {t("levelLabel", { defaultValue: "المستوى" })}
+              {t("levelLabel")}
             </span>
             <span className="text-3xl font-black drop-shadow-md text-white">
               {toArabic(currentLevel)}

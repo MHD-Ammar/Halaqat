@@ -29,7 +29,6 @@ export interface NavItem {
   titleKey: string;
   href: string;
   icon: LucideIcon;
-  description?: string;
   /** Roles allowed to see this nav item. If empty/undefined, all roles can see it */
   roles?: UserRole[];
   /** Only for the platform owner, who approves new mosques */
@@ -46,77 +45,66 @@ export const NAV_ITEMS: NavItem[] = [
     titleKey: "overview",
     href: "/overview",
     icon: LayoutDashboard,
-    description: "Dashboard and analytics",
     roles: ["ADMIN", "SUPERVISOR", "TEACHER"],
   },
   {
     titleKey: "circles",
     href: "/circles",
     icon: BookOpen,
-    description: "Manage study circles",
     roles: ["ADMIN"],
   },
   {
     titleKey: "students",
     href: "/students",
     icon: Users,
-    description: "View and manage students",
     roles: ["ADMIN"],
   },
   {
     titleKey: "myCircle",
     href: "/my-circle",
     icon: BookOpen,
-    description: "Today's session and attendance",
     roles: ["TEACHER"],
   },
   {
     titleKey: "circleQuests",
     href: "/my-circle/quests",
     icon: Gamepad2,
-    description: "Custom quests for your circle",
     roles: ["TEACHER"],
   },
   {
     titleKey: "myStudents",
     href: "/my-students",
     icon: Users,
-    description: "View and manage your students",
     roles: ["TEACHER"],
   },
   {
     titleKey: "exams",
     href: "/exams",
     icon: ClipboardCheck,
-    description: "Student testing and exams",
     roles: ["EXAMINER"],
   },
   {
     titleKey: "usersManagement",
     href: "/admin/users",
     icon: UserCog,
-    description: "Manage users and roles",
     roles: ["ADMIN"],
   },
   {
     titleKey: "settings",
     href: "/admin/settings",
     icon: Settings,
-    description: "Mosque and points configuration",
     roles: ["ADMIN"],
   },
   {
     titleKey: "gamification",
     href: "/admin/gamification",
     icon: Gamepad2,
-    description: "Manage quests, milestones, and achievements",
     roles: ["ADMIN"],
   },
   {
     titleKey: "mosqueRequests",
     href: "/platform/mosque-requests",
     icon: Inbox,
-    description: "Approve mosques that signed up",
     platformOwnerOnly: true,
   },
 ];

@@ -35,7 +35,7 @@ export default function OverviewPage() {
     default:
       return (
         <div className="flex h-[50vh] items-center justify-center">
-          <p className="text-destructive">Access Denied: Unknown Role</p>
+          <p className="text-destructive">{t("unknownRole")}</p>
         </div>
       );
   }

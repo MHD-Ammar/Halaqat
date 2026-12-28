@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { API, apiToken, ar, DEMO_STUDENT_ID, shot, watchForErrors } from "./helpers";
+import { API, apiToken, ar, DEMO_STUDENT_ID, en, shot, watchForErrors } from "./helpers";
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
@@ -23,6 +23,14 @@ test("a student signs in and sees their next lesson and review at home", async (
   // A welcome window may open over the home page
   await page.keyboard.press("Escape");
   await shot(page, "40-student-home");
+
+  // The same home in English: the menu and the cards switch language
+  await page.goto("/en/student-portal");
+  await expect(page.getByRole("link", { name: en.StudentNav.mushaf })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await shot(page, "44-student-english");
+  await page.goto("/ar/student-portal");
+  await page.keyboard.press("Escape");
 
   // The stability map: Juz' Amma has memorized pages in the demo
   await expect(page.getByText(ar.MemoryMap.title)).toBeVisible();

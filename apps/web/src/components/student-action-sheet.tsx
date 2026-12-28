@@ -481,7 +481,7 @@ export function StudentActionSheet({
             </TabsTrigger>
             <TabsTrigger value="mushaf" className="gap-2">
               <BookOpenText className="h-4 w-4" />
-              المصحف
+              {t("mushafTab")}
             </TabsTrigger>
             <TabsTrigger value="rewards" className="gap-2">
               <Gift className="h-4 w-4" />

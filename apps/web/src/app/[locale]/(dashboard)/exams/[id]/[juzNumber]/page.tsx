@@ -129,7 +129,6 @@ export default function JuzHistoryPage({
                   <CardTitle className="text-sm font-medium">
                       {t("bestScore")}
                   </CardTitle>
-                  <Badge variant="outline" className="text-xs">High Score</Badge>
               </CardHeader>
               <CardContent>
                   <div className="text-2xl font-bold">{Math.round(bestScore)}%</div>

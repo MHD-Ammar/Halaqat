@@ -9,6 +9,7 @@
 
 import { MistakeType, tallyMistakes } from "@halaqat/types";
 import { AlertCircle, ChevronLeft, ChevronRight, Search, Loader2, History } from "lucide-react";
+import { useTranslations } from "next-intl";
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 
 import {
@@ -33,6 +34,7 @@ import { useStudentPortal } from "@/hooks/use-student-portal";
 import { useSurahsWithPages, findSurahForPage } from "@/hooks/use-surahs-with-pages";
 
 export default function MushafViewerPage() {
+  const t = useTranslations("Mushaf");
   const { studentId } = useStudentPortal();
 
   // 1. Initial state from backend
@@ -171,7 +173,7 @@ export default function MushafViewerPage() {
     return (
       <div className="flex h-[80vh] flex-col items-center justify-center gap-4">
         <Loader2 className="h-10 w-10 animate-spin text-primary" />
-        <p className="font-medium text-muted-foreground italic">جاري تحميل المصحف...</p>
+        <p className="font-medium text-muted-foreground italic">{t("loadingMushaf")}</p>
       </div>
     );
   }
@@ -183,11 +185,11 @@ export default function MushafViewerPage() {
           <AlertCircle className="h-10 w-10 text-destructive" />
         </div>
         <div className="space-y-2">
-          <h3 className="text-xl font-bold">عذراً، حدث خطأ أثناء تحميل الصفحة</h3>
-          <p className="text-muted-foreground">تأكد من اتصالك بالإنترنت وحاول مرة أخرى</p>
+          <h3 className="text-xl font-bold">{t("pageLoadFailed")}</h3>
+          <p className="text-muted-foreground">{t("checkConnection")}</p>
         </div>
         <Button onClick={() => retryFetchPage()} className="px-8">
-          إعادة المحاولة
+          {t("retry")}
         </Button>
       </div>
     );
@@ -248,7 +250,8 @@ export default function MushafViewerPage() {
             size="icon"
             onClick={() => goToPage(currentPage - 1)}
             disabled={currentPage <= 1}
-            title="الصفحة السابقة"
+            title={t("previousPage")}
+            aria-label={t("previousPage")}
           >
             <ChevronRight className="h-6 w-6" />
           </Button>
@@ -263,12 +266,12 @@ export default function MushafViewerPage() {
               </DialogTrigger>
               <DialogContent className="max-w-[300px] sm:max-w-[425px]">
                 <DialogHeader>
-                  <DialogTitle className="text-center">انتقل إلى صفحة</DialogTitle>
+                  <DialogTitle className="text-center">{t("goToPageTitle")}</DialogTitle>
                 </DialogHeader>
                 <div className="flex flex-col gap-4 py-4">
                   <Input
                     type="number"
-                    placeholder="رقم الصفحة (1-604)"
+                    placeholder={t("pageNumberRange")}
                     className="text-center text-lg"
                     value={jumpPageInput}
                     onChange={(e) => setJumpPageInput(e.target.value)}
@@ -293,7 +296,7 @@ export default function MushafViewerPage() {
                       }
                     }}
                   >
-                    انتقل
+                    {t("go")}
                   </Button>
                 </div>
               </DialogContent>
@@ -306,8 +309,8 @@ export default function MushafViewerPage() {
                 variant="ghost"
                 size="icon"
                 onClick={() => setShowHistory(true)}
-                title="سجل التسميع"
-                aria-label="سجل التسميع"
+                title={t("history")}
+                aria-label={t("history")}
               >
                 <History className="h-5 w-5" />
               </Button>
@@ -322,7 +325,7 @@ export default function MushafViewerPage() {
               </DialogTrigger>
               <DialogContent className="max-h-[80vh] overflow-hidden flex flex-col p-0">
                 <DialogHeader className="p-4 border-b">
-                  <DialogTitle className="text-center">اختر السورة</DialogTitle>
+                  <DialogTitle className="text-center">{t("pickSurah")}</DialogTitle>
                 </DialogHeader>
                 <div className="overflow-y-auto p-4 flex-1">
                   <div className="grid grid-cols-2 gap-2">
@@ -353,7 +356,8 @@ export default function MushafViewerPage() {
             size="icon"
             onClick={() => goToPage(currentPage + 1)}
             disabled={currentPage >= 604}
-            title="الصفحة التالية"
+            title={t("nextPage")}
+            aria-label={t("nextPage")}
           >
             <ChevronLeft className="h-6 w-6" />
           </Button>

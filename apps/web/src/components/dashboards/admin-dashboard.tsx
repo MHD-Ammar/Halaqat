@@ -33,8 +33,8 @@ import { AlertsCard } from "./alerts-card";
 /**
  * Format date for display
  */
-function formatDate(dateString: string | null, locale: string): string {
-  if (!dateString) return locale === "ar" ? "أبداً" : "Never";
+function formatDate(dateString: string | null, locale: string, never: string): string {
+  if (!dateString) return never;
   const date = new Date(dateString);
   return date.toLocaleDateString(locale === "ar" ? "ar-SA" : "en-US", {
     month: "short",
@@ -57,6 +57,7 @@ export function AdminDashboard() {
   const { data: profile } = useUserProfile();
   const t = useTranslations("Dashboard");
   const tMosque = useTranslations("Mosque");
+  const tCommon = useTranslations("Common");
   const locale = useLocale();
   const { toast } = useToast();
 
@@ -208,7 +209,7 @@ export function AdminDashboard() {
                         </TableCell>
                         <TableCell>
                           <span className={isInactive ? "text-red-600" : ""}>
-                            {formatDate(teacher.lastSessionDate, locale)}
+                            {formatDate(teacher.lastSessionDate, locale, tCommon("never"))}
                           </span>
                         </TableCell>
                         <TableCell className="text-center">

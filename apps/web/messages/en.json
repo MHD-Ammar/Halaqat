@@ -47,7 +47,8 @@
     "levelShort": "Lvl {level}",
     "juz": "Juz",
     "notification": "Notification",
-    "retry": "Try again"
+    "retry": "Try again",
+    "unknownRole": "This account's role isn't known, so there's no dashboard for it."
   },
   "ApiErrors": {
     "generic": "Something went wrong. Please try again.",
@@ -195,14 +196,14 @@
       },
       "form": {
         "title": "Title",
-        "titlePlaceholder": "e.g. 7-Day Streak Master",
+        "titlePlaceholder": "e.g. First Juz Memorizer",
         "description": "Description",
         "descPlaceholder": "Awarded for logging in 7 days in a row",
         "icon": "Icon (Emoji/URL)",
         "criteriaType": "Criteria Type",
         "selectType": "Select type",
         "goalTarget": "Goal Target",
-        "goalTargetDesc": "E.g. 7 for '7 days streak'",
+        "goalTargetDesc": "E.g. 30 for '30 pages'",
         "questCategoryFocus": "Quest Category Focus",
         "selectCategory": "Select Category",
         "rarity": "Rarity",
@@ -256,7 +257,9 @@
         "activeDesc": "Enable the event at the scheduled time.",
         "cancel": "Cancel",
         "create": "Create",
-        "save": "Save Changes"
+        "save": "Save Changes",
+        "namePlaceholder": "Ramadan event",
+        "descriptionPlaceholder": "Describe the event..."
       },
       "columns": {
         "icon": "Icon",
@@ -437,7 +440,8 @@
       "pointsPlaceholder": "Enter points"
     },
     "startPagePlaceholder": "Start page",
-    "endPagePlaceholder": "End page"
+    "endPagePlaceholder": "End page",
+    "mushafTab": "Mushaf"
   },
   "Header": {
     "halaqat": "Halaqat",
@@ -475,7 +479,8 @@
     "alreadyHaveAccount": "Already have an account?",
     "inviteCode": "Mosque Invite Code",
     "inviteCodeHint": "Get this code from your mosque administrator",
-    "inviteCodeRequired": "Invite code must be 6 characters"
+    "inviteCodeRequired": "Invite code must be 6 characters",
+    "namePlaceholder": "Ahmad Muhammad"
   },
   "Circles": {
     "title": "My Circles",
@@ -577,7 +582,8 @@
     "noPortalAccess": "No portal access",
     "resetCredentials": "Reset Credentials",
     "resetCredentialsDesc": "This will generate a new username and password for {name}. The old credentials will stop working.",
-    "generating": "Generating..."
+    "generating": "Generating...",
+    "credentialsFailed": "The sign-in details weren't made. Please try again."
   },
   "StudentProfile": {
     "title": "Student Profile",
@@ -733,7 +739,6 @@
     "questsCompletedToday": "You completed your quests today successfully",
     "questsCompletedSubtitle": "Rest now, hero! You completed your daily portion.",
     "newQuestsAvailable": "You have new quests!",
-    "newQuestsSubtitle": "Complete your daily portion to keep your streak and earn more XP.",
     "startQuestsAction": "🚀 Go complete today's quests!",
     "circleNews": "Circle News",
     "liveFeedWelcome": "Start your quests to reach the top!",
@@ -892,7 +897,8 @@
     "resetPasswordDesc": "Reset password for {name}",
     "newPassword": "New Password",
     "enterNewPassword": "Enter new password",
-    "passwordResetSuccess": "Password reset successfully"
+    "passwordResetSuccess": "Password reset successfully",
+    "roleUpdateFailed": "The role wasn't changed"
   },
   "Teachers": {
     "addTeacher": "Add Teacher",
@@ -948,7 +954,9 @@
     "noStudentsAdded": "Your circle is ready. You can add students later.",
     "startNow": "Start Teaching Now",
     "circleLabel": "Circle",
-    "studentsLabel": "Students"
+    "studentsLabel": "Students",
+    "circleNameRequired": "Type the circle's name (at least 2 letters)",
+    "studentNameRequired": "Type at least one student's name"
   },
   "Settings": {
     "title": "Settings",
@@ -1083,7 +1091,10 @@
     "youReachedLevel": "You've reached Level",
     "xp": "XP",
     "earnedToday": "Earned Today",
-    "totalXp": "Total XP"
+    "totalXp": "Total XP",
+    "newAchievement": "New achievement unlocked!",
+    "great": "Great!",
+    "newChestUnlocked": "You unlocked a new chest!"
   },
   "QuestCategory": {
     "PRAYER": "Prayers",
@@ -1095,7 +1106,7 @@
   "Quests": {
     "dailyQuests": "Daily Quests",
     "habitTracker": "Habit Tracker",
-    "submitTodaysQuests": "Complete your daily quests to earn XP and boost your streak!",
+    "submitTodaysQuests": "Finish your quests to earn XP and move closer to your weekly goal!",
     "completeQuestsTips": "Answer all questions to complete your daily quests",
     "submissionSuccess": "Quests Submitted!",
     "earnedXpDescription": "You earned {xp} XP! Keep it up!",
@@ -1157,18 +1168,6 @@
       "deleteFailed": "Delete failed"
     }
   },
-  "DailyCountdown": {
-    "normal": "{time} remaining",
-    "warning": "Hurry! {time} left!",
-    "critical": "Only {time} left! Keep your streak!",
-    "compact": "{time} left to complete today's quests",
-    "completed": "Quests completed! ✅",
-    "refreshing": "Refreshing quests...",
-    "timeHms": "{h}h {m}m {s}s",
-    "timeHm": "{h}h {m}m",
-    "timeMs": "{m}m {s}s",
-    "timeM": "{m}m"
-  },
   "Store": {
     "title": "Reward Store",
     "xpBalance": "{xp} XP",
@@ -1222,7 +1221,12 @@
     "cancelledToast": "Purchase cancelled",
     "errorTitle": "Error",
     "updateFailed": "Could not update the status",
-    "alreadyHandled": "This purchase was already handed over or cancelled"
+    "alreadyHandled": "This purchase was already handed over or cancelled",
+    "confirmFulfillmentBtn": "Confirm delivery",
+    "confirmCancellationBtn": "Confirm cancellation",
+    "confirmFulfillmentText": "Did you hand the prize to the student? The request will be closed.",
+    "confirmCancellationText": "Cancel the request? The points go back to the student's balance automatically.",
+    "notesPlaceholder": "Add a note here..."
   },
   "PageHistorySheet": {
     "title": "Page {pageNumber} Recitation History",
@@ -1604,7 +1608,8 @@
     "pastTitle": "Earlier goals",
     "pastReached": "Reached",
     "badgesTitle": "Circle badges",
-    "badgesNone": "When your circle reaches a goal with you, its badge shows here."
+    "badgesNone": "When your circle reaches a goal with you, its badge shows here.",
+    "removeFailed": "The goal wasn't removed"
   },
   "Alerts": {
     "title": "Students who need a look",
@@ -1623,5 +1628,94 @@
       "NO_RECITATION": "Suggestion: ask the teacher to hear them first next session.",
       "QUALITY_DROP": "Suggestion: lighten new pages and add review for a week."
     }
+  },
+  "MushafAssessor": {
+    "saveError": "The recitation wasn't saved",
+    "badSession": "The session isn't valid.",
+    "saved": "Recitation saved",
+    "savedDescription": "{pages, plural, =1 {1 page} other {# pages}} · {mistakes, plural, =0 {no mistakes} =1 {1 mistake} other {# mistakes}} · +{points} points",
+    "goTo": "Go to a surah or page",
+    "surah": "Surah",
+    "sessionAverage": "Session average",
+    "more": "More",
+    "cancelReRecite": "Cancel the new attempt",
+    "reRecitePage": "Recite this page again",
+    "lessonType": "Recitation type",
+    "review": "Review",
+    "newLesson": "New lesson",
+    "reReciteBanner": "Reciting again: a new attempt for page {page}. The earlier attempt stays in the history.",
+    "lockedBanner": "This page was recited before; to change it, start a new attempt",
+    "reRecite": "Recite again",
+    "savedGrade": "Saved grade",
+    "pendingMistakes": "Unsaved mistakes",
+    "clearPage": "Clear page {page}'s mistakes",
+    "remove": "Remove",
+    "undoLast": "Undo the last one",
+    "hideReview": "Hide",
+    "showReview": "Review",
+    "saving": "Saving...",
+    "save": "Save the recitation",
+    "hint": "Press and hold a word to mark a mistake",
+    "goToTitle": "Go to",
+    "goToPage": "Go straight to a page (1 to 604)",
+    "pageNumber": "Page number...",
+    "searchSurahs": "Search the surahs...",
+    "noResults": "No results"
+  },
+  "Mushaf": {
+    "quality": {
+      "EXCELLENT": "Excellent",
+      "VERY_GOOD": "Very good",
+      "GOOD": "Good",
+      "ACCEPTABLE": "Acceptable",
+      "POOR": "Again"
+    },
+    "mistake": {
+      "MEMORIZATION": "Memorization",
+      "TAJWEED": "Tajweed",
+      "TASHKEEL": "Vowels"
+    },
+    "pageMistakes": "Mistakes on this page",
+    "dragHint": "Drag toward the kind of mistake",
+    "taps": "Number of taps",
+    "tapCount": "{count, plural, =1 {1 tap} other {# taps}}",
+    "grade": "Grade",
+    "useSuggested": "Use the suggestion",
+    "useSuggestedTitle": "Use the suggested grade",
+    "suggested": "Suggested",
+    "loadingMushaf": "Loading the Mushaf...",
+    "pageLoadFailed": "The page didn't load",
+    "checkConnection": "Check your internet connection and try again",
+    "retry": "Try again",
+    "previousPage": "Previous page",
+    "nextPage": "Next page",
+    "goToPageTitle": "Go to a page",
+    "pageNumberRange": "Page number (1 to 604)",
+    "go": "Go",
+    "history": "Recitation history",
+    "pickSurah": "Pick a surah",
+    "loading": "Loading...",
+    "close": "Close"
+  },
+  "StudentNav": {
+    "home": "Home",
+    "mushaf": "Mushaf",
+    "quests": "Quests",
+    "leaderboard": "Ranking",
+    "achievements": "Achievements"
+  },
+  "AddToCircle": {
+    "trigger": "Add student",
+    "title": "Add a student to the circle",
+    "description": "Search for a student who isn't in any circle yet.",
+    "searchPlaceholder": "Search by name...",
+    "searching": "Searching...",
+    "noResults": "No student without a circle has that name.",
+    "typeToSearch": "Type a name to search...",
+    "unassigned": "Students without a circle",
+    "guardian": "Guardian: {name}",
+    "added": "Student added",
+    "addedDescription": "{name} joined this circle.",
+    "addFailed": "The student wasn't added"
   }
 }

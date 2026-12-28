@@ -113,17 +113,17 @@ export function FulfillmentsTab() {
         <div>
           <h2 className="text-2xl font-bold flex items-center gap-2">
             <ClipboardList className="h-6 w-6 text-primary" />
-            {t("fulfillmentsTitle") || "إدارة تسليم الجوائز"}
+            {t("fulfillmentsTitle")}
           </h2>
           <p className="text-muted-foreground">
-            {t("fulfillmentsDesc") || "قم بمراجعة وmarked الجوائز المادية لـ " + (fulfillments?.length || 0) + " طالب."}
+            {t("fulfillmentsDesc")}
           </p>
         </div>
 
         <div className="relative w-full sm:w-64">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder={t("searchPlaceholder") || "بحث عن طالب أو جائزة..."}
+            placeholder={t("searchPlaceholder")}
             className="pl-9 rounded-xl"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -135,11 +135,11 @@ export function FulfillmentsTab() {
         <Table>
           <TableHeader className="bg-muted/30">
             <TableRow>
-              <TableHead className="text-right">{t("fulfillmentTable.student") || "الطالب"}</TableHead>
-              <TableHead className="text-right">{t("fulfillmentTable.item") || "الجائزة"}</TableHead>
-              <TableHead className="text-right">{t("fulfillmentTable.xp") || "XP"}</TableHead>
-              <TableHead className="text-right">{t("fulfillmentTable.date") || "التاريخ"}</TableHead>
-              <TableHead className="text-left">{t("fulfillmentTable.actions") || "الإجراءات"}</TableHead>
+              <TableHead className="text-right">{t("fulfillmentTable.student")}</TableHead>
+              <TableHead className="text-right">{t("fulfillmentTable.item")}</TableHead>
+              <TableHead className="text-right">{t("fulfillmentTable.xp")}</TableHead>
+              <TableHead className="text-right">{t("fulfillmentTable.date")}</TableHead>
+              <TableHead className="text-left">{t("fulfillmentTable.actions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -148,7 +148,7 @@ export function FulfillmentsTab() {
                 <TableCell colSpan={5} className="h-32 text-center text-muted-foreground">
                   <div className="flex flex-col items-center gap-2">
                     <Package className="h-8 w-8 opacity-20" />
-                    <p>{t("noPendingFulfillments") || "لا توجد طلبات تسليم معلقة حالياً"}</p>
+                    <p>{t("noPendingFulfillments")}</p>
                   </div>
                 </TableCell>
               </TableRow>
@@ -179,7 +179,7 @@ export function FulfillmentsTab() {
                         onClick={() => openDialog(f, "fulfilled")}
                       >
                         <CheckCircle2 className="h-4 w-4 mr-1 ml-1" />
-                        {t("fulfillAction") || "تم التسليم"}
+                        {t("fulfillAction")}
                       </Button>
                       <Button
                         size="sm"
@@ -188,7 +188,7 @@ export function FulfillmentsTab() {
                         onClick={() => openDialog(f, "cancelled")}
                       >
                         <XCircle className="h-4 w-4 mr-1 ml-1" />
-                        {t("cancelAction") || "إلغاء"}
+                        {t("cancelAction")}
                       </Button>
                     </div>
                   </TableCell>
@@ -204,13 +204,13 @@ export function FulfillmentsTab() {
           <DialogHeader>
             <DialogTitle>
               {actionType === "fulfilled" 
-                ? (t("confirmFulfillment") || "تأكيد التسليم") 
-                : (t("confirmCancellation") || "إلغاء الطلب")}
+                ? t("confirmFulfillment") 
+                : t("confirmCancellation")}
             </DialogTitle>
             <DialogDescription>
               {actionType === "fulfilled"
-                ? "هل أنت متأكد من تسليم الجائزة للطالب؟ سيتم إغلاق الطلب."
-                : "هل سيتم إلغاء الطلب؟ سيتم استرداد الـ XP للطالب تلقائياً."}
+                ? t("confirmFulfillmentText")
+                : t("confirmCancellationText")}
             </DialogDescription>
           </DialogHeader>
 
@@ -226,10 +226,10 @@ export function FulfillmentsTab() {
             <div className="space-y-2">
               <label className="text-sm font-medium flex items-center gap-1">
                 <MessageSquare className="h-3 w-3" />
-                {t("fulfillmentNotes") || "ملاحظات إضافية (اختياري)"}
+                {t("fulfillmentNotes")}
               </label>
               <Textarea
-                placeholder="أضف أي ملاحظات هنا..."
+                placeholder={t("notesPlaceholder")}
                 className="rounded-xl resize-none min-h-[100px]"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
@@ -239,7 +239,7 @@ export function FulfillmentsTab() {
 
           <DialogFooter className="gap-2 sm:gap-0">
             <Button variant="outline" onClick={closeDialog} className="rounded-xl">
-              {t("cancel") || "تراجع"}
+              {t("cancel")}
             </Button>
             <Button
               className={actionType === "fulfilled" ? "bg-emerald-600 hover:bg-emerald-700 rounded-xl" : "bg-rose-600 hover:bg-rose-700 rounded-xl"}
@@ -247,7 +247,7 @@ export function FulfillmentsTab() {
               disabled={updateFulfillment.isPending}
             >
               {updateFulfillment.isPending && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-              {actionType === "fulfilled" ? (t("confirm") || "تأكيد التسليم") : (t("confirm") || "تأكيد الإلغاء")}
+              {actionType === "fulfilled" ? t("confirmFulfillmentBtn") : t("confirmCancellationBtn")}
             </Button>
           </DialogFooter>
         </DialogContent>

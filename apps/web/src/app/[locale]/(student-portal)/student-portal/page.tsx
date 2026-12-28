@@ -24,7 +24,6 @@ import {
 } from "@/hooks/use-student-portal";
 import { useUserProfile } from "@/hooks/use-user-profile";
 
-import { PushPermissionPrompt } from "./_components/PushPermissionPrompt";
 import { RecitationRewardModal } from "./_components/RecitationRewardModal";
 
 export default function StudentPortalPage() {
@@ -56,7 +55,6 @@ export default function StudentPortalPage() {
   return (
     <div className="space-y-4 pb-4">
       <InstallAppCard />
-      <PushPermissionPrompt />
 
       <h1 className="text-2xl font-bold">{firstName ? t("hello", { name: firstName }) : t("helloNoName")}</h1>
 

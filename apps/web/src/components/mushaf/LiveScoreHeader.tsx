@@ -19,6 +19,7 @@
 import { RecitationQuality } from "@halaqat/types";
 import type { MistakeCounts, PageScoreResult } from "@halaqat/types";
 import { ShieldAlert } from "lucide-react";
+import { useTranslations } from "next-intl";
 import React from "react";
 
 import { cn } from "@/lib/utils";
@@ -27,14 +28,6 @@ import {
   MISTAKE_TYPES_IN_ORDER,
   getMistakeStyle,
 } from "./mistake-style";
-
-const QUALITY_LABEL: Record<RecitationQuality, string> = {
-  [RecitationQuality.EXCELLENT]: "ممتاز",
-  [RecitationQuality.VERY_GOOD]: "جيد جداً",
-  [RecitationQuality.GOOD]: "جيد",
-  [RecitationQuality.ACCEPTABLE]: "مقبول",
-  [RecitationQuality.POOR]: "إعادة",
-};
 
 const QUALITY_TEXT_CLASS: Record<RecitationQuality, string> = {
   [RecitationQuality.EXCELLENT]: "text-emerald-600 dark:text-emerald-400",
@@ -64,6 +57,7 @@ export const LiveScoreHeader: React.FC<LiveScoreHeaderProps> = ({
   overrideQuality,
   className,
 }) => {
+  const t = useTranslations("Mushaf");
   const effectiveQuality = overrideQuality ?? result.suggestedQuality;
   const isOverridden =
     overrideQuality !== null &&
@@ -100,7 +94,7 @@ export const LiveScoreHeader: React.FC<LiveScoreHeaderProps> = ({
                 style.textSoft,
                 n === 0 && "opacity-50",
               )}
-              title={style.label}
+              title={t(`mistake.${type}`)}
             >
               <Icon className="h-3 w-3" strokeWidth={2.5} />
               <span>{n}</span>
@@ -112,9 +106,9 @@ export const LiveScoreHeader: React.FC<LiveScoreHeaderProps> = ({
             "inline-flex items-center gap-1 rounded-full bg-muted/50 px-2 py-0.5 text-[10px] font-medium text-muted-foreground tabular-nums",
             totalMistakes === 0 && "opacity-60",
           )}
-          title="عدد النقرات"
+          title={t("taps")}
         >
-          {totalMistakes} نقرة
+          {t("tapCount", { count: totalMistakes })}
         </span>
       </div>
 
@@ -142,7 +136,7 @@ export const LiveScoreHeader: React.FC<LiveScoreHeaderProps> = ({
               isOverridden && "underline decoration-dotted underline-offset-2",
             )}
           >
-            {QUALITY_LABEL[effectiveQuality]}
+            {t(`quality.${effectiveQuality}`)}
           </span>
         </div>
       </div>

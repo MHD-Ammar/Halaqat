@@ -48,8 +48,8 @@ export function StudentCredentialsDialog({
       });
     } catch {
       toast({
-        title: "Error",
-        description: "Failed to generate credentials. Please try again.",
+        title: tCommon("error"),
+        description: t("credentialsFailed"),
         variant: "destructive",
       });
     }

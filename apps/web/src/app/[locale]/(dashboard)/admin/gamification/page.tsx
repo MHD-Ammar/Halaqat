@@ -34,9 +34,9 @@ export default function GamificationHubPage() {
           <TabsTrigger value="quests">{t("tabs.quests")}</TabsTrigger>
           <TabsTrigger value="milestones">{t("tabs.milestones")}</TabsTrigger>
           <TabsTrigger value="achievements">{t("tabs.achievements")}</TabsTrigger>
-          <TabsTrigger value="events">{t("tabs.events") || "الفعاليات"}</TabsTrigger>
+          <TabsTrigger value="events">{t("tabs.events")}</TabsTrigger>
           <TabsTrigger value="store">{t("tabs.store")}</TabsTrigger>
-          <TabsTrigger value="fulfillments">{t("tabs.fulfillments") || "التسليم"}</TabsTrigger>
+          <TabsTrigger value="fulfillments">{t("tabs.fulfillments")}</TabsTrigger>
         </TabsList>
         
         <TabsContent value="quests" className="space-y-4">

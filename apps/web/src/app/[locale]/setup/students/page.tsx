@@ -119,7 +119,7 @@ export default function SetupStudentsPage() {
           toast({
             variant: "destructive",
             title: tCommon("error"),
-            description: t("studentName") + " مطلوب",
+            description: t("studentNameRequired"),
           });
           setIsSubmitting(false);
           return;

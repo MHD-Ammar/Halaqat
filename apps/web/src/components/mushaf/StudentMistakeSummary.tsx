@@ -19,6 +19,7 @@
  */
 
 import { MistakeType } from "@halaqat/types";
+import { useTranslations } from "next-intl";
 import React from "react";
 
 import { cn } from "@/lib/utils";
@@ -35,6 +36,7 @@ export const StudentMistakeSummary: React.FC<StudentMistakeSummaryProps> = ({
   counts,
   className,
 }) => {
+  const t = useTranslations("Mushaf");
   const total = MISTAKE_TYPES_IN_ORDER.reduce(
     (sum, type) => sum + (counts[type] ?? 0),
     0,
@@ -51,7 +53,7 @@ export const StudentMistakeSummary: React.FC<StudentMistakeSummaryProps> = ({
       )}
     >
       <span className="text-xs font-semibold text-muted-foreground whitespace-nowrap">
-        أخطاء هذه الصفحة
+        {t("pageMistakes")}
       </span>
       <div className="h-5 w-px bg-border" />
       <div className="flex items-center gap-3">
@@ -66,7 +68,7 @@ export const StudentMistakeSummary: React.FC<StudentMistakeSummaryProps> = ({
                 "flex items-center gap-1.5",
                 n === 0 && "opacity-35",
               )}
-              title={`${style.label}: ${n}`}
+              title={`${t(`mistake.${type}`)}: ${n}`}
             >
               <span
                 className={cn(

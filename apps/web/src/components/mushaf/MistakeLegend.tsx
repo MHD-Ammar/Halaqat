@@ -8,6 +8,7 @@
  * type is a one-line change.
  */
 
+import { useTranslations } from "next-intl";
 import React from "react";
 
 import { cn } from "@/lib/utils";
@@ -22,6 +23,7 @@ interface MistakeLegendProps {
 }
 
 export const MistakeLegend: React.FC<MistakeLegendProps> = ({ className }) => {
+  const t = useTranslations("Mushaf");
   return (
     <div
       className={cn(
@@ -37,7 +39,7 @@ export const MistakeLegend: React.FC<MistakeLegendProps> = ({ className }) => {
               className={cn("h-2.5 w-2.5 rounded-full", style.bgSolid)}
               style={{ boxShadow: `0 0 8px ${style.hex}80` }}
             />
-            <span className="text-xs font-medium">{style.label}</span>
+            <span className="text-xs font-medium">{t(`mistake.${type}`)}</span>
           </div>
         );
       })}

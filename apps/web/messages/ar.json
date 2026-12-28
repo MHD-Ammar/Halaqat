@@ -47,7 +47,8 @@
     "levelShort": "مستوى {level}",
     "juz": "الجزء",
     "notification": "إشعار",
-    "retry": "إعادة المحاولة"
+    "retry": "إعادة المحاولة",
+    "unknownRole": "دور الحساب غير معروف، فلا يمكن عرض لوحة له."
   },
   "ApiErrors": {
     "generic": "حدث خطأ ما. حاول مرة أخرى.",
@@ -195,14 +196,14 @@
       },
       "form": {
         "title": "العنوان",
-        "titlePlaceholder": "مثال: بطل الـ 7 أيام",
+        "titlePlaceholder": "مثال: حافظ الجزء الأول",
         "description": "الوصف",
         "descPlaceholder": "تمنح عند تسجيل الدخول 7 أيام متتالية",
         "icon": "الرمز (إيموجي/رابط)",
         "criteriaType": "نوع المعيار",
         "selectType": "اختر النوع",
         "goalTarget": "الهدف",
-        "goalTargetDesc": "مثال: 7 لـ 'سلسلة 7 أيام'",
+        "goalTargetDesc": "مثال: 30 لـ «30 صفحة»",
         "questCategoryFocus": "فئة المهمة",
         "selectCategory": "اختر الفئة",
         "rarity": "الندرة",
@@ -256,7 +257,9 @@
         "activeDesc": "تفعيل الفعالية في الوقت المحدد",
         "cancel": "إلغاء",
         "create": "إنشاء",
-        "save": "حفظ التغييرات"
+        "save": "حفظ التغييرات",
+        "namePlaceholder": "فعالية رمضان",
+        "descriptionPlaceholder": "وصف الفعالية..."
       },
       "columns": {
         "icon": "الأيقونة",
@@ -437,7 +440,8 @@
       "pointsPlaceholder": "أدخل النقاط"
     },
     "startPagePlaceholder": "صفحة البداية",
-    "endPagePlaceholder": "صفحة النهاية"
+    "endPagePlaceholder": "صفحة النهاية",
+    "mushafTab": "المصحف"
   },
   "Header": {
     "halaqat": "حلقات",
@@ -475,7 +479,8 @@
     "alreadyHaveAccount": "لديك حساب بالفعل؟",
     "inviteCode": "كود دعوة المسجد",
     "inviteCodeHint": "احصل على هذا الكود من مدير المسجد",
-    "inviteCodeRequired": "كود الدعوة يجب أن يكون 6 أحرف"
+    "inviteCodeRequired": "كود الدعوة يجب أن يكون 6 أحرف",
+    "namePlaceholder": "أحمد محمد"
   },
   "Circles": {
     "title": "حلقاتي",
@@ -577,7 +582,8 @@
     "noPortalAccess": "بدون وصول للبوابة",
     "resetCredentials": "إعادة تعيين البيانات",
     "resetCredentialsDesc": "سيتم توليد اسم مستخدم وكلمة مرور جديدة للطالب {name}. البيانات القديمة ستتوقف عن العمل.",
-    "generating": "جاري التوليد..."
+    "generating": "جاري التوليد...",
+    "credentialsFailed": "لم تُنشأ بيانات الدخول، أعد المحاولة."
   },
   "StudentProfile": {
     "title": "ملف الطالب",
@@ -733,7 +739,6 @@
     "questsCompletedToday": "أنجزت مهامك اليوم بنجاح",
     "questsCompletedSubtitle": "استرح يا بطل! لقد أكملت وردك اليومي.",
     "newQuestsAvailable": "لديك مهام جديدة!",
-    "newQuestsSubtitle": "أكمل وردك اليومي لتحافظ على سلسلة الحضور واكسب المزيد من نقاط الخبرة.",
     "startQuestsAction": "🚀 انطلق لإنجاز مهام اليوم!",
     "circleNews": "أخبار الحلقة",
     "liveFeedWelcome": "ابدأ بإنجاز مهامك لتتصدر القائمة!",
@@ -892,7 +897,8 @@
     "resetPasswordDesc": "إعادة تعيين كلمة المرور لـ {name}",
     "newPassword": "كلمة المرور الجديدة",
     "enterNewPassword": "أدخل كلمة المرور الجديدة",
-    "passwordResetSuccess": "تم إعادة تعيين كلمة المرور بنجاح"
+    "passwordResetSuccess": "تم إعادة تعيين كلمة المرور بنجاح",
+    "roleUpdateFailed": "لم يُحدّث الدور"
   },
   "Teachers": {
     "addTeacher": "إضافة معلم",
@@ -948,7 +954,9 @@
     "noStudentsAdded": "حلقتك جاهزة. يمكنك إضافة الطلاب لاحقاً.",
     "startNow": "ابدأ التسميع الآن",
     "circleLabel": "الحلقة",
-    "studentsLabel": "الطلاب"
+    "studentsLabel": "الطلاب",
+    "circleNameRequired": "اكتب اسم الحلقة (حرفان على الأقل)",
+    "studentNameRequired": "اكتب اسم طالب واحد على الأقل"
   },
   "Settings": {
     "title": "الإعدادات",
@@ -1083,7 +1091,10 @@
     "youReachedLevel": "لقد وصلت إلى المستوى",
     "xp": "نقاط الخبرة",
     "earnedToday": "المكتسبة اليوم",
-    "totalXp": "إجمالي نقاط الخبرة"
+    "totalXp": "إجمالي نقاط الخبرة",
+    "newAchievement": "فتحت إنجازاً جديداً!",
+    "great": "رائع!",
+    "newChestUnlocked": "فتحت صندوقاً جديداً!"
   },
   "QuestCategory": {
     "PRAYER": "الصلوات",
@@ -1095,7 +1106,7 @@
   "Quests": {
     "dailyQuests": "المهام اليومية",
     "habitTracker": "متتبع العادات",
-    "submitTodaysQuests": "أكمل مهامك اليومية لكسب نقاط الخبرة وزيادة سلسلتك اليومية!",
+    "submitTodaysQuests": "أكمل مهامك لتكسب نقاط الخبرة وتقترب من هدف أسبوعك!",
     "completeQuestsTips": "أجب على جميع الأسئلة لإكمال مهامك اليومية",
     "submissionSuccess": "تم إرسال المهام!",
     "earnedXpDescription": "لقد كسبت {xp} نقاط خبرة! استمر على هذا النحو!",
@@ -1157,18 +1168,6 @@
       "deleteFailed": "فشل الحذف"
     }
   },
-  "DailyCountdown": {
-    "normal": "باقي {time}",
-    "warning": "أسرع! باقي {time}!",
-    "critical": "باقي {time} فقط! لا تفقد سلسلتك!",
-    "compact": "باقي {time} لإنجاز مهام اليوم",
-    "completed": "أنجزت مهامك! ✅",
-    "refreshing": "يتم تحديث المهام...",
-    "timeHms": "{h} ساعة و {m} دقيقة و {s} ثانية",
-    "timeHm": "{h} ساعة و {m} دقيقة",
-    "timeMs": "{m} دقيقة و {s} ثانية",
-    "timeM": "{m} دقيقة"
-  },
   "Store": {
     "title": "متجر المكافآت",
     "xpBalance": "{xp} نقطة خبرة",
@@ -1222,7 +1221,12 @@
     "cancelledToast": "تم الإلغاء بنجاح",
     "errorTitle": "خطأ",
     "updateFailed": "حدث خطأ أثناء تحديث الحالة",
-    "alreadyHandled": "هذا الطلب تم تسليمه أو إلغاؤه مسبقاً"
+    "alreadyHandled": "هذا الطلب تم تسليمه أو إلغاؤه مسبقاً",
+    "confirmFulfillmentBtn": "تأكيد التسليم",
+    "confirmCancellationBtn": "تأكيد الإلغاء",
+    "confirmFulfillmentText": "هل سلّمت الجائزة للطالب؟ سيُغلق الطلب.",
+    "confirmCancellationText": "هل تلغي الطلب؟ تعود النقاط إلى رصيد الطالب تلقائياً.",
+    "notesPlaceholder": "أضف ملاحظة هنا..."
   },
   "PageHistorySheet": {
     "title": "سجل تسميع صفحة {pageNumber}",
@@ -1604,7 +1608,8 @@
     "pastTitle": "أهداف سابقة",
     "pastReached": "تحقق",
     "badgesTitle": "شارات الحلقة",
-    "badgesNone": "عندما تصل حلقتك إلى هدف وأنت معها، تظهر شارتها هنا."
+    "badgesNone": "عندما تصل حلقتك إلى هدف وأنت معها، تظهر شارتها هنا.",
+    "removeFailed": "لم يُحذف الهدف"
   },
   "Alerts": {
     "title": "طلاب يحتاجون اهتماماً",
@@ -1623,5 +1628,94 @@
       "NO_RECITATION": "اقتراح: اطلب من الأستاذ أن يبدأ به في الجلسة القادمة.",
       "QUALITY_DROP": "اقتراح: خفّف الحفظ الجديد وزِد المراجعة أسبوعاً."
     }
+  },
+  "MushafAssessor": {
+    "saveError": "لم يُحفظ التسميع",
+    "badSession": "الجلسة غير صالحة.",
+    "saved": "سُجّل التسميع",
+    "savedDescription": "{pages, plural, =1 {صفحة واحدة} =2 {صفحتان} other {# صفحات}} · {mistakes, plural, =0 {بلا أخطاء} =1 {خطأ واحد} =2 {خطآن} other {# أخطاء}} · +{points} نقطة",
+    "goTo": "الانتقال إلى سورة أو صفحة",
+    "surah": "سورة",
+    "sessionAverage": "معدّل الجلسة",
+    "more": "المزيد",
+    "cancelReRecite": "إلغاء إعادة التسميع",
+    "reRecitePage": "إعادة تسميع هذه الصفحة",
+    "lessonType": "نوع التسميع",
+    "review": "مراجعة",
+    "newLesson": "حفظ جديد",
+    "reReciteBanner": "إعادة تسميع: محاولة جديدة للصفحة {page}، والمحاولة السابقة محفوظة في السجل.",
+    "lockedBanner": "سُمّعت هذه الصفحة من قبل؛ للتعديل ابدأ إعادة تسميع",
+    "reRecite": "إعادة تسميع",
+    "savedGrade": "التقييم المحفوظ",
+    "pendingMistakes": "الأخطاء المعلقة",
+    "clearPage": "حذف أخطاء الصفحة {page}",
+    "remove": "إزالة",
+    "undoLast": "تراجع عن الأخير",
+    "hideReview": "إخفاء",
+    "showReview": "مراجعة",
+    "saving": "جاري الحفظ...",
+    "save": "حفظ التسميع",
+    "hint": "اضغط مطولاً على كلمة لتحديد خطأ",
+    "goToTitle": "الانتقال إلى",
+    "goToPage": "الانتقال المباشر إلى صفحة (1 إلى 604)",
+    "pageNumber": "رقم الصفحة...",
+    "searchSurahs": "ابحث في السور...",
+    "noResults": "لا توجد نتائج"
+  },
+  "Mushaf": {
+    "quality": {
+      "EXCELLENT": "ممتاز",
+      "VERY_GOOD": "جيد جداً",
+      "GOOD": "جيد",
+      "ACCEPTABLE": "مقبول",
+      "POOR": "إعادة"
+    },
+    "mistake": {
+      "MEMORIZATION": "حفظ",
+      "TAJWEED": "تجويد",
+      "TASHKEEL": "تشكيل"
+    },
+    "pageMistakes": "أخطاء هذه الصفحة",
+    "dragHint": "اسحب نحو نوع الخطأ",
+    "taps": "عدد النقرات",
+    "tapCount": "{count, plural, =1 {نقرة واحدة} =2 {نقرتان} other {# نقرات}}",
+    "grade": "التقييم",
+    "useSuggested": "استخدم المقترح",
+    "useSuggestedTitle": "استخدم التقييم المقترح تلقائياً",
+    "suggested": "مقترح تلقائياً",
+    "loadingMushaf": "جاري تحميل المصحف...",
+    "pageLoadFailed": "تعذّر تحميل الصفحة",
+    "checkConnection": "تأكد من اتصالك بالإنترنت ثم أعد المحاولة",
+    "retry": "إعادة المحاولة",
+    "previousPage": "الصفحة السابقة",
+    "nextPage": "الصفحة التالية",
+    "goToPageTitle": "انتقل إلى صفحة",
+    "pageNumberRange": "رقم الصفحة (1 إلى 604)",
+    "go": "انتقال",
+    "history": "سجل التسميع",
+    "pickSurah": "اختر السورة",
+    "loading": "جاري التحميل...",
+    "close": "إغلاق"
+  },
+  "StudentNav": {
+    "home": "الرئيسية",
+    "mushaf": "المصحف",
+    "quests": "المهام",
+    "leaderboard": "الترتيب",
+    "achievements": "الإنجازات"
+  },
+  "AddToCircle": {
+    "trigger": "إضافة طالب",
+    "title": "إضافة طالب إلى الحلقة",
+    "description": "ابحث عن طالب غير مسجّل في أي حلقة.",
+    "searchPlaceholder": "ابحث بالاسم...",
+    "searching": "جاري البحث...",
+    "noResults": "لا يوجد طالب غير مسجّل بهذا الاسم.",
+    "typeToSearch": "اكتب اسم الطالب للبحث...",
+    "unassigned": "طلاب بلا حلقة",
+    "guardian": "ولي الأمر: {name}",
+    "added": "أُضيف الطالب",
+    "addedDescription": "أُضيف {name} إلى هذه الحلقة.",
+    "addFailed": "لم يُضف الطالب"
   }
 }

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { ar, DEMO_STUDENT_ID, shot, staffLogin, watchForErrors } from "./helpers";
+import { ar, en, DEMO_STUDENT_ID, shot, staffLogin, watchForErrors } from "./helpers";
 
 test.describe("admin", () => {
   test("imports a class list pasted from Excel and gets login cards", async ({ page }) => {
@@ -149,6 +149,15 @@ test.describe("teacher on a phone", () => {
       expect(problems).toEqual([]);
     });
   });
+});
+
+test("the teacher's circle reads in English too", async ({ page }) => {
+  const problems = watchForErrors(page);
+  await staffLogin(page, "teacher@halaqat.test");
+  await page.goto("/en/my-circle");
+  await expect(page.getByRole("button", { name: en.RestDays.open })).toBeVisible();
+  await shot(page, "27-teacher-english");
+  expect(problems).toEqual([]);
 });
 
 test("a supervisor sees who needs a look first", async ({ page }) => {

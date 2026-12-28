@@ -140,15 +140,6 @@ interface MushafAssessorProps {
 
 // ── Helpers ─────────────────────────────────────────────────────────────
 
-/** Arabic labels for each quality bucket (read-only display on locked pages). */
-const QUALITY_LABEL_AR: Record<string, string> = {
-  EXCELLENT: "ممتاز",
-  VERY_GOOD: "جيد جداً",
-  GOOD: "جيد",
-  ACCEPTABLE: "مقبول",
-  POOR: "إعادة",
-};
-
 /** Text colour per quality bucket, matching the live score header palette. */
 const QUALITY_COLOR_AR: Record<string, string> = {
   EXCELLENT: "text-emerald-600 dark:text-emerald-400",
@@ -186,6 +177,8 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
 }) => {
   const { toast } = useToast();
   const tErr = useTranslations("ApiErrors");
+  const t = useTranslations("MushafAssessor");
+  const tm = useTranslations("Mushaf");
   const locale = useLocale();
 
   /**
@@ -627,8 +620,8 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
     if (!sessionId || sessionId === "undefined") {
       toast({
         variant: "destructive",
-        title: "خطأ في الحفظ",
-        description: "الجلسة غير صالحة.",
+        title: t("saveError"),
+        description: t("badSession"),
       });
       return;
     }
@@ -673,8 +666,8 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
 
       const count = allPendingFlat.length;
       toast({
-        title: "تم تسجيل التسميع ✓",
-        description: `${result.pageCount} ${result.pageCount === 1 ? "صفحة" : "صفحات"} · ${count} ${count === 1 ? "خطأ" : "أخطاء"} · +${result.totalPointsAwarded} نقطة`,
+        title: t("saved"),
+        description: t("savedDescription", { pages: result.pageCount, mistakes: count, points: result.totalPointsAwarded }),
       });
 
       // Reset all pending state on successful save. Clearing the lesson-type
@@ -689,7 +682,7 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
     } catch (error) {
       toast({
         variant: "destructive",
-        title: "خطأ في الحفظ",
+        title: t("saveError"),
         description: getApiErrorMessage(error, tErr),
       });
     }
@@ -760,11 +753,11 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
         <button
           onClick={() => setShowNav(true)}
           className="flex items-center gap-1.5 h-9 px-3 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary text-sm font-bold transition-colors active:scale-95 min-w-0 max-w-[45%]"
-          title="الانتقال إلى سورة أو صفحة"
+          title={t("goTo")}
         >
           <BookMarked className="h-4 w-4 shrink-0" />
           <span className="truncate">
-            {pageData?.topPageSurah?.name ?? "سورة"}
+            {pageData?.topPageSurah?.name ?? t("surah")}
           </span>
           <span className="text-[11px] font-normal opacity-70 tabular-nums shrink-0">
             · {currentPage}
@@ -777,8 +770,8 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
             onClick={() => goToPage(currentPage - 1)}
             disabled={currentPage <= 1}
             className="h-9 w-8 rounded-lg flex items-center justify-center text-muted-foreground disabled:opacity-30 hover:bg-muted active:scale-95 transition-all"
-            title="الصفحة السابقة"
-            aria-label="الصفحة السابقة"
+            title={tm("previousPage")}
+            aria-label={tm("previousPage")}
           >
             <ChevronRight className="h-5 w-5" />
           </button>
@@ -786,8 +779,8 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
             onClick={() => goToPage(currentPage + 1)}
             disabled={currentPage >= 604}
             className="h-9 w-8 rounded-lg flex items-center justify-center text-muted-foreground disabled:opacity-30 hover:bg-muted active:scale-95 transition-all"
-            title="الصفحة التالية"
-            aria-label="الصفحة التالية"
+            title={tm("nextPage")}
+            aria-label={tm("nextPage")}
           >
             <ChevronLeft className="h-5 w-5" />
           </button>
@@ -799,7 +792,7 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
           Object.values(pendingMistakesByPage).filter((l) => l.length > 0)
             .length > 1 && (
             <div className="ms-auto flex items-center gap-1 rounded-lg bg-primary/10 px-2 py-1 text-xs text-primary">
-              <span className="opacity-70">معدّل الجلسة</span>
+              <span className="opacity-70">{t("sessionAverage")}</span>
               <span className="font-black tabular-nums">
                 {sessionResult.score.toFixed(1)}
               </span>
@@ -820,8 +813,8 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
             <DropdownMenuTrigger asChild>
               <button
                 className="h-9 w-9 rounded-lg bg-muted flex items-center justify-center hover:bg-muted/70 active:scale-95 transition-all"
-                title="المزيد"
-                aria-label="المزيد"
+                title={t("more")}
+                aria-label={t("more")}
               >
                 <MoreVertical className="h-5 w-5" />
               </button>
@@ -829,25 +822,25 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
             <DropdownMenuContent align="end" className="w-56 text-right">
               <DropdownMenuItem onClick={() => setShowHistory(true)}>
                 <History className="h-4 w-4 ms-0 me-2" />
-                سجل التسميع
+                {tm("history")}
               </DropdownMenuItem>
 
               {hasSavedAttempt &&
                 (isReReciting ? (
                   <DropdownMenuItem onClick={cancelReRecite}>
                     <X className="h-4 w-4 me-2" />
-                    إلغاء إعادة التسميع
+                    {t("cancelReRecite")}
                   </DropdownMenuItem>
                 ) : (
                   <DropdownMenuItem onClick={startReRecite}>
                     <RotateCcw className="h-4 w-4 me-2" />
-                    إعادة تسميع هذه الصفحة
+                    {t("reRecitePage")}
                   </DropdownMenuItem>
                 ))}
 
               <DropdownMenuSeparator />
               <DropdownMenuLabel className="text-[11px] text-muted-foreground font-medium">
-                نوع التسميع
+                {t("lessonType")}
               </DropdownMenuLabel>
               <DropdownMenuItem
                 onClick={() => chooseLessonType(RecitationType.REVIEW)}
@@ -860,7 +853,7 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
                     currentLessonType === RecitationType.REVIEW ? "" : "ms-6"
                   }
                 >
-                  مراجعة
+                  {t("review")}
                 </span>
               </DropdownMenuItem>
               <DropdownMenuItem
@@ -874,7 +867,7 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
                     currentLessonType === RecitationType.NEW_LESSON ? "" : "ms-6"
                   }
                 >
-                  حفظ جديد
+                  {t("newLesson")}
                 </span>
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -894,7 +887,7 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
       {isReReciting && (
         <div className="flex-none flex items-center gap-2 px-3 py-1.5 bg-primary/10 text-primary text-xs font-bold border-b border-primary/20">
           <RotateCcw className="h-3.5 w-3.5" />
-          إعادة تسميع — محاولة جديدة لصفحة {currentPage}. المحاولة السابقة محفوظة في السجل.
+          {t("reReciteBanner", { page: currentPage })}
         </div>
       )}
 
@@ -904,14 +897,14 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
         <div className="flex-none flex items-center justify-between gap-2 px-3 py-1.5 bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 text-xs font-medium border-b border-amber-200 dark:border-amber-900">
           <span className="flex items-center gap-1.5">
             <History className="h-3.5 w-3.5" />
-            هذه الصفحة مسمّعة من قبل — للتعديل ابدأ إعادة تسميع
+            {t("lockedBanner")}
           </span>
           <button
             onClick={startReRecite}
             className="flex items-center gap-1 rounded-lg bg-primary/10 text-primary px-2 py-1 font-bold hover:bg-primary/20 active:scale-95 transition-all shrink-0"
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            إعادة تسميع
+            {t("reRecite")}
           </button>
         </div>
       )}
@@ -935,19 +928,19 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
         {isLoading ? (
           <div className="flex h-full min-h-[200px] items-center justify-center gap-2 text-muted-foreground">
             <Loader2 className="h-5 w-5 animate-spin" />
-            <span className="text-sm">جاري التحميل...</span>
+            <span className="text-sm">{tm("loading")}</span>
           </div>
         ) : pageError ? (
           <div className="flex h-full min-h-[200px] flex-col items-center justify-center gap-3 px-6 text-center">
             <p className="text-sm text-muted-foreground">
-              تعذّر تحميل الصفحة
+              {tm("pageLoadFailed")}
             </p>
             <button
               onClick={() => retryPage()}
               className="flex items-center gap-1.5 rounded-lg bg-muted px-4 py-2 text-sm font-medium hover:bg-muted/70 transition-colors active:scale-95"
             >
               <RefreshCw className="h-4 w-4" />
-              إعادة المحاولة
+              {tm("retry")}
             </button>
           </div>
         ) : pageData ? (
@@ -984,7 +977,7 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
       {pageLocked && pageHistory?.[0]?.quality && (
         <div className="flex-none mx-3 mb-1 flex items-center justify-between rounded-lg border bg-muted/30 px-3 py-2 text-xs">
           <span className="font-medium text-muted-foreground">
-            التقييم المحفوظ
+            {t("savedGrade")}
           </span>
           <span
             className={cn(
@@ -993,8 +986,7 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
                 "text-foreground",
             )}
           >
-            {QUALITY_LABEL_AR[pageHistory[0].quality as string] ??
-              pageHistory[0].quality}
+            {tm(`quality.${pageHistory[0].quality}`)}
           </span>
         </div>
       )}
@@ -1004,7 +996,7 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
         <div className="flex-none border-t flex flex-col max-h-[40vh] bg-background shadow-lg">
           <div className="flex items-center justify-between px-4 py-2 bg-muted/40 border-b">
             <span className="text-sm font-bold">
-              الأخطاء المعلقة
+              {t("pendingMistakes")}
               <span className="mx-1.5 inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-red-500 px-1 text-[11px] font-bold text-white tabular-nums">
                 {pendingTotal}
               </span>
@@ -1016,12 +1008,12 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
                 disabled={pendingForPage.length === 0}
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                حذف صفحة {currentPage}
+                {t("clearPage", { page: currentPage })}
               </button>
               <button
                 onClick={() => setShowReview(false)}
                 className="h-7 w-7 rounded flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                aria-label="إغلاق"
+                aria-label={tm("close")}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1053,7 +1045,7 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
                           )}
                         >
                           <Icon className="h-3 w-3" strokeWidth={2.5} />
-                          {style.label}
+                          {tm(`mistake.${m.mistakeType}`)}
                         </span>
                         <span className="font-['Uthmanic'] text-lg leading-none truncate">
                           {m.wordText}
@@ -1082,8 +1074,8 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
                           })
                         }
                         className="flex-none h-7 w-7 rounded flex items-center justify-center text-muted-foreground hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
-                        title="إزالة"
-                        aria-label="إزالة"
+                        title={t("remove")}
+                        aria-label={t("remove")}
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
@@ -1106,8 +1098,8 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
               onClick={undoLastOnPage}
               disabled={pendingForPage.length === 0}
               className="h-11 w-11 rounded-xl bg-muted flex items-center justify-center disabled:opacity-30 hover:bg-muted/70 transition-colors active:scale-95"
-              title="تراجع عن الأخير"
-              aria-label="تراجع عن الأخير"
+              title={t("undoLast")}
+              aria-label={t("undoLast")}
             >
               <Undo2 className="h-4 w-4" />
             </button>
@@ -1119,7 +1111,7 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
               <span className="min-w-[1.5rem] h-5 rounded-full bg-red-500 text-white text-xs font-bold inline-flex items-center justify-center px-1 tabular-nums">
                 {pendingTotal}
               </span>
-              {showReview ? "إخفاء" : "مراجعة"}
+              {showReview ? t("hideReview") : t("showReview")}
             </button>
           </>
         )}
@@ -1137,12 +1129,12 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
           {assessMushaf.isPending ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
-              <span>جاري الحفظ...</span>
+              <span>{t("saving")}</span>
             </>
           ) : pendingTotal > 0 ? (
             <>
               <Check className="h-4 w-4" />
-              حفظ التسميع
+              {t("save")}
               <span className="opacity-75 font-normal text-xs tabular-nums">
                 ({pendingTotal})
               </span>
@@ -1150,7 +1142,7 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
           ) : (
             <>
               <Check className="h-4 w-4" />
-              اضغط مطولاً على كلمة لتحديد خطأ
+              {t("hint")}
             </>
           )}
         </button>
@@ -1160,7 +1152,7 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
       {showNav && (
         <div className="absolute inset-0 z-40 flex flex-col bg-background">
           <div className="flex-none flex items-center justify-between px-4 py-3 border-b bg-card shadow-sm">
-            <h2 className="font-bold text-lg">الانتقال إلى</h2>
+            <h2 className="font-bold text-lg">{t("goToTitle")}</h2>
             <button
               onClick={() => {
                 setShowNav(false);
@@ -1168,7 +1160,7 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
                 setPageInputVal("");
               }}
               className="h-9 w-9 rounded-lg bg-muted flex items-center justify-center hover:bg-muted/70 transition-colors"
-              aria-label="إغلاق"
+              aria-label={tm("close")}
             >
               <X className="h-5 w-5" />
             </button>
@@ -1176,7 +1168,7 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
 
           <div className="flex-none px-4 py-3 border-b bg-muted/20">
             <p className="text-xs text-muted-foreground mb-2 font-medium">
-              الانتقال المباشر للصفحة (1 – 604)
+              {t("goToPage")}
             </p>
             <div className="flex gap-2">
               <Input
@@ -1185,7 +1177,7 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
                 max={604}
                 value={pageInputVal}
                 onChange={(e) => setPageInputVal(e.target.value)}
-                placeholder="رقم الصفحة..."
+                placeholder={t("pageNumber")}
                 className="flex-1 h-11 text-center text-lg font-bold"
                 onKeyDown={(e) => {
                   if (e.key === "Enter") jumpToPage(pageInputVal);
@@ -1206,7 +1198,7 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
                     ? "bg-primary text-primary-foreground hover:bg-primary/90 active:scale-95"
                     : "bg-muted text-muted-foreground opacity-50 cursor-not-allowed",
                 )}
-                aria-label="انتقال"
+                aria-label={tm("go")}
               >
                 <Check className="h-5 w-5" />
               </button>
@@ -1217,7 +1209,7 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
             <div className="relative">
               <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
               <Input
-                placeholder="ابحث في السور..."
+                placeholder={t("searchSurahs")}
                 value={navSearch}
                 onChange={(e) => setNavSearch(e.target.value)}
                 className="h-10 pr-9"
@@ -1233,7 +1225,7 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
               </div>
             ) : filteredSurahs.length === 0 ? (
               <div className="flex items-center justify-center p-8 text-sm text-muted-foreground">
-                لا توجد نتائج
+                {t("noResults")}
               </div>
             ) : (
               <div className="divide-y">

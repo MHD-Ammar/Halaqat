@@ -26,8 +26,6 @@ import { Brain, Headphones, Pen, type LucideIcon } from "lucide-react";
  */
 export interface MistakeStyle {
   type: MistakeType;
-  /** Short Arabic label used inside the radial picker and chips. */
-  label: string;
   /** Lucide icon component shown in the picker and chips. */
   icon: LucideIcon;
 
@@ -58,7 +56,6 @@ export interface MistakeStyle {
 export const MISTAKE_STYLES: Record<MistakeType, MistakeStyle> = {
   [MistakeType.MEMORIZATION]: {
     type: MistakeType.MEMORIZATION,
-    label: "حفظ",
     icon: Brain,
     hex: "#ef4444",
     bgSolid: "bg-red-500",
@@ -70,7 +67,6 @@ export const MISTAKE_STYLES: Record<MistakeType, MistakeStyle> = {
   },
   [MistakeType.TAJWEED]: {
     type: MistakeType.TAJWEED,
-    label: "تجويد",
     icon: Headphones,
     hex: "#f59e0b",
     bgSolid: "bg-amber-500",
@@ -82,7 +78,6 @@ export const MISTAKE_STYLES: Record<MistakeType, MistakeStyle> = {
   },
   [MistakeType.TASHKEEL]: {
     type: MistakeType.TASHKEEL,
-    label: "تشكيل",
     icon: Pen,
     hex: "#3b82f6",
     bgSolid: "bg-blue-500",

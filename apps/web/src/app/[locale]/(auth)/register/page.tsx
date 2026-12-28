@@ -123,7 +123,7 @@ export default function RegisterPage() {
               id="fullName"
               type="text"
               autoComplete="name"
-              placeholder="Ahmad Muhammad"
+              placeholder={t("namePlaceholder")}
               disabled={isLoading}
               {...register("fullName")}
             />

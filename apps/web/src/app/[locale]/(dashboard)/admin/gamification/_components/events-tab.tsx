@@ -117,14 +117,14 @@ export function EventsTab() {
 
       if (editingEvent) {
         await updateEvent.mutateAsync({ id: editingEvent.id, dto });
-        toast({ title: t("toast.updated") || "تم تحديث الفعالية بنجاح" });
+        toast({ title: t("toast.updated") });
       } else {
         await createEvent.mutateAsync(dto);
-        toast({ title: t("toast.created") || "تم إنشاء الفعالية بنجاح" });
+        toast({ title: t("toast.created") });
       }
       setIsDialogOpen(false);
     } catch {
-      toast({ title: t("toast.operationFailed") || "فشلت العملية", variant: "destructive" });
+      toast({ title: t("toast.operationFailed"), variant: "destructive" });
     }
   };
 
@@ -132,26 +132,26 @@ export function EventsTab() {
     if (!eventToDelete) return;
     try {
       await deleteEvent.mutateAsync(eventToDelete);
-      toast({ title: t("toast.deleted") || "تم حذف الفعالية" });
+      toast({ title: t("toast.deleted") });
       setDeleteDialogOpen(false);
       setEventToDelete(null);
     } catch {
-      toast({ title: t("toast.deleteFailed") || "فشل حذف الفعالية", variant: "destructive" });
+      toast({ title: t("toast.deleteFailed"), variant: "destructive" });
     }
   };
 
   const columns = [
     {
-      header: t("columns.icon") || "الأيقونة",
+      header: t("columns.icon"),
       cell: (row: SeasonalEvent) => <span className="text-2xl">{row.icon}</span>,
     },
     {
-      header: t("columns.name") || "الاسم",
+      header: t("columns.name"),
       accessorFn: (row: SeasonalEvent) => row.nameAr,
       className: "font-medium",
     },
     {
-      header: t("columns.multiplier") || "المضاعف",
+      header: t("columns.multiplier"),
       cell: (row: SeasonalEvent) => (
         <Badge variant="secondary" className="flex items-center gap-1">
           <Zap className="h-3 w-3 fill-amber-500 text-amber-500" />
@@ -169,7 +169,7 @@ export function EventsTab() {
       ),
     },
     {
-      header: t("columns.status") || "الحالة",
+      header: t("columns.status"),
       cell: (row: SeasonalEvent) => {
         const now = new Date();
         const start = new Date(row.startsAt);
@@ -178,13 +178,13 @@ export function EventsTab() {
         
         return (
           <Badge variant={isCurrent ? "default" : "secondary"}>
-            {isCurrent ? (t("status.active") || "نشط") : (t("status.inactive") || "غير نشط")}
+            {isCurrent ? t("status.active") : t("status.inactive")}
           </Badge>
         );
       },
     },
     {
-      header: t("columns.actions") || "إجراءات",
+      header: t("columns.actions"),
       className: "w-[120px] text-right",
       cell: (row: SeasonalEvent) => (
         <div className="flex items-center justify-end gap-2">
@@ -214,9 +214,9 @@ export function EventsTab() {
   return (
     <div className="space-y-4">
       <div className="flex justify-between items-center">
-        <h2 className="text-xl font-semibold tracking-tight">{t("title") || "الفعاليات الموسمية"}</h2>
+        <h2 className="text-xl font-semibold tracking-tight">{t("title")}</h2>
         <Button onClick={handleOpenCreate} className="flex items-center gap-2">
-          <Plus className="h-4 w-4" /> {t("createBtn") || "إنشاء فعالية"}
+          <Plus className="h-4 w-4" /> {t("createBtn")}
         </Button>
       </div>
 
@@ -225,15 +225,15 @@ export function EventsTab() {
         columns={columns}
         isLoading={isLoading}
         emptyState={{
-          title: t("emptyState.title") || "لا توجد فعاليات مسجلة",
-          description: t("emptyState.description") || "ابدأ بإنشاء فعالية موسمية جديدة لإعطاء الطلاب حوافز إضافية.",
+          title: t("emptyState.title"),
+          description: t("emptyState.description"),
         }}
       />
 
       <GenericDialog
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
-        title={editingEvent ? (t("editTitle") || "تعديل الفعالية") : (t("createTitle") || "إنشاء فعالية")}
+        title={editingEvent ? t("editTitle") : t("createTitle")}
       >
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -243,7 +243,7 @@ export function EventsTab() {
                 name="name"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>{t("form.nameEn") || "Name (En)"}</FormLabel>
+                    <FormLabel>{t("form.nameEn")}</FormLabel>
                     <FormControl>
                       <Input placeholder="Ramadan Event" {...field} />
                     </FormControl>
@@ -256,9 +256,9 @@ export function EventsTab() {
                 name="nameAr"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>{t("form.nameAr") || "الاسم (بالعربي)"}</FormLabel>
+                    <FormLabel>{t("form.nameAr")}</FormLabel>
                     <FormControl>
-                      <Input placeholder="فعالية رمضان" {...field} />
+                      <Input placeholder={t("form.namePlaceholder")} {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -271,9 +271,9 @@ export function EventsTab() {
               name="descriptionAr"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{t("form.descriptionAr") || "الوصف (بالعربي)"}</FormLabel>
+                  <FormLabel>{t("form.descriptionAr")}</FormLabel>
                   <FormControl>
-                    <Input placeholder="وصف الفعالية..." {...field} value={field.value || ""} />
+                    <Input placeholder={t("form.descriptionPlaceholder")} {...field} value={field.value || ""} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -286,7 +286,7 @@ export function EventsTab() {
                 name="startsAt"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>{t("form.startsAt") || "تاريخ البدء"}</FormLabel>
+                    <FormLabel>{t("form.startsAt")}</FormLabel>
                     <FormControl>
                       <Input type="date" {...field} />
                     </FormControl>
@@ -299,7 +299,7 @@ export function EventsTab() {
                 name="endsAt"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>{t("form.endsAt") || "تاريخ الانتهاء"}</FormLabel>
+                    <FormLabel>{t("form.endsAt")}</FormLabel>
                     <FormControl>
                       <Input type="date" {...field} />
                     </FormControl>
@@ -315,7 +315,7 @@ export function EventsTab() {
                 name="xpMultiplier"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>{t("form.multiplier") || "مضاعف النقاط"}</FormLabel>
+                    <FormLabel>{t("form.multiplier")}</FormLabel>
                     <FormControl>
                       <Input 
                         type="number" 
@@ -333,7 +333,7 @@ export function EventsTab() {
                 name="icon"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>{t("form.icon") || "الأيقونة"}</FormLabel>
+                    <FormLabel>{t("form.icon")}</FormLabel>
                     <FormControl>
                       <Input placeholder="🎉" {...field} />
                     </FormControl>
@@ -346,7 +346,7 @@ export function EventsTab() {
                 name="themeColor"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>{t("form.themeColor") || "اللون"}</FormLabel>
+                    <FormLabel>{t("form.themeColor")}</FormLabel>
                     <FormControl>
                       <Input placeholder="amber" {...field} />
                     </FormControl>
@@ -362,9 +362,9 @@ export function EventsTab() {
               render={({ field }) => (
                 <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
                   <div className="space-y-0.5">
-                    <FormLabel className="text-base">{t("form.activeStatus") || "الحالة"}</FormLabel>
+                    <FormLabel className="text-base">{t("form.activeStatus")}</FormLabel>
                     <FormDescription>
-                      {t("form.activeDesc") || "تفعيل الفعالية في الوقت المحدد"}
+                      {t("form.activeDesc")}
                     </FormDescription>
                   </div>
                   <FormControl>
@@ -379,10 +379,10 @@ export function EventsTab() {
 
             <div className="flex justify-end gap-2 pt-4">
               <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
-                {t("form.cancel") || "إلغاء"}
+                {t("form.cancel")}
               </Button>
               <Button type="submit" disabled={createEvent.isPending || updateEvent.isPending}>
-                {editingEvent ? (t("form.save") || "حفظ") : (t("form.create") || "إنشاء")}
+                {editingEvent ? t("form.save") : t("form.create")}
               </Button>
             </div>
           </form>
@@ -392,8 +392,8 @@ export function EventsTab() {
       <ConfirmationDialog
         open={deleteDialogOpen}
         onOpenChange={setDeleteDialogOpen}
-        title={t("delete.title") || "حذف الفعالية"}
-        description={t("delete.description") || "هل أنت متأكد من حذف هذه الفعالية؟ لا يمكن التراجع عن هذا الإجراء."}
+        title={t("delete.title")}
+        description={t("delete.description")}
         onConfirm={handleDelete}
         isPending={deleteEvent.isPending}
       />
