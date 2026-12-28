@@ -2,14 +2,14 @@
  * Student Portal Layout
  *
  * Isolated layout for students — no sidebar, full-width with a gamified HUD.
- * Shows student avatar, name, XP, and level in a sticky top bar.
+ * Shows the student's name, level and store balance in a sticky top bar.
  */
 
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
 import Cookies from "js-cookie";
-import { LogOut, Rocket, Shield, Star, Trophy } from "lucide-react";
+import { Coins, LogOut, Rocket, Shield, Trophy } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { ReactNode, useCallback, useEffect, useState } from "react";
 
@@ -49,7 +49,7 @@ export default function StudentPortalLayout({
   const { data: profile, isLoading } = useUserProfile();
   const studentProfile = profile as unknown as StudentProfile | undefined;
 
-  // The dashboard gives the freshest XP and level for the top bar
+  // The dashboard gives the freshest balance and level for the top bar
   const { data: dashboardData } = useStudentDashboard();
 
   // Interaction States
@@ -95,7 +95,8 @@ export default function StudentPortalLayout({
     );
   }
 
-  const currentXp = dashboardData?.totalXp ?? studentProfile?.totalXp ?? 0;
+  // The store balance: what was earned minus what was spent
+  const balance = dashboardData?.totalXp ?? studentProfile?.totalXp ?? 0;
   const currentLevel = dashboardData?.currentLevel ?? studentProfile?.currentLevel ?? 1;
 
   return (
@@ -114,37 +115,32 @@ export default function StudentPortalLayout({
             </div>
             <div className="min-w-0">
               <p className="font-bold text-sm truncate">
-                {studentProfile?.name || "Student"}
+                {studentProfile?.name}
               </p>
               <p className="text-xs text-muted-foreground truncate">
-                @{studentProfile?.username || "..."}
+                <span dir="ltr">@{studentProfile?.username}</span>
               </p>
             </div>
           </button>
 
           {/* Center/Right: HUD Stats */}
           <div className="flex items-center gap-3 md:gap-5">
-            {/* XP */}
-            <button 
-              type="button"
-              onClick={() => setRewardsDialogOpen(true)}
-              className="flex items-center gap-1.5 hover:opacity-80 transition-opacity" 
-              title={t("totalXp")}
+            {/* Store balance */}
+            <Link
+              href="/student-portal/store"
+              className="flex items-center gap-1.5 hover:opacity-80 transition-opacity"
+              title={t("storeBalance")}
+              aria-label={t("storeBalance")}
             >
-              <Star className="w-4 h-4 text-amber-500" />
-              <span className="text-sm font-bold tabular-nums">
-                {currentXp}
-              </span>
-              <span className="text-xs text-muted-foreground hidden sm:inline">
-                XP
-              </span>
-            </button>
+              <Coins className="w-4 h-4 text-attention" />
+              <span className="text-sm font-bold tabular-nums">{balance}</span>
+            </Link>
 
             {/* Level Badge */}
             <button
               type="button"
               onClick={() => setRewardsDialogOpen(true)}
-              className="hidden sm:flex items-center gap-1.5 bg-gradient-to-r from-indigo-500/10 to-purple-500/10 px-2.5 py-1 rounded-full border border-indigo-500/20 hover:opacity-80 transition-opacity"
+              className="flex items-center gap-1.5 bg-gradient-to-r from-indigo-500/10 to-purple-500/10 px-2.5 py-1 rounded-full border border-indigo-500/20 hover:opacity-80 transition-opacity"
               title={t("level")}
             >
               <Shield className="w-4 h-4 text-indigo-500" />
@@ -159,7 +155,7 @@ export default function StudentPortalLayout({
             <Link
               href="/student-portal/achievements"
               className="hidden md:flex items-center gap-1.5 p-2 rounded-full hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
-              title={t("trophyRoom") || "غرفة الجوائز"}
+              title={t("myAchievements")}
             >
               <Trophy className="w-5 h-5 text-yellow-500 hover:scale-110 transition-transform" />
             </Link>
@@ -181,7 +177,7 @@ export default function StudentPortalLayout({
       <Sheet open={profileSheetOpen} onOpenChange={setProfileSheetOpen}>
         <SheetContent side="right" className="w-[300px] sm:w-[400px]">
           <SheetHeader className="mb-6">
-            <SheetTitle>ملفي الشخصي</SheetTitle>
+            <SheetTitle>{t("myProfile")}</SheetTitle>
           </SheetHeader>
           
           <div className="flex flex-col gap-8">
@@ -191,20 +187,20 @@ export default function StudentPortalLayout({
               </div>
               <div>
                 <p className="font-bold text-lg">{studentProfile?.name}</p>
-                <p className="text-sm text-muted-foreground">@{studentProfile?.username}</p>
+                <p className="text-sm text-muted-foreground" dir="ltr">@{studentProfile?.username}</p>
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div className="rounded-xl bg-card border p-4 flex flex-col items-center justify-center gap-2">
-                <Star className="w-6 h-6 text-amber-500" />
-                <span className="font-bold text-lg">{currentXp}</span>
-                <span className="text-xs text-muted-foreground">نقاط الخبرة</span>
+                <Coins className="w-6 h-6 text-attention" />
+                <span className="font-bold text-lg">{balance}</span>
+                <span className="text-xs text-muted-foreground">{t("storeBalance")}</span>
               </div>
               <div className="rounded-xl bg-card border p-4 flex flex-col items-center justify-center gap-2">
                 <Shield className="w-6 h-6 text-indigo-500" />
                 <span className="font-bold text-lg">{currentLevel}</span>
-                <span className="text-xs text-muted-foreground">المستوى</span>
+                <span className="text-xs text-muted-foreground">{t("level")}</span>
               </div>
             </div>
 
@@ -230,11 +226,9 @@ export default function StudentPortalLayout({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Trophy className="w-5 h-5 text-yellow-500" />
-              صناديق الجوائز
+              {t("rewardChests")}
             </DialogTitle>
-            <DialogDescription>
-              اجمع نقاط الخبرة (XP) لفتح هذه الصناديق والحصول على جوائز رائعة.
-            </DialogDescription>
+            <DialogDescription>{t("rewardChestsDesc")}</DialogDescription>
           </DialogHeader>
           <div className="py-4">
             <RewardChests />

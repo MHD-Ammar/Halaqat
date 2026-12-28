@@ -1,12 +1,14 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Cairo } from "next/font/google";
 import { notFound } from "next/navigation";
+import Script from "next/script";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
 import "../globals.css";
 
 import { LocalePersistence } from "@/components/locale-persistence";
+import { PwaSetup } from "@/components/pwa/pwa-setup";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { routing } from "@/i18n/routing";
@@ -49,9 +51,11 @@ export const metadata: Metadata = {
   ],
   authors: [{ name: "Halaqat Team" }],
   icons: {
-    icon: "/halaqat-logo.png",
-    apple: "/halaqat-logo.png",
+    icon: "/icons/icon-192x192.png",
+    apple: "/icons/apple-touch-icon.png",
   },
+  // Installed on an iPhone home screen, it opens full screen with this name
+  appleWebApp: { capable: true, title: "حلقات", statusBarStyle: "default" },
 };
 
 /**
@@ -109,6 +113,10 @@ export default async function LocaleLayout({
   return (
     <html lang={locale} dir={dir} suppressHydrationWarning>
       <body className={`${fontClass} antialiased`} suppressHydrationWarning>
+        {/* Chrome offers the install once, maybe before React loads: keep it for the install button */}
+        <Script id="install-offer" strategy="beforeInteractive">
+          {`window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__halaqatInstallOffer=e;});`}
+        </Script>
         <NextIntlClientProvider messages={messages}>
           <LocalePersistence />
           <QueryProvider>
@@ -116,6 +124,7 @@ export default async function LocaleLayout({
           </QueryProvider>
           {/* Inside the provider: the toaster reads its label from the translations */}
           <Toaster />
+          <PwaSetup />
         </NextIntlClientProvider>
       </body>
     </html>

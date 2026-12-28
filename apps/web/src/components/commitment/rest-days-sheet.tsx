@@ -14,13 +14,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useToast } from "@/hooks/use-toast";
-import { type RestDays, useAddRestDays, useRemoveRestDays, useRestDays } from "@/hooks/use-week";
+import { type CircleRestDays, type RestDays, useAddRestDays, useRemoveRestDays, useRestDays } from "@/hooks/use-week";
 import { formatDate } from "@/lib/utils";
-
-/** Today on this device, as YYYY-MM-DD */
-function localToday(): string {
-  return new Date().toLocaleDateString("en-CA");
-}
 
 /** "Jan 9" for one day, "Jan 9 to Jan 12" for a run of days */
 export function restRangeText(range: Pick<RestDays, "startDate" | "endDate">, locale: string, to: string): string {
@@ -29,32 +24,39 @@ export function restRangeText(range: Pick<RestDays, "startDate" | "endDate">, lo
   return range.startDate === range.endDate ? start : `${start} ${to} ${formatDate(locale, range.endDate, short)}`;
 }
 
-/** Whether today falls in one of the circle's rest days */
-export function isRestToday(ranges: RestDays[] | undefined): boolean {
-  const today = localToday();
-  return !!ranges?.some((r) => r.startDate <= today && today <= r.endDate);
+/** Whether the mosque's today falls in one of the circle's rest days */
+export function isRestToday(data: CircleRestDays | undefined): boolean {
+  return !!data?.restDays.some((r) => r.startDate <= data.today && data.today <= r.endDate);
+}
+
+/** The message the API sent with a refusal, if any */
+function apiMessage(error: unknown): string | undefined {
+  return (error as { response?: { data?: { message?: string } } }).response?.data?.message;
 }
 
 export function RestDaysSheet({ circleId }: { circleId: string }) {
   const t = useTranslations("RestDays");
   const locale = useLocale();
   const { toast } = useToast();
-  const { data: ranges } = useRestDays(circleId);
+  const { data } = useRestDays(circleId);
+  const ranges = data?.restDays;
   const add = useAddRestDays(circleId);
   const remove = useRemoveRestDays(circleId);
   const [open, setOpen] = useState(false);
-  const [startDate, setStartDate] = useState(localToday);
-  const [endDate, setEndDate] = useState(localToday);
+  // Empty until picked: the mosque's today is the default
+  const [pickedStart, setStartDate] = useState("");
+  const [pickedEnd, setEndDate] = useState("");
+  const startDate = pickedStart || data?.today || "";
+  const endDate = pickedEnd && pickedEnd >= startDate ? pickedEnd : startDate;
   const [reason, setReason] = useState("");
 
   const save = async () => {
     try {
-      await add.mutateAsync({ startDate, endDate: endDate < startDate ? startDate : endDate, reason: reason.trim() || undefined });
+      await add.mutateAsync({ startDate, endDate, reason: reason.trim() || undefined });
       setReason("");
       toast({ title: t("saved") });
     } catch (error) {
-      const message = (error as { response?: { data?: { message?: string } } }).response?.data?.message;
-      toast({ variant: "destructive", title: message ?? t("saveFailed") });
+      toast({ variant: "destructive", title: apiMessage(error) ?? t("saveFailed") });
     }
   };
 
@@ -80,10 +82,7 @@ export function RestDaysSheet({ circleId }: { circleId: string }) {
                 id="rest-from"
                 type="date"
                 value={startDate}
-                onChange={(e) => {
-                  setStartDate(e.target.value);
-                  if (endDate < e.target.value) setEndDate(e.target.value);
-                }}
+                onChange={(e) => setStartDate(e.target.value)}
               />
             </div>
             <div className="space-y-1">
@@ -114,7 +113,12 @@ export function RestDaysSheet({ circleId }: { circleId: string }) {
                   className="h-11 w-11 shrink-0"
                   aria-label={t("remove")}
                   disabled={remove.isPending}
-                  onClick={() => remove.mutate(r.id, { onSuccess: () => toast({ title: t("removed") }) })}
+                  onClick={() =>
+                    remove.mutate(r.id, {
+                      onSuccess: () => toast({ title: t("removed") }),
+                      onError: (error) => toast({ variant: "destructive", title: apiMessage(error) ?? t("removeFailed") }),
+                    })
+                  }
                 >
                   <Trash2 className="h-4 w-4" />
                 </Button>

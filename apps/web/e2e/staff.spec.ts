@@ -98,6 +98,45 @@ test.describe("teacher on a phone", () => {
     await shot(page, "23-teacher-scan-cards");
     expect(problems).toEqual([]);
   });
+
+  test("declares a rest day for the circle", async ({ page }) => {
+    const problems = watchForErrors(page);
+    await staffLogin(page, "teacher@halaqat.test");
+    await page.goto("/ar/my-circle");
+    await page.getByRole("button", { name: ar.RestDays.open }).click();
+    await expect(page.getByText(ar.RestDays.title)).toBeVisible();
+    // Tomorrow, so today's session in the other checks isn't a rest day
+    const tomorrow = new Date(Date.now() + 86_400_000).toLocaleDateString("en-CA");
+    await page.locator("#rest-from").fill(tomorrow);
+    await page.locator("#rest-to").fill(tomorrow);
+    await page.getByPlaceholder(ar.RestDays.reason).fill("امتحانات المدرسة");
+    await page.getByRole("button", { name: ar.RestDays.add }).click();
+    await expect(page.getByText("امتحانات المدرسة")).toBeVisible();
+    await shot(page, "24-teacher-rest-days");
+    // Take it back so the demo stays as it was
+    await page.getByRole("button", { name: ar.RestDays.remove }).first().click();
+    await expect(page.getByText(ar.RestDays.none)).toBeVisible();
+    expect(problems).toEqual([]);
+  });
+
+  test.describe("on an iPhone", () => {
+    test.use({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1" });
+
+    test("is shown how to add the app to the home screen", async ({ page, request }) => {
+      const problems = watchForErrors(page);
+      // The app installs with an Arabic, right-to-left manifest and its icons
+      const manifest = await (await request.get("/manifest.webmanifest")).json();
+      expect(manifest).toMatchObject({ name: "حلقات", dir: "rtl", display: "standalone" });
+      expect((await request.get(manifest.icons[1].src)).ok()).toBe(true);
+
+      await staffLogin(page, "teacher@halaqat.test");
+      await page.goto("/ar/my-circle");
+      await page.getByRole("button", { name: ar.InstallApp.howTo }).click();
+      await expect(page.getByText(ar.InstallApp.guideTitle)).toBeVisible();
+      await shot(page, "25-install-on-iphone");
+      expect(problems).toEqual([]);
+    });
+  });
 });
 
 test("a supervisor reads the plan without an edit button", async ({ page }) => {

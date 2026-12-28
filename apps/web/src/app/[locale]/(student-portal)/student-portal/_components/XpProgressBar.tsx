@@ -8,7 +8,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 interface XpProgressBarProps {
-  totalXp: number;
+  /** Everything earned: the level follows it */
+  earnedXp: number;
   currentLevel: number;
   currentLevelXp: number;
   nextLevelXp: number;
@@ -21,7 +22,7 @@ const toArabic = (num: number) => {
 };
 
 export function XpProgressBar({
-  totalXp,
+  earnedXp,
   currentLevel,
   nextLevelXp,
   xpProgress,
@@ -122,7 +123,7 @@ export function XpProgressBar({
                 <span>{c("max")}</span>
               ) : (
                 <span dir="ltr" className="inline-block">
-                  {toArabic(totalXp)} / {toArabic(nextLevelXp)} XP
+                  {toArabic(earnedXp)} / {toArabic(nextLevelXp)} XP
                 </span>
               )}
             </div>

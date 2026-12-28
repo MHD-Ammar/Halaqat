@@ -17,15 +17,25 @@ test("a student signs in and sees their next lesson and review at home", async (
   await page.locator("#password").fill(credentials.password);
   await page.locator('button[type="submit"]').click();
   await page.waitForURL(/student-portal/);
-  await expect(page.getByText(ar.Plan.myTitle)).toBeVisible();
+  // Three cards at most: today's wird with the week, then the stability map
+  await expect(page.getByText(ar.Week.todayTitle)).toBeVisible();
+  await expect(page.getByText(ar.Week.title)).toBeVisible();
   // A welcome window may open over the home page
   await page.keyboard.press("Escape");
-  await shot(page, "40-student-home-plan");
+  await shot(page, "40-student-home");
 
   // The stability map: Juz' Amma has memorized pages in the demo
   await expect(page.getByText(ar.MemoryMap.title)).toBeVisible();
   await page.getByRole("button", { name: /^الجزء 30:/ }).click();
   await expect(page.getByText(ar.MemoryMap.juzTitle.replace("{juz}", "30"))).toBeVisible();
   await shot(page, "41-student-memory-juz");
+  await page.keyboard.press("Escape");
+
+  // Everything else is one tap away, on "My achievements"
+  await page.goto("/ar/student-portal/achievements");
+  await expect(page.getByRole("heading", { name: ar.StudentPortal.myAchievements })).toBeVisible();
+  await expect(page.getByText(ar.StudentPortal.storeBalance).first()).toBeVisible();
+  await expect(page.getByText(ar.Week.comebacks)).toBeVisible();
+  await shot(page, "42-student-achievements");
   expect(problems).toEqual([]);
 });

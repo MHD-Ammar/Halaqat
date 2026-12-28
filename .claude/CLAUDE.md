@@ -19,7 +19,8 @@ pnpm + Turbo monorepo. Read this file first; it saves a scan of the code.
   `sessions` (attendance, `session-access.ts`), `progress` (recitations),
   `mushaf` (word mistakes), `plans` (memorization plan), `parent-access`
   (parents' link and report), `exams`, `points`, `gamification`, `quests`,
-  `student-portal`, `notifications`, `analytics`, `curriculum`.
+  `student-portal`, `commitment` (weekly commitment, comebacks, rest days),
+  `notifications`, `analytics`, `curriculum`.
   Pure rules sit next to their module (`*-rules.ts`, `plan-schedule.ts`,
   `import-rows.ts`) and have unit tests in `apps/api/test/unit`.
 - `apps/web`: Next.js 15 + next-intl (`messages/ar.json`, `en.json`), port 3000.

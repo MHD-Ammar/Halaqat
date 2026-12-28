@@ -25,6 +25,7 @@ import { QrAttendanceScanner } from "@/components/attendance/qr-attendance-scann
 import { CircleSwitcher } from "@/components/circle-switcher";
 import { isRestToday, RestDaysSheet } from "@/components/commitment/rest-days-sheet";
 import { PlanLines } from "@/components/plans/plan-lines";
+import { InstallAppCard } from "@/components/pwa/install-app-card";
 import { StudentActionSheet } from "@/components/student-action-sheet";
 import { Button } from "@/components/ui/button";
 import {
@@ -360,8 +361,10 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      <InstallAppCard className="mb-4" />
+
       {isRestToday(restDays) && (
-        <div className="mb-4 flex items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm font-medium text-sky-800 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-300">
+        <div className="mb-4 flex items-center gap-2 rounded-lg border border-info/30 bg-info/10 p-3 text-sm font-medium text-info">
           <Coffee className="h-4 w-4 shrink-0" />
           {tRest("todayRest")}
         </div>

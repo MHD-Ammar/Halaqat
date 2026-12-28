@@ -8,6 +8,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useStudentAchievements } from "@/hooks/use-student-achievements";
 
+import { MyProgress } from "../_components/MyProgress";
+
 export default function TrophyRoomPage() {
   const t = useTranslations("StudentPortal");
   const locale = useLocale();
@@ -90,15 +92,17 @@ export default function TrophyRoomPage() {
     <div className="space-y-8 pb-4">
       {/* Header */}
       <div className="flex flex-col gap-2">
-        <h1 className="text-4xl font-black bg-gradient-to-r from-amber-500 to-yellow-600 bg-clip-text text-transparent drop-shadow-sm flex items-center gap-4">
-          {t("trophyRoom")}
-          <span className="text-xl font-bold text-amber-600/80 bg-amber-100/50 dark:bg-amber-900/30 px-4 py-1.5 rounded-full border border-amber-200 dark:border-amber-800 tracking-wider">
-            🏆 {t("achievementsCompleted", { unlocked: unlockedCount, total: totalCount })}
-          </span>
-        </h1>
-        <p className="text-gray-500 dark:text-gray-400">
-          {t("trophyRoomDesc")}
-        </p>
+        <h1 className="text-2xl font-bold">{t("myAchievements")}</h1>
+        <p className="text-muted-foreground">{t("myAchievementsDesc")}</p>
+      </div>
+
+      <MyProgress />
+
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="text-xl font-bold">{t("badgesTitle")}</h2>
+        <span className="rounded-full border border-attention/30 bg-attention/10 px-3 py-1 text-sm font-semibold text-attention">
+          {t("achievementsCompleted", { unlocked: unlockedCount, total: totalCount })}
+        </span>
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">

@@ -671,8 +671,6 @@
     "circle": "Circle",
     "scanQrDescription": "Show this QR code for quick attendance",
     "noData": "No data available yet",
-    "welcomeHero": "Welcome to your adventure, hero! 🚀",
-    "welcomeSubtitle": "Keep your streak going and earn rewards",
     "totalXp": "Total XP",
     "level": "Level",
     "levelLabel": "Level",
@@ -681,7 +679,6 @@
     "xpProgress": "XP Progress",
     "keepItUp": "Keep up the great work!",
     "startTodayQuests": "Start Today's Quests 🚀",
-    "trophyRoom": "Trophy Room",
     "rewardChests": "Reward Chests",
     "opened": "Opened",
     "chest": "Reward Chest",
@@ -742,7 +739,6 @@
     "liveFeedWelcome": "Start your quests to reach the top!",
     "xp": "XP",
     "achievementsCompleted": "{unlocked} / {total} Achievements Completed",
-    "trophyRoomDesc": "Browse the medals and achievements you've earned on your journey.",
     "unlockedAt": "Unlocked: {date}",
     "noAchievementsYet": "No achievements added yet.",
     "rarity_common": "Common",
@@ -785,7 +781,15 @@
       "daysHours": "{days} d {hours} h",
       "hours": "{hours} h",
       "multiplier": "Points × {value}"
-    }
+    },
+    "hello": "Welcome, {name}",
+    "helloNoName": "Welcome",
+    "storeBalance": "Your store balance",
+    "myAchievements": "My achievements",
+    "myAchievementsDesc": "Your level, balance and badges in one place.",
+    "badgesTitle": "Badges",
+    "myProfile": "My profile",
+    "rewardChestsDesc": "Each new level opens a new gift, and you can see what's inside before you open it."
   },
   "Exams": {
     "title": "Exams",
@@ -1333,7 +1337,6 @@
   },
   "Plan": {
     "title": "Memorization plan",
-    "myTitle": "My memorization plan",
     "none": "This student has no memorization plan yet",
     "set": "Set plan",
     "edit": "Edit plan",
@@ -1533,6 +1536,33 @@
     "saved": "Rest days saved",
     "removed": "Rest days removed",
     "saveFailed": "The rest days weren't saved, try again",
-    "todayRest": "Today is a rest day for the circle"
+    "todayRest": "Today is a rest day for the circle",
+    "removeFailed": "The rest days weren't removed, try again"
+  },
+  "Week": {
+    "todayTitle": "Your wird today",
+    "title": "Your commitment this week",
+    "count": "{done} of {goal}",
+    "restWeek": "A week of rest",
+    "noGoal": "Nothing to count this week yet",
+    "cameBack": "You came back, and that's what matters",
+    "daysLabel": "This week's days",
+    "dayKept": "Attended",
+    "dayRest": "Rest",
+    "dayPlanned": "Circle day",
+    "noPlan": "Your teacher hasn't set your plan yet.",
+    "comebacks": "Comebacks",
+    "comebacksHint": "Each time you come back after an absence counts for you"
+  },
+  "InstallApp": {
+    "title": "Install Halaqat on your phone so it opens like an app",
+    "install": "Install the app",
+    "howTo": "How do I install it?",
+    "later": "Later",
+    "guideTitle": "Installing Halaqat on an iPhone",
+    "guideNote": "Once installed, Halaqat opens from your home screen and can send you notifications (iOS 16.4 and later).",
+    "step1": "Open Halaqat in Safari, then tap the Share button at the bottom",
+    "step2": "Choose \"Add to Home Screen\"",
+    "step3": "Tap \"Add\", and the Halaqat icon is on your home screen"
   }
 }
