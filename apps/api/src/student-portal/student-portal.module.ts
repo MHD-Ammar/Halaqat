@@ -12,6 +12,7 @@ import { LeaderboardController } from "./leaderboard.controller";
 import { StudentPortalLeaderboardService } from "./leaderboard.service";
 import { StudentPortalController } from "./student-portal.controller";
 import { StudentPortalService } from "./student-portal.service";
+import { CircleChallengeModule } from "../circle-challenge/circle-challenge.module";
 import { CommitmentModule } from "../commitment/commitment.module";
 import { AchievementService } from "../gamification/achievement.service";
 import { Achievement } from "../gamification/entities/achievement.entity";
@@ -44,6 +45,7 @@ import { Student } from "../students/entities/student.entity";
     PlansModule,
     MemoryModule,
     CommitmentModule,
+    CircleChallengeModule,
   ],
   controllers: [StudentPortalController, LeaderboardController],
   providers: [StudentPortalService, AchievementService, StudentPortalLeaderboardService],

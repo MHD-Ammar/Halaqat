@@ -1564,5 +1564,46 @@
     "step1": "Open Halaqat in Safari, then tap the Share button at the bottom",
     "step2": "Choose \"Add to Home Screen\"",
     "step3": "Tap \"Add\", and the Halaqat icon is on your home screen"
+  },
+  "CircleGoal": {
+    "open": "Circle goal",
+    "title": "A goal for the whole circle",
+    "description": "A goal the circle works on together, with a weekly limit for each student so everyone takes part.",
+    "myTitle": "Your circle's goal",
+    "goal": {
+      "REVIEW_PAGES": "The circle reviews {target} pages together",
+      "NEW_PAGES": "The circle memorizes {target} new pages together",
+      "ATTENDANCE": "The circle attends {target} times together"
+    },
+    "metric": {
+      "REVIEW_PAGES": "Review pages",
+      "NEW_PAGES": "New pages",
+      "ATTENDANCE": "Attendance"
+    },
+    "metricLabel": "What does the circle count?",
+    "targetLabel": "Goal",
+    "capLabel": "Each student per week",
+    "capHint": "Each student's week counts up to this limit, so no one student carries the circle.",
+    "from": "From",
+    "to": "To",
+    "rewardPlaceholder": "The circle's reward if it succeeds (optional), such as a trip together",
+    "save": "Start the goal",
+    "saved": "The circle's goal has started",
+    "saveFailed": "The circle's goal wasn't saved, try again",
+    "progress": "{progress} of {target}",
+    "until": "until {date}",
+    "dates": "{start} to {end}",
+    "capLine": "Each student counts up to {cap} a week",
+    "reward": "Reward: {reward}",
+    "reached": "Your circle reached its goal, well done",
+    "myWeek": "Your part this week: {mine} of {cap}",
+    "remove": "Remove the goal",
+    "removeTitle": "Remove the circle's goal?",
+    "removeDescription": "The goal “{goal}” will be removed and students won't see it.",
+    "removed": "The circle's goal was removed",
+    "pastTitle": "Earlier goals",
+    "pastReached": "Reached",
+    "badgesTitle": "Circle badges",
+    "badgesNone": "When your circle reaches a goal with you, its badge shows here."
   }
 }

@@ -428,7 +428,22 @@ async function seed() {
     console.log("");
 
     // ========================================
-    // 10. Starter defaults (point rules; the store is already seeded above)
+    // 10. A goal for the first circle: review pages together
+    // ========================================
+    // Two weeks back to two weeks ahead, so the demo circle has a running goal
+    // with some progress from the demo history
+    const goalStart = new Date(today.getTime() - 14 * 86400000).toISOString().slice(0, 10);
+    const goalEnd = new Date(today.getTime() + 14 * 86400000).toISOString().slice(0, 10);
+    await dataSource.query(
+      `INSERT INTO "circle_challenge" (id, circle_id, mosque_id, metric, target, weekly_cap, start_date, end_date, reward)
+       VALUES ($1, $2, $3, 'REVIEW_PAGES', 120, 10, $4, $5, $6)
+       ON CONFLICT (id) DO UPDATE SET start_date = EXCLUDED.start_date, end_date = EXCLUDED.end_date, deleted_at = NULL`,
+      ["c2222222-2222-4222-a222-222222222222", circles[0]!.id, MOSQUE_ID, goalStart, goalEnd, "رحلة جماعية إلى الحديقة"],
+    );
+    console.log("   ✓ Circle goal: review 120 pages together\n");
+
+    // ========================================
+    // 11. Starter defaults (point rules; the store is already seeded above)
     // ========================================
     await dataSource.transaction((manager) => applyMosqueDefaults(manager, MOSQUE_ID));
     console.log("   ✓ Mosque starter defaults\n");

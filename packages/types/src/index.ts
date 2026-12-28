@@ -11,6 +11,7 @@ export { Gender, isGender } from "./Gender";
 export { MaterialType, isMaterialType } from "./MaterialType";
 export { AttendanceStatus, attendanceAfterScan, isAttendanceStatus, type ScanAttendanceRow } from "./AttendanceStatus";
 export { SessionStatus, isSessionStatus } from "./SessionStatus";
+export { CircleChallengeMetric, isCircleChallengeMetric, suggestedWeeklyCap } from "./CircleChallengeMetric";
 export { RecitationType, isRecitationType } from "./RecitationType";
 export { RecitationQuality, isRecitationQuality } from "./RecitationQuality";
 export { PointSourceType, isPointSourceType } from "./PointSourceType";

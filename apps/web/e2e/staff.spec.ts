@@ -119,6 +119,18 @@ test.describe("teacher on a phone", () => {
     expect(problems).toEqual([]);
   });
 
+  test("sees the circle's goal and how far the circle is", async ({ page }) => {
+    const problems = watchForErrors(page);
+    await staffLogin(page, "teacher@halaqat.test");
+    await page.goto("/ar/my-circle");
+    await page.getByRole("button", { name: ar.CircleGoal.open }).click();
+    await expect(page.getByText(ar.CircleGoal.title)).toBeVisible();
+    // The demo circle reviews 120 pages together
+    await expect(page.getByText(ar.CircleGoal.goal.REVIEW_PAGES.replace("{target}", "120"))).toBeVisible();
+    await shot(page, "26-teacher-circle-goal");
+    expect(problems).toEqual([]);
+  });
+
   test.describe("on an iPhone", () => {
     test.use({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1" });
 

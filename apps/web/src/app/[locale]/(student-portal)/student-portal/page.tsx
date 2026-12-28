@@ -11,6 +11,7 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
+import { CircleGoalCard } from "@/components/circle-challenge/circle-goal-card";
 import { TodayCard } from "@/components/commitment/today-card";
 import { LeagueResultModal } from "@/components/league-result-modal";
 import { MyMemoryMap } from "@/components/memory/memory-map";
@@ -61,6 +62,7 @@ export default function StudentPortalPage() {
 
       <TodayCard />
       <MyMemoryMap />
+      <CircleGoalCard />
 
       {recitationReward && (
         <RecitationRewardModal

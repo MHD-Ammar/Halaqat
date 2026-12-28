@@ -32,6 +32,7 @@ import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { RolesGuard } from "../auth/guards/roles.guard";
+import { CircleChallengeService } from "../circle-challenge/circle-challenge.service";
 import { CommitmentService } from "../commitment/commitment.service";
 import { StoreService } from "../gamification/store.service";
 import { MemoryService } from "../memory/memory.service";
@@ -52,6 +53,7 @@ export class StudentPortalController {
     private readonly plansService: PlansService,
     private readonly memoryService: MemoryService,
     private readonly commitmentService: CommitmentService,
+    private readonly circleChallengeService: CircleChallengeService,
   ) {}
 
   /**
@@ -253,6 +255,18 @@ export class StudentPortalController {
   @ApiOperation({ summary: "The student's weekly commitment and comebacks" })
   getWeek(@CurrentUser() user: { studentId: string; mosqueId: string }) {
     return this.commitmentService.weekOf(user.studentId, user.mosqueId);
+  }
+
+  /**
+   * GET /student-portal/circle-goal
+   *
+   * The circle's goal running now with its progress and the student's part
+   * this week, and the goals their circle reached with them (their badges).
+   */
+  @Get("circle-goal")
+  @ApiOperation({ summary: "The circle's goal and the student's circle badges" })
+  getCircleGoal(@CurrentUser() user: { studentId: string; mosqueId: string }) {
+    return this.circleChallengeService.forStudent(user.studentId, user.mosqueId);
   }
 
   /**

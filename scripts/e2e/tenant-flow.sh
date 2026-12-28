@@ -436,6 +436,32 @@ $PSQL "update attendance set status='PRESENT' where session_id='00000000-0000-40
  insert into circle_rest_day(circle_id,mosque_id,start_date,end_date) values ('$CA','$MA','$(day -37)','$(day -37)')" >/dev/null
 check "a session missed on a rest day isn't an absence" "$(curl -s $API/student-portal/week -H "$(H $SW)" | jq .comebacks)" 0
 
+# --- Circle challenges: a goal for the whole circle (reference study, part 5) ---
+GOAL=c2222222-2222-4222-a222-222222222222
+check "teacher A sees the demo circle's goal with its progress" "$(curl -s $API/circles/$CA/challenges -H "$(H $TA)" | jq -r "[.challenges[]|select(.id==\"$GOAL\")][0] | \"\(.target)|\(.progress>=0)|\(.weeklyCap)\"")" "120|true|10"
+CH='{"metric":"REVIEW_PAGES","target":50,"weeklyCap":5,"startDate":"'"$TODAY"'","endDate":"'"$(day +20)"'"}'
+check "a second goal in the same days is refused" "$(code -X POST $API/circles/$CA/challenges -H "$(H $TA)" -H "$J" -d "$CH")" 409
+check "teacher2 cannot set a goal for teacher A's circle" "$(code -X POST $API/circles/$CA3/challenges -H "$(H $T2)" -H "$J" -d "$CH")" 403
+check "admin B cannot set a goal for A's circle" "$(code -X POST $API/circles/$CA3/challenges -H "$(H $AB)" -H "$J" -d "$CH")" 404
+check "admin B cannot list A's goals" "$(code $API/circles/$CA/challenges -H "$(H $AB)")" 404
+check "a student cannot set a goal" "$(code -X POST $API/circles/$CA3/challenges -H "$(H $SW)" -H "$J" -d "$CH")" 403
+check "a goal can't end before it starts" "$(code -X POST $API/circles/$CA3/challenges -H "$(H $TA)" -H "$J" -d '{"metric":"NEW_PAGES","target":5,"weeklyCap":1,"startDate":"'"$(day +5)"'","endDate":"'"$TODAY"'"}')" 400
+check "a goal can't last more than 62 days" "$(code -X POST $API/circles/$CA3/challenges -H "$(H $TA)" -H "$J" -d '{"metric":"NEW_PAGES","target":5,"weeklyCap":1,"startDate":"'"$TODAY"'","endDate":"'"$(day +62)"'"}')" 400
+check "a goal can't start in the past" "$(code -X POST $API/circles/$CA3/challenges -H "$(H $TA)" -H "$J" -d '{"metric":"NEW_PAGES","target":5,"weeklyCap":1,"startDate":"'"$(day -3)"'","endDate":"'"$(day +5)"'"}')" 400
+check "a goal needs a known measure" "$(code -X POST $API/circles/$CA3/challenges -H "$(H $TA)" -H "$J" -d '{"metric":"XP","target":5,"weeklyCap":1,"startDate":"'"$TODAY"'","endDate":"'"$(day +5)"'"}')" 400
+G3=$(curl -s -X POST $API/circles/$CA3/challenges -H "$(H $TA)" -H "$J" -d "$CH" | jq -r .id)
+check "teacher A sets a goal for their other circle, in mosque A" "$($PSQL "select mosque_id||'|'||circle_id from circle_challenge where id='$G3'")" "$MA|$CA3"
+check "teacher2 cannot remove it" "$(code -X DELETE $API/circles/$CA3/challenges/$G3 -H "$(H $T2)")" 403
+check "admin B cannot remove it" "$(code -X DELETE $API/circles/$CA3/challenges/$G3 -H "$(H $AB)")" 404
+check "the supervisor removes it" "$(code -X DELETE $API/circles/$CA3/challenges/$G3 -H "$(H $SUP)")" 204
+# The student sees the circle's goal; a goal reached while they took part is their badge
+GOLD=$($PSQL "insert into circle_challenge(circle_id,mosque_id,metric,target,weekly_cap,start_date,end_date) values ('$CA','$MA','ATTENDANCE',1,1,'$(day -40)','$(day -35)') returning id" | head -1)
+CG=$(curl -s $API/student-portal/circle-goal -H "$(H $SW)")
+check "the student sees the circle's goal running now" "$(echo "$CG" | jq -r '"\(.current.id)|\(.current.target)|\(.current.myWeek>=0)"')" "$GOAL|120|true"
+check "a goal the circle reached while the student came is their badge" "$(echo "$CG" | jq "[.badges[]|select(.id==\"$GOLD\")]|length")" 1
+check "mosque B's student sees neither A's goal nor A's badges" "$(curl -s $API/student-portal/circle-goal -H "$(H $SB)" | jq -r "\"\(.current.id // \"none\")|\([.badges[]|select(.id==\"$GOLD\" or .id==\"$GOAL\")]|length)\"")" "none|0"
+check "an ended goal stays as it was" "$(code -X DELETE $API/circles/$CA/challenges/$GOLD -H "$(H $TA)")" 400
+
 # --- How well each page is held (stability map and due review) ---
 check "the recited pages get their stability at once" "$($PSQL "select count(*) from page_memory where student_id='$STA' and page in (10,11) and learned and mosque_id='$MA'")" 2
 MAP=$(curl -s $API/memory/student/$STA -H "$(H $TA)")

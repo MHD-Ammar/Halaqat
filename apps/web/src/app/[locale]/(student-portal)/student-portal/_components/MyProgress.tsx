@@ -9,6 +9,7 @@
 import { Coins, RotateCcw } from "lucide-react";
 import { useTranslations } from "next-intl";
 
+import { CircleBadges } from "@/components/circle-challenge/circle-badges";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useStudentDashboard } from "@/hooks/use-student-portal";
@@ -76,6 +77,7 @@ export function MyProgress() {
         </Card>
       </div>
 
+      <CircleBadges />
       <RewardChests />
       <RecentRecitations recitations={dashboard.recentRecitations} />
       <CircleLiveFeed />

@@ -14,6 +14,7 @@ import { AnalyticsModule } from "./analytics/analytics.module";
 import { AppController } from "./app.controller";
 import { AppService } from "./app.service";
 import { AuthModule } from "./auth/auth.module";
+import { CircleChallengeModule } from "./circle-challenge/circle-challenge.module";
 import { CirclesModule } from "./circles/circles.module";
 import { CommitmentModule } from "./commitment/commitment.module";
 import { RequestIdMiddleware } from "./common/middleware/request-id.middleware";
@@ -70,6 +71,7 @@ import { UsersModule } from "./users/users.module";
     PlansModule,
     MemoryModule,
     CommitmentModule,
+    CircleChallengeModule,
     ParentAccessModule,
     GamificationModule,
     NotificationsModule,

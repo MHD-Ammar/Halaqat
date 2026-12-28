@@ -49,3 +49,15 @@ export function surahTitle(name: string): string {
 export function joinList(items: Array<string | number>, locale: string): string {
   return items.join(locale === "ar" ? "، " : ", ")
 }
+
+/** A calendar day ("YYYY-MM-DD") moved by n days, without time zone drift. */
+export function addDays(day: string, n: number): string {
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/** How many days a range covers, both ends counted ("2027-01-01" to itself is 1). */
+export function daysInRange(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
+}

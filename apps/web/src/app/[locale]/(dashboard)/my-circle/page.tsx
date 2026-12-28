@@ -22,6 +22,7 @@ import { useTranslations, useFormatter } from "next-intl";
 import { useState, useMemo, useCallback, useEffect } from "react";
 
 import { QrAttendanceScanner } from "@/components/attendance/qr-attendance-scanner";
+import { CircleGoalSheet } from "@/components/circle-challenge/circle-goal-sheet";
 import { CircleSwitcher } from "@/components/circle-switcher";
 import { isRestToday, RestDaysSheet } from "@/components/commitment/rest-days-sheet";
 import { PlanLines } from "@/components/plans/plan-lines";
@@ -355,7 +356,8 @@ export default function DashboardPage() {
           </h1>
           <p className="text-muted-foreground">{session?.circle?.name ?? circleName}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <CircleGoalSheet circleId={circleId} />
           <RestDaysSheet circleId={circleId} />
           <CircleSwitcher disabled={hasChanges} value={circleId} />
         </div>

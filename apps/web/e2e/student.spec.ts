@@ -30,6 +30,14 @@ test("a student signs in and sees their next lesson and review at home", async (
   await expect(page.getByText(ar.MemoryMap.juzTitle.replace("{juz}", "30"))).toBeVisible();
   await shot(page, "41-student-memory-juz");
   await page.keyboard.press("Escape");
+  // Let the juz sheet finish closing so it isn't in the next picture
+  await expect(page.getByText(ar.MemoryMap.juzTitle.replace("{juz}", "30"))).toBeHidden();
+
+  // The third card: the goal the whole circle works toward
+  const goal = page.getByText(ar.CircleGoal.myTitle);
+  await goal.scrollIntoViewIfNeeded();
+  await expect(goal).toBeVisible();
+  await shot(page, "43-student-circle-goal");
 
   // Everything else is one tap away, on "My achievements"
   await page.goto("/ar/student-portal/achievements");
