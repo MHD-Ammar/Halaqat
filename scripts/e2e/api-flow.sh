@@ -15,7 +15,7 @@ check "admin login" "$([ -n "$ADMIN" ] && [ "$ADMIN" != null ] && echo ok)" ok
 
 CRED=$(curl -s -X POST $API/students/$STU/generate-credentials -H "authorization: Bearer $ADMIN")
 U=$(echo "$CRED" | jq -r '.username'); PW=$(echo "$CRED" | jq -r '.password')
-check "generate student credentials" "$([ "$U" != null ] && echo ok)" ok
+check "generate student credentials" "$([ -n "$U" ] && [ "$U" != null ] && echo ok)" ok
 
 # Test setup: put the student 10 XP below level 2 (earned and balance), no milestones yet, quest not done today.
 $PSQL "update student set total_xp=90, earned_xp=90, current_level=1 where id='$STU'; delete from student_milestones where student_id='$STU'; delete from quest_completion where student_id='$STU';" >/dev/null
@@ -71,10 +71,13 @@ check "buy DOUBLE_XP item" "$(curl -s -o /dev/null -w '%{http_code}' -X POST $AP
 check "DOUBLE_XP: balance 950 - 10 + 200, earned 950 + 200, level from earned" "$($PSQL "select total_xp||'|'||earned_xp||'|'||current_level from student where id='$STU'")" "1140|1150|5"
 check "DOUBLE_XP level-up unlocks level-5 milestone" "$($PSQL "select count(*) from student_milestones sm join milestone_rewards m on m.id=sm.milestone_id where sm.student_id='$STU' and m.target_level=5")" 1
 check "chosen title kept on level-up" "$($PSQL "select active_title from student where id='$STU'")" my_custom_title
-# Spending XP never lowers the level
-$PSQL "update student set total_xp=1005 where id='$STU'" >/dev/null
-curl -s -o /dev/null -X POST $API/student-portal/store/$DX/purchase -H "authorization: Bearer $STOK"
-check "level not lowered after spending" "$($PSQL "select current_level from student where id='$STU'")" 5
+# Spending never lowers the level: a plain item (no XP back) takes the balance
+# under level 5's threshold while everything earned stays above it
+PLAIN=dddddddd-0000-4000-a000-0000000000e2
+$PSQL "insert into store_item(id,name,name_ar,type,xp_cost,reward_value,mosque_id) select '$PLAIN','Plain','عادي','REAL_WORLD',10,'x',mosque_id from student where id='$STU';
+update student set total_xp=1005 where id='$STU'" >/dev/null
+check "a plain item bought with the balance" "$(curl -s -o /dev/null -w '%{http_code}' -X POST $API/student-portal/store/$PLAIN/purchase -H "authorization: Bearer $STOK")" 201
+check "level not lowered after spending: balance 995, earned and level kept" "$($PSQL "select total_xp||'|'||earned_xp||'|'||current_level from student where id='$STU'")" "995|1150|5"
 $PSQL "update store_item set reward_value='double' where id='$DX'" >/dev/null
 XPD=$($PSQL "select total_xp from student where id='$STU'")
 check "misconfigured DOUBLE_XP item -> 422" "$(curl -s -o /dev/null -w '%{http_code}' -X POST $API/student-portal/store/$DX/purchase -H "authorization: Bearer $STOK")" 422

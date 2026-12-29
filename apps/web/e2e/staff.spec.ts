@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
 
-import { ar, en, DEMO_STUDENT_ID, shot, staffLogin, watchForErrors } from "./helpers";
+import { ar, en, DEMO_STUDENT_ID, RUN, shot, staffLogin, watchForErrors } from "./helpers";
 
 test.describe("admin", () => {
   test("imports a class list pasted from Excel and gets login cards", async ({ page }) => {
     const problems = watchForErrors(page);
+    const name = `طالب من المتصفح ${RUN}`;
     await staffLogin(page, "admin@halaqat.test");
     await page.goto("/ar/students");
     await page.getByRole("button", { name: ar.StudentImport.open }).click();
@@ -12,16 +13,16 @@ test.describe("admin", () => {
     await page.getByRole("option").first().click();
     await page
       .getByPlaceholder(ar.StudentImport.pastePlaceholder)
-      .fill("اسم الطالب\tاسم ولي الأمر\tهاتف ولي الأمر\nطالب من المتصفح\tولي أمره\t0999 333 444");
+      .fill(`اسم الطالب\tاسم ولي الأمر\tهاتف ولي الأمر\n${name}\tولي أمره\t0999 333 444`);
     await page.getByRole("button", { name: ar.StudentImport.readPasted }).click();
-    await expect(page.getByRole("cell", { name: "طالب من المتصفح" })).toBeVisible();
+    await expect(page.getByRole("cell", { name })).toBeVisible();
     await shot(page, "10-admin-import-preview");
     await page.getByRole("button", { name: /أضف/ }).click();
     await expect(page.getByText(ar.StudentImport.passwordsOnce)).toBeVisible();
     await shot(page, "11-admin-import-done");
     await page.getByRole("button", { name: ar.StudentImport.printCards }).click();
     const cards = page.locator("#login-cards");
-    await expect(cards.getByText("طالب من المتصفح")).toBeVisible();
+    await expect(cards.getByText(name)).toBeVisible();
     await expect(cards.locator("img").first()).toBeVisible();
     await shot(page, "11b-admin-login-cards");
     // The close button works (the cards aren't stuck behind the import dialog)
@@ -54,13 +55,16 @@ test.describe("admin", () => {
     await page.goto("/ar/platform/mosque-requests");
     await expect(page.getByText(ar.MosqueRequests.title).first()).toBeVisible();
     await shot(page, "14-owner-mosque-requests");
-    const card = page.locator("div", { hasText: "جامع التجربة" }).filter({ has: page.getByRole("button", { name: ar.MosqueRequests.approve }) }).last();
-    if (await card.count()) {
-      await card.getByRole("button", { name: ar.MosqueRequests.approve }).click();
-      await page.getByRole("alertdialog").getByRole("button", { name: ar.MosqueRequests.approve }).click();
-      await expect(page.getByText(ar.MosqueRequests.approved).first()).toBeVisible();
-      await shot(page, "15-owner-mosque-approved");
-    }
+    // The request the sign-up test sent in this run must be there to approve
+    const card = page
+      .locator("div", { hasText: `جامع التجربة ${RUN}` })
+      .filter({ has: page.getByRole("button", { name: ar.MosqueRequests.approve }) })
+      .last();
+    await expect(card).toBeVisible();
+    await card.getByRole("button", { name: ar.MosqueRequests.approve }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: ar.MosqueRequests.approve }).click();
+    await expect(page.getByText(ar.MosqueRequests.approved).first()).toBeVisible();
+    await shot(page, "15-owner-mosque-approved");
     expect(problems).toEqual([]);
   });
 });
@@ -105,17 +109,22 @@ test.describe("teacher on a phone", () => {
     await page.goto("/ar/my-circle");
     await page.getByRole("button", { name: ar.RestDays.open }).click();
     await expect(page.getByText(ar.RestDays.title)).toBeVisible();
-    // Tomorrow, so today's session in the other checks isn't a rest day
-    const tomorrow = new Date(Date.now() + 86_400_000).toLocaleDateString("en-CA");
+    const reason = `امتحانات المدرسة ${RUN}`;
+    // Tomorrow in the demo mosque's time zone, so today's session in the other checks isn't a rest day
+    const tomorrow = new Date(Date.now() + 86_400_000).toLocaleDateString("en-CA", { timeZone: "Asia/Damascus" });
     await page.locator("#rest-from").fill(tomorrow);
     await page.locator("#rest-to").fill(tomorrow);
-    await page.getByPlaceholder(ar.RestDays.reason).fill("امتحانات المدرسة");
+    await page.getByPlaceholder(ar.RestDays.reason).fill(reason);
     await page.getByRole("button", { name: ar.RestDays.add }).click();
-    await expect(page.getByText("امتحانات المدرسة")).toBeVisible();
+    await expect(page.getByText(reason)).toBeVisible();
     await shot(page, "24-teacher-rest-days");
-    // Take it back so the demo stays as it was
-    await page.getByRole("button", { name: ar.RestDays.remove }).first().click();
-    await expect(page.getByText(ar.RestDays.none)).toBeVisible();
+    // Take back the one this test added, so the demo stays as it was
+    const row = page
+      .locator("div", { hasText: reason })
+      .filter({ has: page.getByRole("button", { name: ar.RestDays.remove }) })
+      .last();
+    await row.getByRole("button", { name: ar.RestDays.remove }).click();
+    await expect(page.getByText(reason)).toBeHidden();
     expect(problems).toEqual([]);
   });
 

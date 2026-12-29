@@ -516,7 +516,9 @@ check "no points kept after the failures" "$($PSQL "select total_points||'|'||(s
 $PSQL "drop trigger e2e_block_xp on student; drop function e2e_block_xp()" >/dev/null
 
 # --- Store, mosque settings, analytics ---
-ITA=$($PSQL "select id from store_item where mosque_id='$MA' limit 1")
+# An item of its own for these checks, so no earlier purchase or setting counts
+ITA=dddddddd-0000-4000-a000-0000000000e3
+$PSQL "insert into store_item(id,name,name_ar,type,xp_cost,reward_value,mosque_id) values ('$ITA','Stock item','قطعة للتجربة','REAL_WORLD',10,'x','$MA')" >/dev/null
 $PSQL "update student set total_xp=100000, current_level=50 where id='$STB'" >/dev/null
 check "student B cannot buy A's store item" "$(code -X POST $API/student-portal/store/$ITA/purchase -H "$(H $SB)")" 404
 # Limited stock: two students buy the last unit at the same time, only one gets it

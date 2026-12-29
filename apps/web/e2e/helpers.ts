@@ -5,6 +5,9 @@ import en from "../messages/en.json";
 
 export { ar, en };
 
+/** Different on every run, so names and emails the tests add never clash with a run before */
+export const RUN = process.env.RUN_ID ?? String(Date.now()).slice(-6);
+
 export const API = process.env.API_URL ?? "http://localhost:3001/api";
 export const PASSWORD = "password123";
 /** A demo student in teacher@'s circle (scripts/e2e uses the same one) */

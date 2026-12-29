@@ -44,10 +44,14 @@ if port_open; then
 elif [ -n "$compose" ] && [ -n "${POSTGRES_USER:-}" ] && { [ "${DB_HOST:-localhost}" = localhost ] || [ "${DB_HOST:-}" = 127.0.0.1 ]; }; then
   $compose up -d postgres
   printf 'Waiting for Postgres'
+  ready=""
   for _ in $(seq 1 60); do
-    if $compose exec -T postgres pg_isready -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" >/dev/null 2>&1; then echo " ready"; break; fi
+    if $compose exec -T postgres pg_isready -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" >/dev/null 2>&1; then ready=1; echo " ready"; break; fi
     printf '.'; sleep 1
   done
+  if [ -z "$ready" ]; then
+    echo; echo "Postgres didn't start within a minute. See: $compose logs postgres"; exit 1
+  fi
 else
   echo "No database at ${DB_HOST:-localhost}:${DB_PORT:-5432}. Start Docker (it runs Postgres from docker-compose.yml"
   echo "using the POSTGRES_* values in .env), or start your own Postgres and set DB_* in .env, then run this again."
@@ -57,7 +61,12 @@ fi
 step "4/5 Shared types and migrations"
 pnpm --filter @halaqat/types build
 cd apps/api
-pnpm typeorm query 'create extension if not exists "uuid-ossp"' >/dev/null
+if ! ext_out=$(pnpm typeorm query 'create extension if not exists "uuid-ossp"' 2>&1); then
+  echo "$ext_out" | tail -5
+  echo "The database step failed (see above). With your own Postgres: create ${DB_NAME:-halaqat_db} first"
+  echo "(createdb ${DB_NAME:-halaqat_db}), check DB_* in .env, and make sure the user may create extensions."
+  exit 1
+fi
 pnpm migration:run
 
 step "5/5 Demo data"

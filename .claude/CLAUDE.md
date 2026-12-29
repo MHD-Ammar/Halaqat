@@ -43,7 +43,8 @@ pnpm + Turbo monorepo. Read this file first; it saves a scan of the code.
 - Browser check: GitHub Actions `browser-check.yml` on pushes to `qa/**`
   branches. Screenshots: the `qa-shots` branch, folder named after the qa/
   branch (`git fetch origin qa-shots`), also the run's artifact for 3 days; locally
-  `pnpm --filter @halaqat/web test:browser` with the API and web running.
+  `pnpm --filter @halaqat/web test:browser` with the API and web running on a
+  `_test` database seeded fresh (the tests change demo data).
 - Seed logins: admin@ (also platform owner), teacher@, teacher2@, examiner@,
   supervisor@ `halaqat.test`, password `password123`. Second mosque
   "مسجد الرحمة": admin2@, teacher3@. Demo parents' links open with `123456`.

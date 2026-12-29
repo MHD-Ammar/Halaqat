@@ -84,6 +84,7 @@ jobs:
           set -a; . ../../.env; set +a
           nohup node dist/main > /tmp/api.log 2>&1 &
           for _ in $(seq 1 60); do curl -s -o /dev/null http://localhost:3001/api && break; sleep 1; done
+          curl -s -o /dev/null http://localhost:3001/api || { echo "The API did not start"; tail -30 /tmp/api.log; exit 1; }
 
       - name: Build and start the web app
         working-directory: apps/web
@@ -91,6 +92,7 @@ jobs:
           pnpm build
           nohup pnpm start -p 3000 > /tmp/web.log 2>&1 &
           for _ in $(seq 1 60); do curl -s -o /dev/null http://localhost:3000/ar/login && break; sleep 1; done
+          curl -s -o /dev/null http://localhost:3000/ar/login || { echo "The web app did not start"; tail -30 /tmp/web.log; exit 1; }
 
       - name: Install the browser
         working-directory: apps/web
@@ -132,7 +134,9 @@ jobs:
     if: always() && github.event_name == 'push' && needs.browser-check.result != 'cancelled'
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # One update of the branch at a time, so two qa/ runs can't overwrite each other
+    # One update of the branch at a time, so two qa/ runs can't overwrite each other.
+    # GitHub keeps one waiting job per group: if three qa/ pushes land together,
+    # the middle one's pictures are skipped; push that branch again to get them.
     concurrency:
       group: qa-shots
       cancel-in-progress: false
@@ -170,9 +174,11 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           base=$(git rev-parse -q --verify HEAD || true)
-          folder="${QA_BRANCH#qa/}"
+          # A slash in the branch name becomes "__" (our branch names never use
+          # it), so every folder is top level and qa/a/b and qa/a-b stay apart
+          folder="${QA_BRANCH#qa/}"; folder="${folder//\//__}"
           # Folders of qa/ branches that were deleted go
-          live=$(git ls-remote --heads origin 'qa/*' | sed 's#.*refs/heads/qa/##')
+          live=$(git ls-remote --heads origin 'qa/*' | sed 's#.*refs/heads/qa/##; s#/#__#g')
           for d in */; do
             d="${d%/}"
             [ -d "$d" ] || continue
