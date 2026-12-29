@@ -29,6 +29,8 @@ describe("studentAlerts", () => {
     expect(studentAlerts({ ...quiet, circleMeets: false }, today)).toEqual([]);
     // Never recited: counted from the day they joined
     expect(studentAlerts({ ...calm, lastRecitation: null, joined: "2027-01-05" }, today)).toEqual([]);
+    // Placed in a circle but not come yet: nothing to count from
+    expect(studentAlerts({ ...calm, lastRecitation: null, joined: null }, today)).toEqual([]);
   });
 
   it("warns when the last three grades fall clearly below the three before", () => {

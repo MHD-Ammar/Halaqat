@@ -20,10 +20,10 @@ export const ERROR_MESSAGES_AR: Record<ErrorCode, string> = {
 /** Sent while the server is behind a proxy it isn't set up for (see main.ts). */
 export const PROXY_NOT_SET_UP = "The server isn't set up yet, please try again later";
 
-/** Message when the login or sign-up limit is reached for a minute. */
 /** A recall aim outside the allowed range (built from RECALL_AIM so the two never drift) */
 export const RECALL_AIM_MESSAGE = `The recall aim is a whole number from ${RECALL_AIM.min} to ${RECALL_AIM.max}`;
 
+/** Message when the login or sign-up limit is reached for a minute. */
 export const TOO_MANY_ATTEMPTS = "Too many attempts, please wait a minute and try again";
 
 /**
@@ -95,7 +95,7 @@ export const KNOWN_MESSAGES_AR: Readonly<Record<string, string>> = {
   "Mistakes marked in an exam stay with the exam": "الأخطاء المسجّلة في اختبار تبقى مع الاختبار",
   "juz must be between 1 and 30": "رقم الجزء يجب أن يكون بين ١ و٣٠",
   "A mistake's word doesn't match its surah, ayah and position": "موضع الكلمة لا يطابق السورة والآية والترتيب",
-  "A word can have one mistake in a question": "للكلمة خطأ واحد في السؤال",
+  "A word can have one mistake in an exam": "للكلمة خطأ واحد في الاختبار",
   "Email already registered": "البريد الإلكتروني مسجّل مسبقاً",
   "Email already in use": "البريد الإلكتروني مستخدم مسبقاً",
   "Current password is incorrect": "كلمة المرور الحالية غير صحيحة",

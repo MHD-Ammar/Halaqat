@@ -1,4 +1,4 @@
-import { addDays, weekdayOf, weekStartOf } from "../common/utils/mosque-day";
+import { addDays, daysBetween, weekdayOf, weekStartOf } from "../common/utils/mosque-day";
 
 /**
  * The weekly commitment (ADR 0002, reference study part 4): no streak that
@@ -60,6 +60,25 @@ export function goalWeekdays(studyDays: number[] | null, circleDays: number[]): 
   if (circleDays.length === 0) return new Set(studyDays ?? []);
   if (!studyDays) return new Set(circleDays);
   return new Set(studyDays.filter((d) => circleDays.includes(d)));
+}
+
+/**
+ * The weekdays a circle meets, from the days of its recent sessions. A weekday
+ * counts when the circle met on it in two weeks or more, or met on it once in
+ * the last week (it may be a new meeting day, or the circle is new). So a
+ * one-off make-up session stops counting once its weekday comes round again
+ * with no session, and doesn't add a goal day for a month.
+ */
+export function circleWeekdays(sessionDays: readonly string[], today: string): number[] {
+  const datesByDay = new Map<number, string[]>();
+  for (const day of new Set(sessionDays)) {
+    const dow = weekdayOf(day);
+    datesByDay.set(dow, [...(datesByDay.get(dow) ?? []), day]);
+  }
+  return [...datesByDay.entries()]
+    .filter(([, dates]) => dates.length >= 2 || daysBetween(dates[0]!, today) <= 7)
+    .map(([dow]) => dow)
+    .sort((a, b) => a - b);
 }
 
 /** Whether a day falls in one of the rest ranges. */

@@ -6,7 +6,7 @@
 
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 
-import type { WeekDay } from "../commitment/commitment-rules";
+import type { WeekCommitment } from "../commitment/commitment-rules";
 import { SOON_FROM, STABLE_FROM } from "../memory/page-memory-rules";
 
 /** Wrong codes in a row before the link locks for a while */
@@ -135,20 +135,22 @@ export interface ParentWeekWord {
 export function parentWeekWord(input: {
   juz: readonly JuzHeld[];
   newPagesThisWeek: number;
-  /** The week's days from the weekly commitment */
-  days: readonly WeekDay[];
+  /** The student's weekly commitment, the same one the student sees */
+  week: Pick<WeekCommitment, "goal" | "done" | "days">;
   /** The mosque's today */
   today: string;
 }): ParentWeekWord {
-  const planned = input.days.filter((d) => d.planned);
-  const kept = planned.filter((d) => d.kept).length;
+  const { goal, done: kept, days } = input.week;
   const memorized = input.juz.filter((j): j is JuzHeld & { score: number } => j.score !== null);
   const held = memorized
     .filter((j) => j.score >= STABLE_FROM && j.learnedPages * 2 >= j.totalPages)
     .sort((a, b) => b.score - a.score || a.juz - b.juz)[0];
   const weakest = [...memorized].sort((a, b) => a.score - b.score || a.juz - b.juz)[0];
-  // Today's session may still come, so only a day already past counts as missed
-  const missed = planned.some((d) => d.date < input.today && !d.kept);
+  // Today's session may still come, so only days already past count; a past
+  // make-up day kept outside the plan makes up for a missed goal day
+  const pastGoalDays = days.filter((d) => d.planned && d.date < input.today).length;
+  const keptBefore = days.filter((d) => d.kept && d.date < input.today).length;
+  const missed = keptBefore < pastGoalDays;
 
   const strength: ParentStrength | null = held
     ? { kind: "HELD_JUZ", juz: held.juz }
@@ -163,5 +165,5 @@ export function parentWeekWord(input: {
         ? { kind: "COME_MORE" }
         : { kind: "KEEP_GOING" };
 
-  return { kept, goal: planned.length, rest: planned.length === 0 && input.days.some((d) => d.rest), strength, step };
+  return { kept, goal, rest: goal === 0 && days.some((d) => d.rest), strength, step };
 }

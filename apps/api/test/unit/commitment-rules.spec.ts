@@ -1,4 +1,4 @@
-import { countComebacks, goalWeekdays, isRestDay, weekCommitment } from "../../src/commitment/commitment-rules";
+import { circleWeekdays, countComebacks, goalWeekdays, isRestDay, weekCommitment } from "../../src/commitment/commitment-rules";
 
 // 2026-12-26 is a Saturday
 const SAT = "2026-12-26";
@@ -93,5 +93,20 @@ describe("countComebacks", () => {
   it("has none without an absence, or while still away", () => {
     expect(countComebacks([mark("2026-12-01", true), mark("2026-12-02", true)])).toEqual({ count: 0, lastDate: null });
     expect(countComebacks([mark("2026-12-01", false)])).toEqual({ count: 0, lastDate: null });
+  });
+});
+
+describe("circleWeekdays", () => {
+  // 2027-01-02 is a Saturday (6), 2027-01-04 a Monday (1), 2027-01-07 a Thursday (4)
+  it("drops a one-off make-up day once its weekday has come round with no session", () => {
+    const days = ["2027-01-02", "2027-01-04", "2027-01-07", "2027-01-09", "2027-01-11"];
+    expect(circleWeekdays(days, "2027-01-14")).toEqual([1, 4, 6]); // Thursday the 14th: may still meet today
+    expect(circleWeekdays(days, "2027-01-15")).toEqual([1, 6]);
+  });
+
+  it("keeps every day of a new circle in its second week, before each day repeats", () => {
+    // Met Sat, Mon and Wed of the first week; today is the second Saturday
+    expect(circleWeekdays(["2027-01-02", "2027-01-04", "2027-01-06", "2027-01-09"], "2027-01-09")).toEqual([1, 3, 6]);
+    expect(circleWeekdays([], "2027-01-09")).toEqual([]);
   });
 });

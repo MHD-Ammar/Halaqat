@@ -3,7 +3,7 @@ import { Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
 
-import { countComebacks, weekCommitment, WeekCommitment } from "./commitment-rules";
+import { circleWeekdays, countComebacks, weekCommitment, WeekCommitment } from "./commitment-rules";
 import { CircleRestDay } from "./entities/circle-rest-day.entity";
 import { mosqueToday, weekStartOf } from "../common/utils/mosque-day";
 import { MemorizationPlan } from "../plans/entities/memorization-plan.entity";
@@ -58,9 +58,9 @@ export class CommitmentService {
       : [];
 
     // The weekdays the circle meets, from its sessions in the last four weeks and this one
-    const circleDays: Array<{ dow: number }> = student.circleId
+    const circleDays: Array<{ day: string }> = student.circleId
       ? await manager.query(
-          `SELECT DISTINCT extract(dow FROM s.date)::int AS dow FROM session s
+          `SELECT DISTINCT to_char(s.date, 'YYYY-MM-DD') AS day FROM session s
            WHERE s.circle_id = $1 AND s.mosque_id = $2 AND s.deleted_at IS NULL
              AND s.date BETWEEN $3::date - ${CIRCLE_DAYS_LOOKBACK} AND $3::date + 6`,
           [student.circleId, mosqueId, weekStart],
@@ -84,7 +84,7 @@ export class CommitmentService {
     const week = weekCommitment({
       day: today,
       studyDays: plan?.studyDays ?? null,
-      circleDays: circleDays.map((r) => r.dow),
+      circleDays: circleWeekdays(circleDays.map((r) => r.day), today),
       restRanges,
       excusedDays: marks.filter((m) => m.status === AttendanceStatus.EXCUSED).map((m) => m.day),
       keptDays: marks.filter((m) => m.recited || (m.status !== null && ATTENDED.includes(m.status))).map((m) => m.day),

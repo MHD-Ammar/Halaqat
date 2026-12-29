@@ -5,6 +5,7 @@
  * approving makes the mosque (with its starter settings) and its first admin.
  */
 
+import { UserRole } from "@halaqat/types";
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import * as bcrypt from "bcrypt";
@@ -12,7 +13,6 @@ import { Repository } from "typeorm";
 
 import { CreateMosqueRequestDto } from "./dto/create-mosque-request.dto";
 import { MosqueRequest, MosqueRequestStatus } from "./entities/mosque-request.entity";
-import { UserRole } from "@halaqat/types";
 import { normalizeEmail } from "../common/utils/email";
 import { isUniqueViolation } from "../common/utils/unique-violation";
 import { MosquesService } from "../mosques/mosques.service";

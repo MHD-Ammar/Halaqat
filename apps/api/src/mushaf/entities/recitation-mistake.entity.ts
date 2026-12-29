@@ -20,10 +20,10 @@ import {
 } from "typeorm";
 
 import { BaseEntity } from "../../common/entities/base.entity";
+import { Exam } from "../../exams/entities/exam.entity";
 import { Mosque } from "../../mosques/entities/mosque.entity";
 import { Recitation } from "../../progress/entities/recitation.entity";
 import { Student } from "../../students/entities/student.entity";
-import { Exam } from "../../exams/entities/exam.entity";
 
 @Entity("recitation_mistake")
 @Index(["studentId", "pageNumber"]) // Fast page-level lookups for Student Viewer

@@ -87,6 +87,8 @@ export function questionsProblem(rules: ExamRules, examJuz: number, questions: r
   if (!questions.some((q) => q.type === ExamQuestionType.CURRENT_PART)) {
     return "An exam needs at least one question from the part being tested";
   }
+  // A word can carry one mistake in the whole exam, even where two questions share a page
+  const examWords = new Set<string>();
   for (const q of questions) {
     if (q.type === ExamQuestionType.CURRENT_PART && q.juzNumber !== examJuz) {
       return "Questions on the part being tested must be from that part";
@@ -108,8 +110,11 @@ export function questionsProblem(rules: ExamRules, examJuz: number, questions: r
       if (q.words?.some((w) => w.wordLocation !== undefined && w.wordLocation !== `${w.surahNumber}:${w.ayahNumber}:${w.wordPosition}`)) {
         return "A mistake's word doesn't match its surah, ayah and position";
       }
-      const locations = (q.words ?? []).map((w) => w.wordLocation);
-      if (new Set(locations).size !== locations.length) return "A word can have one mistake in a question";
+      for (const w of q.words ?? []) {
+        const location = `${w.surahNumber}:${w.ayahNumber}:${w.wordPosition}`;
+        if (examWords.has(location)) return "A word can have one mistake in an exam";
+        examWords.add(location);
+      }
     } else if (q.words?.length) {
       return "Mistakes on words need the question's pages";
     }

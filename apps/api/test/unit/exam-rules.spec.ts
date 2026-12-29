@@ -117,6 +117,11 @@ describe("questionsProblem on words", () => {
     expect(questionsProblem(DEFAULT_EXAM_RULES, 30, q([word("78:1:1", 2)]))).toMatch(/doesn't match/);
     expect(questionsProblem(DEFAULT_EXAM_RULES, 30, q([word("78:1:1", 1), word("78:1:1", 1)]))).toMatch(/one mistake/);
   });
+
+  it("refuses the same word marked in two questions that share a page", () => {
+    const two = [...q([word("78:1:1", 1)]), ...q([word("78:1:1", 1)])];
+    expect(questionsProblem(DEFAULT_EXAM_RULES, 30, two)).toMatch(/one mistake in an exam/);
+  });
 });
 
 describe("questionMistakes", () => {

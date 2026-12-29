@@ -17,6 +17,8 @@ export interface StudentAlerts {
 
 /** Grades and attendance looked at per student */
 const RECENT_SITTINGS = 6;
+/** How far back absences count: older ones are history, not a warning */
+const RECENT_MARK_DAYS = 28;
 const RECENT_MARKS = 5;
 
 /**
@@ -36,10 +38,14 @@ export class AlertsService {
     const manager = this.studentRepo.manager;
     const today = await mosqueToday(manager, mosqueId);
 
-    const students: Array<{ id: string; name: string; circleId: string; circleName: string; joined: string; circleMeets: boolean }> =
+    const students: Array<{ id: string; name: string; circleId: string; circleName: string; joined: string | null; circleMeets: boolean }> =
       await manager.query(
         `SELECT st.id, st.name, c.id AS "circleId", c.name AS "circleName",
-                to_char(st.created_at, 'YYYY-MM-DD') AS joined,
+                -- Joined = the first session they came to in this circle (an imported student waits for it)
+                (SELECT to_char(min(s.date), 'YYYY-MM-DD') FROM attendance a
+                   JOIN session s ON s.id = a.session_id AND s.deleted_at IS NULL
+                  WHERE a.student_id = st.id AND a.deleted_at IS NULL AND s.circle_id = c.id
+                    AND a.status IN ('${AttendanceStatus.PRESENT}', '${AttendanceStatus.LATE}')) AS joined,
                 EXISTS (SELECT 1 FROM session s WHERE s.circle_id = c.id AND s.deleted_at IS NULL
                           AND s.date BETWEEN $2::date - ${NO_RECITATION_DAYS} AND $2::date) AS "circleMeets"
            FROM student st JOIN circle c ON c.id = st.circle_id AND c.deleted_at IS NULL
@@ -48,26 +54,30 @@ export class AlertsService {
       );
     if (students.length === 0) return [];
 
-    // The latest attendance of each student; excused sessions and rest days are no absence
+    // The latest attendance of each student in their circle now, over the last four weeks;
+    // excused sessions and rest days are no absence
     const marks: Array<{ studentId: string; status: AttendanceStatus }> = await manager.query(
       `SELECT "studentId", status FROM (
          SELECT a.student_id AS "studentId", a.status,
                 row_number() OVER (PARTITION BY a.student_id ORDER BY s.date DESC, s.created_at DESC) AS rn
            FROM attendance a JOIN session s ON s.id = a.session_id AND s.deleted_at IS NULL
+           JOIN student st ON st.id = a.student_id AND st.circle_id = s.circle_id
           WHERE a.mosque_id = $1 AND a.deleted_at IS NULL AND a.status <> '${AttendanceStatus.EXCUSED}'
+            AND s.date BETWEEN $2::date - ${RECENT_MARK_DAYS} AND $2::date
             AND NOT EXISTS (SELECT 1 FROM circle_rest_day rd WHERE rd.circle_id = s.circle_id
                               AND rd.deleted_at IS NULL AND s.date BETWEEN rd.start_date AND rd.end_date)
        ) m WHERE rn <= ${RECENT_MARKS} ORDER BY "studentId", rn`,
-      [mosqueId],
+      [mosqueId, today],
     );
 
-    // One row per sitting (session) with its pages' grades: a long session is one grade
+    // One row per sitting (session) in the circle they are in now, with its pages' grades: a long session is one grade
     const recitations: Array<{ studentId: string; day: string; qualities: RecitationQuality[] }> = await manager.query(
       `SELECT "studentId", day, qualities FROM (
          SELECT r.student_id AS "studentId", to_char(s.date, 'YYYY-MM-DD') AS day,
                 array_agg(r.quality::text) AS qualities,
                 row_number() OVER (PARTITION BY r.student_id ORDER BY s.date DESC, max(r.created_at) DESC) AS rn
            FROM recitation r JOIN session s ON s.id = r.session_id AND s.deleted_at IS NULL
+           JOIN student st ON st.id = r.student_id AND st.circle_id = s.circle_id
           WHERE r.mosque_id = $1 AND r.deleted_at IS NULL
           GROUP BY r.student_id, s.id, s.date
        ) g WHERE rn <= ${RECENT_SITTINGS} ORDER BY "studentId", rn`,

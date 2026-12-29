@@ -1,3 +1,4 @@
+import { weekCommitment } from "../../src/commitment/commitment-rules";
 import {
   parentWeekWord,
   afterWrongCode,
@@ -75,17 +76,20 @@ describe("parentWeekWord", () => {
   const juz = (rows: Array<[number, number | null, number?]>) =>
     rows.map(([j, score, learned = 20]) => ({ juz: j, score, learnedPages: learned, totalPages: 20 }));
   // Sat to Mon planned; the student came Saturday and Sunday; today is Monday
-  const days = (kept: boolean[], rest = false) =>
-    ["2027-01-02", "2027-01-03", "2027-01-04", "2027-01-05"].map((date, i) => ({
+  const days = (kept: boolean[], rest = false) => {
+    const list = ["2027-01-02", "2027-01-03", "2027-01-04", "2027-01-05"].map((date, i) => ({
       date,
       planned: !rest,
       rest,
       kept: kept[i] ?? false,
     }));
+    const goal = list.filter((d) => d.planned).length;
+    return { goal, done: Math.min(goal, list.filter((d) => d.kept).length), days: list };
+  };
   const today = "2027-01-04";
 
   it("counts the days kept and names the best-held juz and the weakest juz to review", () => {
-    expect(parentWeekWord({ juz: juz([[29, 60], [30, 92], [1, null, 0]]), newPagesThisWeek: 2, days: days([true, true]), today })).toEqual({
+    expect(parentWeekWord({ juz: juz([[29, 60], [30, 92], [1, null, 0]]), newPagesThisWeek: 2, week: days([true, true]), today })).toEqual({
       kept: 2,
       goal: 4,
       rest: false,
@@ -95,20 +99,33 @@ describe("parentWeekWord", () => {
   });
 
   it("calls a juz held firmly only when at least half of it is memorized", () => {
-    const word = parentWeekWord({ juz: juz([[30, 98, 1]]), newPagesThisWeek: 1, days: days([true, true]), today });
+    const word = parentWeekWord({ juz: juz([[30, 98, 1]]), newPagesThisWeek: 1, week: days([true, true]), today });
     expect(word.strength).toEqual({ kind: "NEW_PAGES", pages: 1 });
-    expect(parentWeekWord({ juz: juz([[30, 75]]), newPagesThisWeek: 0, days: days([true, true]), today }).strength).toBeNull();
+    expect(parentWeekWord({ juz: juz([[30, 75]]), newPagesThisWeek: 0, week: days([true, true]), today }).strength).toBeNull();
   });
 
   it("asks to come more only once a planned day has passed unkept", () => {
     // Saturday and Sunday kept, Monday is today: nothing missed yet
-    expect(parentWeekWord({ juz: juz([[30, 80]]), newPagesThisWeek: 0, days: days([true, true]), today }).step).toEqual({ kind: "KEEP_GOING" });
-    expect(parentWeekWord({ juz: juz([[30, 80]]), newPagesThisWeek: 0, days: days([true, false]), today }).step).toEqual({ kind: "COME_MORE" });
+    expect(parentWeekWord({ juz: juz([[30, 80]]), newPagesThisWeek: 0, week: days([true, true]), today }).step).toEqual({ kind: "KEEP_GOING" });
+    expect(parentWeekWord({ juz: juz([[30, 80]]), newPagesThisWeek: 0, week: days([true, false]), today }).step).toEqual({ kind: "COME_MORE" });
+    // Goal days Sat and Sun; Sunday missed, made up on Monday (not a goal day); today is Tuesday
+    const madeUp = weekCommitment({
+      day: "2027-01-05",
+      studyDays: [6, 0],
+      circleDays: [],
+      restRanges: [],
+      excusedDays: [],
+      keptDays: ["2027-01-02", "2027-01-04"],
+    });
+    expect(parentWeekWord({ juz: juz([[30, 80]]), newPagesThisWeek: 0, week: madeUp, today: "2027-01-05" }).step).toEqual({ kind: "KEEP_GOING" });
+    // Missed Saturday and came today: today's own session makes up for nothing yet
+    const cameToday = weekCommitment({ day: "2027-01-03", studyDays: [6, 0], circleDays: [], restRanges: [], excusedDays: [], keptDays: ["2027-01-03"] });
+    expect(parentWeekWord({ juz: juz([[30, 80]]), newPagesThisWeek: 0, week: cameToday, today: "2027-01-03" }).step).toEqual({ kind: "COME_MORE" });
   });
 
   it("tells a rest week from a week with nothing planned", () => {
-    expect(parentWeekWord({ juz: [], newPagesThisWeek: 0, days: days([], true), today })).toMatchObject({ goal: 0, rest: true, step: { kind: "KEEP_GOING" } });
-    const nothing = days([]).map((d) => ({ ...d, planned: false }));
-    expect(parentWeekWord({ juz: [], newPagesThisWeek: 0, days: nothing, today })).toMatchObject({ goal: 0, rest: false });
+    expect(parentWeekWord({ juz: [], newPagesThisWeek: 0, week: days([], true), today })).toMatchObject({ goal: 0, rest: true, step: { kind: "KEEP_GOING" } });
+    const nothing = { goal: 0, done: 0, days: days([]).days.map((d) => ({ ...d, planned: false })) };
+    expect(parentWeekWord({ juz: [], newPagesThisWeek: 0, week: nothing, today })).toMatchObject({ goal: 0, rest: false });
   });
 });

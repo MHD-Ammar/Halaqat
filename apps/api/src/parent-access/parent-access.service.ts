@@ -272,7 +272,7 @@ export class ParentAccessService {
       plan: await this.plans.forOwnStudent(student.id, access.mosqueId),
       teacherNote: access.teacherNote,
       noteUpdatedAt: access.noteUpdatedAt,
-      week: parentWeekWord({ juz: map.juz, newPagesThisWeek: newThisWeek, days: week.days, today }),
+      week: parentWeekWord({ juz: map.juz, newPagesThisWeek: newThisWeek, week, today }),
     };
   }
 }

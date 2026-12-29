@@ -33,8 +33,8 @@ export interface StudentFacts {
   attended: boolean[];
   /** The day of the latest recitation, or null */
   lastRecitation: string | null;
-  /** The day the student joined, counted from when there is no recitation */
-  joined: string;
+  /** The first session they came to in their circle now, counted from when there is no recitation; null when they haven't come yet */
+  joined: string | null;
   /** The circle held a session in the last ten days */
   circleMeets: boolean;
   /** Each sitting's page grades (one session), newest sitting first */
@@ -57,7 +57,8 @@ export function studentAlerts(facts: StudentFacts, today: string): Alert[] {
   while (missed < facts.attended.length && !facts.attended[missed]) missed++;
   if (missed >= 2) alerts.push({ kind: AlertKind.ABSENT_TWICE, count: missed });
 
-  const quietDays = daysBetween(facts.lastRecitation ?? facts.joined, today);
+  const since = facts.lastRecitation ?? facts.joined;
+  const quietDays = since === null ? 0 : daysBetween(since, today);
   if (facts.circleMeets && quietDays >= NO_RECITATION_DAYS) {
     alerts.push({ kind: AlertKind.NO_RECITATION, count: quietDays });
   }

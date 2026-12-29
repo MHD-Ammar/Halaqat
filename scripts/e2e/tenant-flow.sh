@@ -467,6 +467,9 @@ STX=00000000-0000-4000-a000-0000000000e8
 $PSQL "insert into student(id,name,circle_id,mosque_id) values ('$STX','Away Student','$CA','$MA');
  insert into attendance(session_id,student_id,mosque_id,status) values
  ('00000000-0000-4000-b000-000000000004','$STX','$MA','ABSENT'), ('00000000-0000-4000-b000-000000000005','$STX','$MA','ABSENT')" >/dev/null
+check "an absence over four weeks old is history, not a warning" "$(curl -s $API/analytics/alerts -H "$(H $SUP)" | jq "[.[]|select(.studentId==\"$STX\")]|length")" 0
+$PSQL "insert into session(id,date,status,circle_id,mosque_id) values ('00000000-0000-4000-b000-000000000006','$(day -3)','CLOSED','$CA','$MA');
+ insert into attendance(session_id,student_id,mosque_id,status) values ('00000000-0000-4000-b000-000000000006','$STX','$MA','ABSENT')" >/dev/null
 check "the supervisor sees two absences in a row" "$(curl -s $API/analytics/alerts -H "$(H $SUP)" | jq -r ".[]|select(.studentId==\"$STX\")|.alerts[0]|\"\(.kind)|\(.count)\"")" "ABSENT_TWICE|2"
 check "admin B's list hides A's students" "$(curl -s $API/analytics/alerts -H "$(H $AB)" | jq "[.[]|select(.studentId==\"$STX\")]|length")" 0
 check "a teacher cannot read the mosque's alerts" "$(code $API/analytics/alerts -H "$(H $TA)")" 403
