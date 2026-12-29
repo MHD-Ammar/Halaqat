@@ -23,10 +23,10 @@ import {
   RecitedPage,
 } from "./plan-schedule";
 import { Circle } from "../circles/entities/circle.entity";
-import { dayInTimeZone, mosqueTimeZone } from "../common/utils/mosque-day";
+import { dayInTimeZone } from "../common/utils/mosque-day";
 import { findInMosqueOrFail } from "../common/utils/tenant-scope";
 import { isUniqueViolation } from "../common/utils/unique-violation";
-import { DueRequest, MemoryService } from "../memory/memory.service";
+import { DueRequest, MemoryService, reviewSettings } from "../memory/memory.service";
 import { Recitation } from "../progress/entities/recitation.entity";
 import { assertCallerOwnsCircle, assertCanReadStudent, SessionCaller } from "../sessions/session-access";
 import { Student } from "../students/entities/student.entity";
@@ -72,7 +72,8 @@ export class PlansService {
     const students = await this.studentRepo.find({ where: { circleId, mosqueId }, select: ["id"] });
     const ids = students.map((s) => s.id);
     if (ids.length === 0) return {};
-    const timeZone = await mosqueTimeZone(this.planRepo.manager, mosqueId);
+    const settings = await reviewSettings(this.planRepo.manager, mosqueId);
+    const { timeZone } = settings;
     const [plans, recited] = await Promise.all([
       this.planRepo.find({ where: { studentId: In(ids), mosqueId } }),
       this.recitedPages(ids, mosqueId, timeZone),
@@ -80,7 +81,7 @@ export class PlansService {
     const due = await this.memory.dueFor(
       this.planRepo.manager,
       new Map(plans.map((p) => [p.studentId, dueRequest(p, recited.get(p.studentId) ?? [])])),
-      timeZone,
+      settings,
     );
     const today = dayInTimeZone(timeZone);
     const byStudent: Record<string, PlanToday> = {};
@@ -131,13 +132,14 @@ export class PlansService {
 
   private async today(studentId: string, mosqueId: string): Promise<PlanToday> {
     const plan = await this.planRepo.findOne({ where: { studentId, mosqueId } });
-    const timeZone = await mosqueTimeZone(this.planRepo.manager, mosqueId);
+    const settings = await reviewSettings(this.planRepo.manager, mosqueId);
+    const { timeZone } = settings;
     if (!plan) return schedule(null, [], [], dayInTimeZone(timeZone));
     const recited = (await this.recitedPages([studentId], mosqueId, timeZone)).get(studentId) ?? [];
     const due = await this.memory.dueFor(
       this.planRepo.manager,
       new Map([[studentId, dueRequest(plan, recited)]]),
-      timeZone,
+      settings,
     );
     return schedule(plan, recited, due.get(studentId) ?? [], dayInTimeZone(timeZone));
   }

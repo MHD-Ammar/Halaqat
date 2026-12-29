@@ -29,9 +29,13 @@ import {
   newParentCode,
   rememberKey,
   whatsappNumber,
+  parentWeekWord,
+  ParentWeekWord,
 } from "./parent-access-rules";
+import { CommitmentService } from "../commitment/commitment.service";
 import { dayInTimeZone, mosqueTimeZone, weekStartOf } from "../common/utils/mosque-day";
 import { isUniqueViolation } from "../common/utils/unique-violation";
+import { MemoryService } from "../memory/memory.service";
 import { PlansService, PlanToday } from "../plans/plans.service";
 import { assertCanReadStudent, SessionCaller } from "../sessions/session-access";
 import { Student } from "../students/entities/student.entity";
@@ -64,6 +68,8 @@ export interface ParentReport {
   plan: PlanToday;
   teacherNote: string | null;
   noteUpdatedAt: Date | null;
+  /** The week in a few words: days kept, one strength, one step */
+  week: ParentWeekWord;
 }
 
 @Injectable()
@@ -72,6 +78,8 @@ export class ParentAccessService {
     @InjectRepository(ParentAccess)
     private readonly accessRepo: Repository<ParentAccess>,
     private readonly plans: PlansService,
+    private readonly commitment: CommitmentService,
+    private readonly memory: MemoryService,
     private readonly config: ConfigService,
   ) {}
 
@@ -246,6 +254,8 @@ export class ParentAccessService {
     const from = (rows: typeof recited, day: string) => rows.filter((r) => r.day >= day);
     const distinctPages = (rows: typeof recited) => new Set(rows.map((r) => r.page)).size;
     const learned = recited.filter((r) => r.type === "NEW_LESSON" && r.quality !== "POOR");
+    const newThisWeek = distinctPages(from(learned, weekStart));
+    const [week, map] = await Promise.all([this.commitment.weekOf(student.id, access.mosqueId), this.memory.mapFor(student.id)]);
 
     return {
       studentName: student.name,
@@ -257,11 +267,12 @@ export class ParentAccessService {
         thisWeek: count(attendanceRows.filter((r) => r.date >= weekStart)),
         lastFourWeeks: count(attendanceRows),
       },
-      newPages: { thisWeek: distinctPages(from(learned, weekStart)), lastFourWeeks: distinctPages(learned) },
+      newPages: { thisWeek: newThisWeek, lastFourWeeks: distinctPages(learned) },
       reviewedPages: { thisWeek: distinctPages(from(recited.filter((r) => r.type === "REVIEW"), weekStart)) },
       plan: await this.plans.forOwnStudent(student.id, access.mosqueId),
       teacherNote: access.teacherNote,
       noteUpdatedAt: access.noteUpdatedAt,
+      week: parentWeekWord({ juz: map.juz, newPagesThisWeek: newThisWeek, days: week.days, today }),
     };
   }
 }

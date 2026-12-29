@@ -25,7 +25,13 @@ import {
 /** The recall a mosque aims for when nothing else is set: a page is due below it. */
 export const DEFAULT_RETENTION = 0.9;
 
-/** Labels a stability score (0 to 100) gets: "stable" from 85, "soon" from 70, below that "calling". */
+/**
+ * Labels a stability score (0 to 100) gets: "stable" from 85, "soon" from 70,
+ * below that "calling". They are fixed on purpose: the map's colours and the
+ * parents' words mean the same thing in every mosque. The mosque's recall aim
+ * only decides which pages are due for review today, so with a high aim a
+ * "stable" juz can still have a page in today's review.
+ */
 export const STABLE_FROM = 85;
 export const SOON_FROM = 70;
 

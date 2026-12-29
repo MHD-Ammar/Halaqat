@@ -83,7 +83,7 @@ export class MosquesService {
    */
   async updateMosque(
     id: string,
-    dto: { name: string; manualPointLimit?: number },
+    dto: { name: string; manualPointLimit?: number; recallAim?: number },
   ): Promise<Mosque> {
     const mosque = await this.mosqueRepository.findOne({
       where: { id },
@@ -96,6 +96,9 @@ export class MosquesService {
     mosque.name = dto.name;
     if (dto.manualPointLimit !== undefined) {
       mosque.manualPointLimit = dto.manualPointLimit;
+    }
+    if (dto.recallAim !== undefined) {
+      mosque.recallAim = dto.recallAim;
     }
     
     return this.mosqueRepository.save(mosque);

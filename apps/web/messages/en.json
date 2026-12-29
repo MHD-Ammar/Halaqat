@@ -1051,7 +1051,10 @@
       "emptyHint": "Add a reward category to appear in teachers' Quick Reward menu",
       "variable": "variable",
       "maxValue": "Up to {max} points"
-    }
+    },
+    "recallAim": "Recall aim",
+    "recallAimHelp": "A page joins today's review once its recall falls below this. A higher aim means more review; the default is {default}%.",
+    "recallAimRange": "Choose a recall aim between {min}% and {max}%."
   },
   "TeacherDashboard": {
     "title": "Dashboard",
@@ -1421,7 +1424,22 @@
     "next": "Next",
     "teacherNote": "Teacher's note",
     "lastFourWeeks": "Last 4 weeks",
-    "newPagesMonth": "{count, plural, =0 {No new pages} one {# new page} other {# new pages}}"
+    "newPagesMonth": "{count, plural, =0 {No new pages} one {# new page} other {# new pages}}",
+    "week": {
+      "title": "The week in a few words",
+      "kept": "Days kept this week: {kept} of {goal}.",
+      "keptAll": "Every day of this week was kept.",
+      "restWeek": "This week is a rest week for the circle.",
+      "strength": {
+        "HELD_JUZ": "A strength: juz {juz} is held firmly.",
+        "NEW_PAGES": "A strength: {pages, plural, =1 {one new page} other {# new pages}} memorized this week."
+      },
+      "step": {
+        "REVIEW_JUZ": "A step for next week: review juz {juz} together at home; it needs review.",
+        "COME_MORE": "A step for next week: coming on every day of the circle.",
+        "KEEP_GOING": "A step for next week: keep this up, with a kind word of encouragement."
+      }
+    }
   },
   "QrAttendance": {
     "open": "Scan cards for attendance",

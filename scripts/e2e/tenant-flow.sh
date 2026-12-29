@@ -652,6 +652,11 @@ curl -s -o /dev/null -X PUT $API/plans/student/$STA -H "$(H $TA)" -H "$J" -d "$P
 check "changing a plan keeps the old one as an earlier version; saving the same plan adds none" "$($PSQL "select string_agg(version||':'||new_pages||':'||(deleted_at is null), ',' order by version) from memorization_plan where student_id='$STA'" | sed -E 's/^.*,([0-9]+:[0-9.]+:(true|false)),([0-9]+:[0-9.]+:(true|false))$/\1,\3/')" "$($PSQL "select max(version)-1 from memorization_plan where student_id='$STA'"):1.0:false,$($PSQL "select max(version) from memorization_plan where student_id='$STA'"):2.0:true"
 check "removing a plan works once, then it's gone" "$(code -X DELETE $API/plans/student/$STA -H "$(H $TA)")|$(code -X DELETE $API/plans/student/$STA -H "$(H $TA)")|$(curl -s $API/plans/student/$STA -H "$(H $TA)" | jq -r .plan)" "204|404|null"
 check "setting a plan again after removing it works" "$(code -X PUT $API/plans/student/$STA -H "$(H $AA)" -H "$J" -d "$PLAN")" 200
+MNAME=$($PSQL "select name from mosque where id='$MA'")
+check "the admin sets the recall aim; a teacher can't; out of range is refused" "$(code -X PATCH $API/mosques/my-mosque -H "$(H $AA)" -H "$J" -d "{\"name\":\"$MNAME\",\"recallAim\":95}")|$(code -X PATCH $API/mosques/my-mosque -H "$(H $TA)" -H "$J" -d "{\"name\":\"$MNAME\",\"recallAim\":80}")|$(code -X PATCH $API/mosques/my-mosque -H "$(H $AA)" -H "$J" -d "{\"name\":\"$MNAME\",\"recallAim\":99}")|$(code -X PATCH $API/mosques/my-mosque -H "$(H $AA)" -H "$J" -d "{\"name\":\"$MNAME\",\"recallAim\":60}")" "200|403|400|400"
+check "mosque A keeps 95, mosque B keeps the default 90" "$($PSQL "select recall_aim from mosque where id='$MA'")|$($PSQL "select recall_aim from mosque where id='$MB'")" "95|90"
+check "the plan still opens with the new aim" "$(code $API/plans/student/$STA -H "$(H $TA)")" 200
+curl -s -o /dev/null -X PATCH $API/mosques/my-mosque -H "$(H $AA)" -H "$J" -d "{\"name\":\"$MNAME\",\"recallAim\":90}"
 
 # --- Parent report: a secret link and a 6-digit code ---
 PA=$(curl -s -X POST $API/parent-access/student/$STA -H "$(H $TA)")
@@ -661,6 +666,7 @@ check "the link alone, a wrong code or a bad token doesn't open the report" "$(c
 REP=$(curl -s -X POST $API/parent/report -H "$J" -d "{\"token\":\"$PTOK\",\"code\":\"$PCODE\"}")
 check "the right code opens the report, with the student, the plan and a key for this device" "$(echo "$REP" | jq -r '"\(.report.studentName|length > 0)|\(.report.plan|has("nextLesson"))|\(.report.attendance.lastFourWeeks|has("present"))|\(.remember|length > 10)"')" "true|true|true|true"
 PREM=$(echo "$REP" | jq -r .remember)
+check "the report gives the week in a few words: days kept of the goal and one step" "$(echo "$REP" | jq -r '"\(.report.week.kept <= .report.week.goal)|\(.report.week.step.kind | test("^(REVIEW_JUZ|COME_MORE|KEEP_GOING)$"))"')" "true|true"
 check "the device key opens it again without the code" "$(code -X POST $API/parent/report -H "$J" -d "{\"token\":\"$PTOK\",\"remember\":\"$PREM\"}")" 200
 for _ in 1 2 3 4 5; do curl -s -o /dev/null -X POST $API/parent/report -H "$J" -d "{\"token\":\"$PTOK\",\"code\":\"000000\"}"; done
 check "five wrong codes lock the link, even for the right code; a remembered device still gets in" "$(code -X POST $API/parent/report -H "$J" -d "{\"token\":\"$PTOK\",\"code\":\"$PCODE\"}")|$(code -X POST $API/parent/report -H "$J" -d "{\"token\":\"$PTOK\",\"remember\":\"$PREM\"}")" "429|200"

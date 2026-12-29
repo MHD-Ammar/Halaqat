@@ -119,4 +119,11 @@ describe("dueReviewPages", () => {
     expect(dueReviewPages(pages, day(30), 5, 0.9, () => true)).toEqual([]);
     expect(dueReviewPages(pages, day(30), 0)).toEqual([]);
   });
+
+  it("asks for more review when the mosque's recall aim is higher", () => {
+    const at = (aim: number) => dueReviewPages(pages, day(5), 5, aim).length;
+    expect(at(0.97)).toBeGreaterThan(at(0.7));
+    // The same pages under every aim: a higher aim only adds pages
+    expect(dueReviewPages(pages, day(5), 5, 0.97)).toEqual(expect.arrayContaining(dueReviewPages(pages, day(5), 5, 0.7)));
+  });
 });

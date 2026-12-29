@@ -9,6 +9,7 @@
  * - Custom Reward Categories
  */
 
+import { RECALL_AIM } from "@halaqat/types";
 import { BookOpen, Check, Loader2, Save, Settings2, Star, Trash2, Trophy } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
@@ -52,12 +53,16 @@ export default function AdminSettingsPage() {
   const updateMosqueMutation = useUpdateMosque();
   const [mosqueName, setMosqueName] = useState("");
   const [manualPointLimit, setManualPointLimit] = useState(20);
+  const [recallAim, setRecallAim] = useState<number>(RECALL_AIM.default);
 
   useEffect(() => {
     if (mosque) {
       setMosqueName(mosque.name);
       if (mosque.manualPointLimit !== undefined) {
         setManualPointLimit(mosque.manualPointLimit);
+      }
+      if (mosque.recallAim !== undefined) {
+        setRecallAim(mosque.recallAim);
       }
     }
   }, [mosque]);
@@ -71,11 +76,20 @@ export default function AdminSettingsPage() {
       });
       return;
     }
+    if (!Number.isInteger(recallAim) || recallAim < RECALL_AIM.min || recallAim > RECALL_AIM.max) {
+      toast({
+        title: t("messages.error"),
+        description: t("recallAimRange", { min: RECALL_AIM.min, max: RECALL_AIM.max }),
+        variant: "destructive",
+      });
+      return;
+    }
 
     try {
       await updateMosqueMutation.mutateAsync({
         name: mosqueName,
         manualPointLimit,
+        recallAim,
       });
       toast({
         title: t("messages.success"),
@@ -222,6 +236,23 @@ export default function AdminSettingsPage() {
                     value={manualPointLimit}
                     onChange={(e) => setManualPointLimit(parseInt(e.target.value) || 0)}
                   />
+                </div>
+                <div className="space-y-2 sm:col-span-2">
+                  <Label htmlFor="recall-aim">{t("recallAim")}</Label>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      id="recall-aim"
+                      type="number"
+                      inputMode="numeric"
+                      min={RECALL_AIM.min}
+                      max={RECALL_AIM.max}
+                      className="w-24"
+                      value={recallAim}
+                      onChange={(e) => setRecallAim(parseInt(e.target.value) || 0)}
+                    />
+                    <span className="text-muted-foreground">%</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">{t("recallAimHelp", { default: RECALL_AIM.default })}</p>
                 </div>
               </div>
 

@@ -3,10 +3,11 @@
 /**
  * A parent's weekly report on their child: opened with the secret link and
  * the 6-digit code on the student's card, then remembered on this device.
- * No account, no jargon: attendance, pages, what's next, and the teacher's note.
+ * No account, no jargon: the week in a few words (days kept, one strength,
+ * one step), attendance, pages, what's next, and the teacher's note.
  */
 
-import { BookOpen, CalendarCheck, KeyRound, Loader2, MessageSquareQuote, RotateCcw } from "lucide-react";
+import { ArrowLeftCircle, BookOpen, CalendarCheck, KeyRound, Loader2, MessageSquareQuote, RotateCcw, Sparkles } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
@@ -133,6 +134,46 @@ export default function ParentReportPage() {
   return <Report report={report} />;
 }
 
+/** The reference study's weekly word for parents: how the week was kept, one strength, one step. */
+function WeekInWords({ week }: { week: ParentReport["week"] }) {
+  const t = useTranslations("ParentReport.week");
+  // With nothing planned (no plan or circle days yet) there is no line about days
+  const kept =
+    week.goal === 0
+      ? week.rest
+        ? t("restWeek")
+        : null
+      : week.kept >= week.goal
+        ? t("keptAll")
+        : t("kept", { kept: week.kept, goal: week.goal });
+  const strength =
+    week.strength?.kind === "HELD_JUZ"
+      ? t("strength.HELD_JUZ", { juz: week.strength.juz })
+      : week.strength?.kind === "NEW_PAGES"
+        ? t("strength.NEW_PAGES", { pages: week.strength.pages })
+        : null;
+  const step = week.step.kind === "REVIEW_JUZ" ? t("step.REVIEW_JUZ", { juz: week.step.juz }) : t(`step.${week.step.kind}`);
+
+  return (
+    <Card className="border-success/30">
+      <CardContent className="space-y-2 p-4 text-base">
+        <p className="font-semibold">{t("title")}</p>
+        {kept && <p>{kept}</p>}
+        {strength && (
+          <p className="flex items-start gap-2">
+            <Sparkles className="mt-1 h-4 w-4 shrink-0 text-success" />
+            {strength}
+          </p>
+        )}
+        <p className="flex items-start gap-2">
+          <ArrowLeftCircle className="mt-1 h-4 w-4 shrink-0 text-info ltr:rotate-180" />
+          {step}
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
+
 function Report({ report }: { report: ParentReport }) {
   const t = useTranslations("ParentReport");
   const tPlan = useTranslations("Plan");
@@ -156,6 +197,8 @@ function Report({ report }: { report: ParentReport }) {
           {t("weekOf", { date: format.dateTime(new Date(`${report.weekStart}T00:00:00Z`), { day: "numeric", month: "long", timeZone: "UTC" }) })}
         </p>
       </header>
+
+      <WeekInWords week={report.week} />
 
       <Card>
         <CardContent className="space-y-3 p-4">

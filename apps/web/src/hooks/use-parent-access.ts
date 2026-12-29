@@ -34,6 +34,16 @@ export interface ParentReport {
   plan: PlanToday;
   teacherNote: string | null;
   noteUpdatedAt: string | null;
+  /** The week in a few words: days kept of the goal, one strength, one step */
+  week: {
+    kept: number;
+    /** 0 when nothing is planned this week */
+    goal: number;
+    /** The goal is empty because of the circle's rest days */
+    rest: boolean;
+    strength: { kind: "HELD_JUZ"; juz: number } | { kind: "NEW_PAGES"; pages: number } | null;
+    step: { kind: "REVIEW_JUZ"; juz: number } | { kind: "COME_MORE" } | { kind: "KEEP_GOING" };
+  };
 }
 
 const key = (studentId: string) => ["parent-access", studentId];

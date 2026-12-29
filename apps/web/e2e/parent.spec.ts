@@ -21,12 +21,15 @@ test("a parent opens the weekly report with the code, and the phone remembers it
 
   await page.getByLabel(ar.ParentReport.code).fill(link.code);
   await page.getByRole("button", { name: ar.ParentReport.open }).click();
-  await expect(page.getByText(ar.ParentReport.thisWeek)).toBeVisible();
+  await expect(page.getByText(ar.ParentReport.thisWeek, { exact: true })).toBeVisible();
+  // The week in a few words: days kept, one strength (when there is one), one step
+  await expect(page.getByText(ar.ParentReport.week.title)).toBeVisible();
+  await expect(page.getByText(/^خطوة للأسبوع القادم:/)).toBeVisible();
   await shot(page, "51-parent-report");
 
   // Opening the link again on this phone needs no code
   await page.reload();
-  await expect(page.getByText(ar.ParentReport.thisWeek)).toBeVisible();
+  await expect(page.getByText(ar.ParentReport.thisWeek, { exact: true })).toBeVisible();
   expect(problems).toEqual([]);
 });
 

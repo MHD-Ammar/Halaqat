@@ -6,6 +6,9 @@
 
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 
+import type { WeekDay } from "../commitment/commitment-rules";
+import { SOON_FROM, STABLE_FROM } from "../memory/page-memory-rules";
+
 /** Wrong codes in a row before the link locks for a while */
 export const MAX_WRONG_CODES = 5;
 /** How long a link stays locked after too many wrong codes */
@@ -92,4 +95,73 @@ export function whatsappNumber(phone: string | null | undefined): string | null 
 export function parentTracker(body: unknown): string {
   const token = (body as { token?: unknown } | undefined)?.token;
   return `parent|${typeof token === "string" ? token.slice(0, 64) : ""}`;
+}
+
+/** One juz as the parents' summary needs it */
+export interface JuzHeld {
+  juz: number;
+  /** 0 to 100, null when nothing in it is memorized yet */
+  score: number | null;
+  learnedPages: number;
+  totalPages: number;
+}
+
+/** One good thing to tell the parents this week */
+export type ParentStrength = { kind: "HELD_JUZ"; juz: number } | { kind: "NEW_PAGES"; pages: number };
+
+/** One step the family can take next week */
+export type ParentStep = { kind: "REVIEW_JUZ"; juz: number } | { kind: "COME_MORE" } | { kind: "KEEP_GOING" };
+
+export interface ParentWeekWord {
+  /** Days of the week's goal kept, and the goal (0 when nothing is planned) */
+  kept: number;
+  goal: number;
+  /** The goal is empty because the teacher declared rest days, not because nothing is planned */
+  rest: boolean;
+  strength: ParentStrength | null;
+  step: ParentStep;
+}
+
+/**
+ * The reference study's weekly summary for parents: the days kept, one
+ * strength and one step, in plain words and no scores. It uses the stability
+ * map's thresholds (a juz "stable" is held well, one "calling" needs review).
+ *
+ * The strength is a juz held firmly with at least half of it memorized, else
+ * the new pages of the week. The step is the weakest juz that calls for
+ * review, else coming more often once a planned day has passed unkept, else
+ * keeping on.
+ */
+export function parentWeekWord(input: {
+  juz: readonly JuzHeld[];
+  newPagesThisWeek: number;
+  /** The week's days from the weekly commitment */
+  days: readonly WeekDay[];
+  /** The mosque's today */
+  today: string;
+}): ParentWeekWord {
+  const planned = input.days.filter((d) => d.planned);
+  const kept = planned.filter((d) => d.kept).length;
+  const memorized = input.juz.filter((j): j is JuzHeld & { score: number } => j.score !== null);
+  const held = memorized
+    .filter((j) => j.score >= STABLE_FROM && j.learnedPages * 2 >= j.totalPages)
+    .sort((a, b) => b.score - a.score || a.juz - b.juz)[0];
+  const weakest = [...memorized].sort((a, b) => a.score - b.score || a.juz - b.juz)[0];
+  // Today's session may still come, so only a day already past counts as missed
+  const missed = planned.some((d) => d.date < input.today && !d.kept);
+
+  const strength: ParentStrength | null = held
+    ? { kind: "HELD_JUZ", juz: held.juz }
+    : input.newPagesThisWeek > 0
+      ? { kind: "NEW_PAGES", pages: input.newPagesThisWeek }
+      : null;
+
+  const step: ParentStep =
+    weakest && weakest.score < SOON_FROM
+      ? { kind: "REVIEW_JUZ", juz: weakest.juz }
+      : missed
+        ? { kind: "COME_MORE" }
+        : { kind: "KEEP_GOING" };
+
+  return { kept, goal: planned.length, rest: planned.length === 0 && input.days.some((d) => d.rest), strength, step };
 }

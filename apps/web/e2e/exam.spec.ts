@@ -40,3 +40,12 @@ test("the admin sets the mosque's exam rules in settings", async ({ page }) => {
   await shot(page, "63-admin-exam-rules");
   expect(problems).toEqual([]);
 });
+
+test("the admin sees the recall aim in settings, 90% by default", async ({ page }) => {
+  const problems = watchForErrors(page);
+  await staffLogin(page, "admin@halaqat.test");
+  await page.goto("/ar/admin/settings");
+  await expect(page.getByLabel(ar.Settings.recallAim)).toHaveValue("90");
+  await shot(page, "64-admin-recall-aim");
+  expect(problems).toEqual([]);
+});

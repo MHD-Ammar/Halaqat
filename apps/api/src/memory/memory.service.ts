@@ -21,6 +21,7 @@ import {
 } from "./page-memory-rules";
 import { pageReviews, refreshPageMemory, replayPages } from "./page-memory-store";
 import { dayInTimeZone } from "../common/utils/mosque-day";
+import { Mosque } from "../mosques/entities/mosque.entity";
 import { RecitationMistake } from "../mushaf/entities/recitation-mistake.entity";
 import { assertCanReadStudent, SessionCaller } from "../sessions/session-access";
 import { Student } from "../students/entities/student.entity";
@@ -58,6 +59,19 @@ export interface MemoryMap {
   juz: Array<JuzStability & { /** Score change since a week ago (null when either side has none) */ change: number | null }>;
   /** Memorized pages and their recall today */
   pages: PageStability[];
+}
+
+/** What working out a mosque's review needs: its day and its recall aim */
+export interface ReviewSettings {
+  timeZone: string | undefined;
+  /** 0 to 1: a page is due once its recall falls under this */
+  retention: number;
+}
+
+/** The mosque's time zone and recall aim, read each time: changing the aim needs no rebuild. */
+export async function reviewSettings(manager: EntityManager, mosqueId: string): Promise<ReviewSettings> {
+  const mosque = await manager.findOne(Mosque, { where: { id: mosqueId }, select: { id: true, timeZone: true, recallAim: true } });
+  return { timeZone: mosque?.timeZone, retention: mosque ? mosque.recallAim / 100 : DEFAULT_RETENTION };
 }
 
 function fromRow(row: PageMemory): StoredPage {
@@ -159,14 +173,14 @@ export class MemoryService {
   /**
    * The review due for each student among the pages given (the memorized
    * pages of their plan), weakest first, up to each one's limit. Pages
-   * recited on the mosque's today are left for another day.
+   * recited on the mosque's today are left for another day; a page is due
+   * once its recall falls under the mosque's recall aim.
    */
   async dueFor(
     manager: EntityManager,
     wanted: Map<string, DueRequest>,
-    timeZone: string | undefined,
+    { timeZone, retention }: ReviewSettings,
     now: Date = new Date(),
-    retention: number = DEFAULT_RETENTION,
   ): Promise<Map<string, number[]>> {
     const ids = [...wanted.keys()].filter((id) => wanted.get(id)!.limit > 0 && wanted.get(id)!.pages.size > 0);
     const due = new Map<string, number[]>();

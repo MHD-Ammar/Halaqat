@@ -48,3 +48,4 @@ export type {
 } from "./MushafScoring";
 export { JUZ_START_PAGES, MUSHAF_PAGES, juzOfPage, juzPageRange } from "./JuzPages";
 export { DEFAULT_EXAM_RULES, examRulesOf, type ExamRules } from "./ExamRules";
+export { RECALL_AIM } from "./RecallAim";

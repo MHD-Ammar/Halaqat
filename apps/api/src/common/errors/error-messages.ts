@@ -1,3 +1,5 @@
+import { RECALL_AIM } from "@halaqat/types";
+
 import { ERROR_CODES, ErrorCode } from "./error-codes";
 
 /** Arabic message for each code, used when a message has no exact translation. */
@@ -19,6 +21,9 @@ export const ERROR_MESSAGES_AR: Record<ErrorCode, string> = {
 export const PROXY_NOT_SET_UP = "The server isn't set up yet, please try again later";
 
 /** Message when the login or sign-up limit is reached for a minute. */
+/** A recall aim outside the allowed range (built from RECALL_AIM so the two never drift) */
+export const RECALL_AIM_MESSAGE = `The recall aim is a whole number from ${RECALL_AIM.min} to ${RECALL_AIM.max}`;
+
 export const TOO_MANY_ATTEMPTS = "Too many attempts, please wait a minute and try again";
 
 /**
@@ -108,6 +113,7 @@ export const KNOWN_MESSAGES_AR: Readonly<Record<string, string>> = {
   "A challenge can last up to 62 days": "يمكن أن يستمر التحدي 62 يوماً بالأكثر",
   "A challenge can't end in the past": "لا يمكن أن ينتهي التحدي في يوم مضى",
   "A challenge starts today or later": "يبدأ التحدي من اليوم أو بعده",
+  [RECALL_AIM_MESSAGE]: `نسبة التذكّر عدد صحيح من ${RECALL_AIM.min} إلى ${RECALL_AIM.max}`,
   "A challenge can start up to a year ahead": "يمكن أن يبدأ التحدي بعد سنة بالأكثر",
   "The circle already has a challenge in these days": "للحلقة تحدٍّ آخر في هذه الأيام",
   "Challenge not found": "التحدي غير موجود",

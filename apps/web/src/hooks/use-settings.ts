@@ -17,6 +17,8 @@ export interface Mosque {
   name: string;
   code: string;
   manualPointLimit?: number;
+  /** Percent: a page is due for review once its recall falls under this */
+  recallAim?: number;
 }
 
 export interface PointRule {
@@ -39,6 +41,7 @@ export interface PointRule {
 export interface UpdateMosqueDto {
   name: string;
   manualPointLimit?: number;
+  recallAim?: number;
 }
 
 export interface BulkUpdatePointRulesDto {

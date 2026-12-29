@@ -5,7 +5,7 @@
  * Each user belongs to one mosque, identified by a unique invite code.
  */
 
-import { ExamRules } from "@halaqat/types";
+import { ExamRules, RECALL_AIM } from "@halaqat/types";
 import { Entity, Column, Index, OneToMany } from "typeorm";
 
 import { Circle } from "../../circles/entities/circle.entity";
@@ -88,4 +88,12 @@ export class Mosque extends BaseEntity {
    */
   @Column({ name: "exam_rules", type: "jsonb", nullable: true })
   examRules!: Partial<ExamRules> | null;
+
+  /**
+   * How sure, in percent, the mosque wants to be that a page is still held
+   * before it is due for review (RECALL_AIM). Read when the review is worked
+   * out, so a change needs no rebuild.
+   */
+  @Column({ name: "recall_aim", type: "smallint", default: RECALL_AIM.default })
+  recallAim!: number;
 }
