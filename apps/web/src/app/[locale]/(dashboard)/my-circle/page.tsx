@@ -238,19 +238,18 @@ export default function DashboardPage() {
   }, [localChanges, updateMutation, toast, t, tCommon]);
 
   /**
-   * After scanning the cards: the scanned students are present and the other
-   * students who have a card are absent; students without a card, and a
-   * status set by hand (late, excused), stay. Saved at once, with any other
-   * unsaved change.
+   * After scanning the cards: the scanned students are present and, when the
+   * teacher asks for it, the others are absent; a status set by hand (late,
+   * excused) stays. Saved at once, with any other unsaved change.
    */
   const handleScanDone = useCallback(
-    async (scannedIds: string[]) => {
+    async (scannedIds: string[], markRestAbsent: boolean) => {
       const rows = (session?.attendances ?? []).map((a) => ({
         studentId: a.studentId,
         hasCard: !!a.student.username,
         status: getEffectiveStatus(a.studentId, a.status),
       }));
-      const changes = { ...localChanges, ...attendanceAfterScan(rows, scannedIds) };
+      const changes = { ...localChanges, ...attendanceAfterScan(rows, scannedIds, markRestAbsent) };
       const updates = Object.entries(changes).map(([studentId, status]) => ({ studentId, status }));
       try {
         if (updates.length > 0) await updateMutation.mutateAsync(updates);

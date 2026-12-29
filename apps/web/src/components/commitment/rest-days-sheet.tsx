@@ -30,7 +30,7 @@ export function isRestToday(data: CircleRestDays | undefined): boolean {
   return !!data?.restDays.some((r) => r.startDate <= data.today && data.today <= r.endDate);
 }
 
-/** The message the API sent with a refusal, if any */
+/** The teacher's sheet for the circle's rest days: declare a run of days, or take one back */
 export function RestDaysSheet({ circleId }: { circleId: string }) {
   const t = useTranslations("RestDays");
   const tErr = useTranslations("ApiErrors");

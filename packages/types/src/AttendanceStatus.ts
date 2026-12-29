@@ -24,7 +24,7 @@ export function isAttendanceStatus(value: unknown): value is AttendanceStatus {
 /** A student in a session, as attendance by scanning cards sees them */
 export interface ScanAttendanceRow {
   studentId: string;
-  /** Has a login card (a username), so their card can be scanned */
+  /** Has a username, so a card can exist for them; a student without one is never marked absent by a scan */
   hasCard: boolean;
   /** Status now, as the session screen shows it */
   status: AttendanceStatus;
@@ -32,20 +32,23 @@ export interface ScanAttendanceRow {
 
 /**
  * What saving after scanning the cards changes: a scanned student who is
- * absent becomes present, and a present student with a card who wasn't
- * scanned becomes absent. Late or excused (set by hand) and students without
- * a card stay as they are.
+ * absent becomes present, and, when the teacher asks for it, a present
+ * student with a username who wasn't scanned becomes absent. The app can't
+ * tell who has a printed card, so the teacher turns that off when some
+ * students have none; a student with no username is never marked absent.
+ * Late or excused (set by hand) stay as they are.
  */
 export function attendanceAfterScan(
   rows: readonly ScanAttendanceRow[],
   scannedIds: readonly string[],
+  markRestAbsent: boolean,
 ): Record<string, AttendanceStatus> {
   const scanned = new Set(scannedIds);
   const changes: Record<string, AttendanceStatus> = {};
   for (const row of rows) {
     if (scanned.has(row.studentId) && row.status === AttendanceStatus.ABSENT) {
       changes[row.studentId] = AttendanceStatus.PRESENT;
-    } else if (!scanned.has(row.studentId) && row.hasCard && row.status === AttendanceStatus.PRESENT) {
+    } else if (markRestAbsent && row.hasCard && !scanned.has(row.studentId) && row.status === AttendanceStatus.PRESENT) {
       changes[row.studentId] = AttendanceStatus.ABSENT;
     }
   }

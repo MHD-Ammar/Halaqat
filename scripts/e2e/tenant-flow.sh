@@ -241,6 +241,9 @@ EXID=$(curl -s -X POST $API/exams -H "$(H $EXA)" -H "$J" -d "{\"studentId\":\"$S
 check "examiner A creates exam -> mosque A" "$($PSQL "select mosque_id from exam where id='$EXID'")" "$MA"
 check "admin B exam list hides A's" "$(curl -s $API/exams -H "$(H $AB)" | jq "[.[]|select(.id==\"$EXID\")]|length")" 0
 check "admin B cannot read A's exam" "$(code $API/exams/$EXID -H "$(H $AB)")" 404
+check "an unscored exam the lab asks to use again is reused for another part" "$(curl -s -X POST $API/exams -H "$(H $EXA)" -H "$J" -d "{\"studentId\":\"$STA\",\"juzNumber\":29,\"reuseExamId\":\"$EXID\"}" | jq -r '"\(.id)|\(.juzNumber)"')|$($PSQL "select count(*) from exam where student_id='$STA' and status='PENDING'")" "$EXID|29|1"
+check "another mosque's examiner can't take it over: a new exam is made instead" "$(code -X POST $API/exams -H "$(H $AB)" -H "$J" -d "{\"studentId\":\"$STA\",\"juzNumber\":29,\"reuseExamId\":\"$EXID\"}")|$($PSQL "select juz_number from exam where id='$EXID'")" "404|29"
+curl -s -o /dev/null -X POST $API/exams -H "$(H $EXA)" -H "$J" -d "{\"studentId\":\"$STA\",\"juzNumber\":30,\"reuseExamId\":\"$EXID\"}"
 check "admin B cannot submit A's exam" "$(code -X POST $API/exams/$EXID/submit -H "$(H $AB)" -H "$J" -d '{"questions":[{"type":"CURRENT_PART","juzNumber":30}]}')" 404
 check "admin B cannot read A's exam card" "$(code $API/exams/student/$STA/card -H "$(H $AB)")" 404
 check "admin B student exams for A's student is 404" "$(code $API/exams/student/$STA -H "$(H $AB)")" 404

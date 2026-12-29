@@ -9,6 +9,7 @@
 
 import { ExamQuestionType, juzPageRange } from "@halaqat/types";
 import { ArrowRight, BookOpen, CheckCircle2, History, Plus, Trash2, XCircle } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { use, useMemo, useState } from "react";
 
@@ -63,11 +64,13 @@ export default function ExamSessionPage({ params }: { params: Promise<{ id: stri
   const tCommon = useTranslations("Common");
   const locale = useLocale();
   const { toast } = useToast();
-  const { data: rules, isLoading: rulesLoading } = useExamRules();
+  const { data: rules, isLoading: rulesLoading, isError: rulesError, refetch: refetchRules } = useExamRules();
+  // "Start a new exam" on a juz's history page opens the lab on that juz
+  const juzParam = Number(useSearchParams().get("juz"));
   const submit = useSubmitExam(studentId);
 
   const [step, setStep] = useState<Step>("SETUP");
-  const [juz, setJuz] = useState<number | null>(null);
+  const [juz, setJuz] = useState<number | null>(Number.isInteger(juzParam) && juzParam >= 1 && juzParam <= 30 ? juzParam : null);
   const [earlier, setEarlier] = useState<number[]>([]);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [marking, setMarking] = useState<number | null>(null);
@@ -118,6 +121,7 @@ export default function ExamSessionPage({ params }: { params: Promise<{ id: stri
       setResult(
         await submit.mutateAsync({
           examId: examId?.juz === juz ? examId.id : null,
+          reuseExamId: examId && examId.juz !== juz ? examId.id : null,
           juzNumber: juz,
           questions: payload,
           notes,
@@ -133,6 +137,17 @@ export default function ExamSessionPage({ params }: { params: Promise<{ id: stri
     }
   };
 
+  // Only when nothing has loaded: a failed refresh keeps the rules already here
+  if (rulesError && !rules) {
+    return (
+      <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 p-6">
+        <p className="text-muted-foreground">{t("rulesLoadError")}</p>
+        <Button variant="outline" onClick={() => refetchRules()}>
+          {t("retry")}
+        </Button>
+      </div>
+    );
+  }
   if (rulesLoading || !rules) return <Skeleton className="m-6 h-96 rounded-2xl" />;
 
   if (step === "SETUP") {

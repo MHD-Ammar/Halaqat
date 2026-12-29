@@ -7,6 +7,7 @@
 
 import { BellRing, RefreshCw } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,12 +15,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAlerts } from "@/hooks/use-alerts";
 import { Link } from "@/i18n/routing";
 
-/** The list stays short: the rest wait one tap away */
+/** The list stays short: the rest open with one tap */
 const SHOWN = 8;
 
 export function AlertsCard() {
   const t = useTranslations("Alerts");
   const { data, isLoading, isError, refetch } = useAlerts();
+  const [showAll, setShowAll] = useState(false);
+  const shown = showAll ? data : data?.slice(0, SHOWN);
 
   return (
     <Card className="border-attention/40">
@@ -45,7 +48,7 @@ export function AlertsCard() {
           <p className="text-sm text-muted-foreground">{t("none")}</p>
         ) : (
           <>
-            {data.slice(0, SHOWN).map((s) => (
+            {shown?.map((s) => (
               <Link
                 key={s.studentId}
                 href={`/students/${s.studentId}`}
@@ -64,7 +67,11 @@ export function AlertsCard() {
                 </ul>
               </Link>
             ))}
-            {data.length > SHOWN && <p className="text-xs text-muted-foreground">{t("more", { count: data.length - SHOWN })}</p>}
+            {!showAll && data.length > SHOWN && (
+              <Button variant="ghost" size="sm" className="w-full" onClick={() => setShowAll(true)}>
+                {t("more", { count: data.length - SHOWN })}
+              </Button>
+            )}
           </>
         )}
       </CardContent>

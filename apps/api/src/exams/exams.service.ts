@@ -60,17 +60,26 @@ export class ExamsService {
     // The student must be in the examiner's mosque (404 otherwise)
     await this.studentsService.findOne(dto.studentId, mosqueId);
 
-    // Calculate attempt number
+    // The unscored exam the lab asks to use again, only when it is this
+    // examiner's, for this student and still not scored
+    const unscored = dto.reuseExamId
+      ? await this.examRepository.findOne({
+          where: { id: dto.reuseExamId, studentId: dto.studentId, examinerId, mosqueId, status: ExamStatus.PENDING },
+        })
+      : null;
+
+    // Calculate attempt number from the scored exams of this part
     const previousAttempts = await this.examRepository.count({
       where: {
         studentId: dto.studentId,
         mosqueId,
         juzNumber: dto.juzNumber,
+        status: ExamStatus.COMPLETED,
       },
     });
     const attemptNumber = previousAttempts + 1;
 
-    const exam = new Exam();
+    const exam = unscored ?? new Exam();
     exam.studentId = dto.studentId;
     exam.examinerId = examinerId;
     exam.date = dto.date ? new Date(dto.date) : new Date();
@@ -85,9 +94,7 @@ export class ExamsService {
     exam.finalScore = null;
     exam.passed = null;
 
-    if (dto.testedParts) {
-      exam.testedParts = dto.testedParts;
-    }
+    exam.testedParts = dto.testedParts ?? [];
     
     exam.mosqueId = mosqueId;
 

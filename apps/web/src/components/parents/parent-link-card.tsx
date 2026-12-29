@@ -78,8 +78,14 @@ export function ParentLinkCard({ studentId, studentName, canEdit }: ParentLinkCa
   };
 
   const copy = async (text: string) => {
-    await navigator.clipboard.writeText(text);
-    toast({ title: t("copied") });
+    try {
+      // Missing on a page not served over https (for example on the local network)
+      if (!navigator.clipboard) throw new Error("no clipboard");
+      await navigator.clipboard.writeText(text);
+      toast({ title: t("copied") });
+    } catch {
+      toast({ variant: "destructive", title: t("copyFailed") });
+    }
   };
 
   // The link and the code go in two messages, so forwarding one doesn't give both

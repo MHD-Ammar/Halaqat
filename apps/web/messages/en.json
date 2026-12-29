@@ -1408,7 +1408,8 @@
     "whatsappCode": "The code to follow the student: {code}",
     "whatsappCodeButton": "Send the code on WhatsApp",
     "loadError": "The parents' link couldn't load",
-    "retry": "Try again"
+    "retry": "Try again",
+    "copyFailed": "It wasn't copied; copy it by hand from the screen."
   },
   "ParentReport": {
     "title": "Student report",
@@ -1444,13 +1445,13 @@
   "QrAttendance": {
     "open": "Scan cards for attendance",
     "title": "Attendance by scanning cards",
-    "description": "Point the camera at each student's card, one after another. Scanned students are present; students with a card who weren't scanned are marked absent. Late and excused students stay as you marked them.",
+    "description": "Point the camera at each student's card, one after another. Anyone scanned is present. Late and excused stay as you set them.",
     "notInCircle": "This card isn't for a student in this circle",
     "noCamera": "The camera couldn't open. Allow the site to use it, or take attendance by tapping the names.",
     "count": "{total, plural, one {{scanned} of # student scanned} other {{scanned} of # students scanned}}",
-    "noCard": "no card",
     "cancel": "Cancel",
-    "finish": "{absent, plural, =0 {Save: {present} present} one {Save: {present} present, # marked absent} other {Save: {present} present, # marked absent}}"
+    "finish": "{absent, plural, =0 {Save: {present} present} one {Save: {present} present, # marked absent} other {Save: {present} present, # marked absent}}",
+    "markRestAbsent": "Mark everyone not scanned as absent (turn off if some students have no card)"
   },
   "MemoryMap": {
     "title": "Stability map",
@@ -1523,7 +1524,8 @@
     "finalScore": "Overall",
     "scoredByServer": "Scored by the mosque's rules.",
     "toCard": "Exam card",
-    "questionTextPlaceholder": "Where did the question start? (optional)"
+    "questionTextPlaceholder": "Where did the question start? (optional)",
+    "rulesLoadError": "The mosque's exam rules didn't load."
   },
   "ExamRules": {
     "title": "Exam scoring rules",
@@ -1635,7 +1637,7 @@
     "none": "Nothing to worry about right now.",
     "error": "The list didn't load.",
     "retry": "Try again",
-    "more": "and {count, plural, =1 {one more student} other {# more students}}",
+    "more": "Show {count, plural, =1 {one more student} other {# more students}}",
     "kind": {
       "ABSENT_TWICE": "Missed {count} sessions in a row.",
       "NO_RECITATION": "No recitation for {count} days.",

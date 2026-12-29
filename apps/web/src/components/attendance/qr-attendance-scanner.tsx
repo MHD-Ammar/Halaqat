@@ -18,7 +18,9 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Switch } from "@/components/ui/switch";
 
 import { isParentLink, usernameFromCard } from "./qr-scan";
 
@@ -32,8 +34,8 @@ export interface ScanStudent {
 
 interface QrAttendanceScannerProps {
   students: ScanStudent[];
-  /** Called with the ids scanned when the teacher finishes */
-  onDone: (scannedIds: string[]) => Promise<void> | void;
+  /** Called with the ids scanned when the teacher finishes, and whether the others are absent */
+  onDone: (scannedIds: string[], markRestAbsent: boolean) => Promise<void> | void;
   saving?: boolean;
 }
 
@@ -46,6 +48,8 @@ export function QrAttendanceScanner({ students, onDone, saving }: QrAttendanceSc
   const [scanned, setScanned] = useState<string[]>([]);
   const [last, setLast] = useState<{ text: string; ok: boolean } | null>(null);
   const [cameraError, setCameraError] = useState(false);
+  // On by default; off when some students have no printed card, so they keep the status tapped by hand
+  const [markRestAbsent, setMarkRestAbsent] = useState(true);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const seen = useRef(new Map<string, number>());
@@ -135,7 +139,7 @@ export function QrAttendanceScanner({ students, onDone, saving }: QrAttendanceSc
   };
 
   const finish = async () => {
-    await onDone(scanned);
+    await onDone(scanned, markRestAbsent);
     setOpen(false);
   };
 
@@ -143,13 +147,14 @@ export function QrAttendanceScanner({ students, onDone, saving }: QrAttendanceSc
   const changes = attendanceAfterScan(
     students.map((s) => ({ studentId: s.id, hasCard: !!s.username, status: s.status })),
     scanned,
+    markRestAbsent,
   );
   const willBePresent = scanned.filter(
     (id) => (changes[id] ?? students.find((s) => s.id === id)?.status) === AttendanceStatus.PRESENT,
   ).length;
   const toAbsent = Object.values(changes).filter((status) => status === AttendanceStatus.ABSENT).length;
-  // Only students with a card can be scanned
-  const withCard = students.filter((s) => s.username).length;
+  // Only students with a username can have a card to scan
+  const scannable = students.filter((s) => s.username).length;
 
   return (
     <>
@@ -184,7 +189,7 @@ export function QrAttendanceScanner({ students, onDone, saving }: QrAttendanceSc
             )}
           </div>
 
-          <p className="text-center text-lg font-bold">{t("count", { scanned: scanned.length, total: withCard })}</p>
+          <p className="text-center text-lg font-bold">{t("count", { scanned: scanned.length, total: scannable })}</p>
 
           <ul className="flex-1 space-y-1 overflow-y-auto text-sm">
             {students.map((s) => {
@@ -193,11 +198,17 @@ export function QrAttendanceScanner({ students, onDone, saving }: QrAttendanceSc
                 <li key={s.id} className="flex items-center gap-2 rounded-md px-2 py-1.5">
                   {done ? <CheckCircle2 className="h-4 w-4 text-success" /> : <Circle className="h-4 w-4 text-muted-foreground" />}
                   <span className={done ? "font-medium" : "text-muted-foreground"}>{s.name}</span>
-                  {!s.username && <span className="text-xs text-muted-foreground">({t("noCard")})</span>}
                 </li>
               );
             })}
           </ul>
+
+          <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
+            <Label htmlFor="mark-rest-absent" className="text-sm leading-snug">
+              {t("markRestAbsent")}
+            </Label>
+            <Switch id="mark-rest-absent" checked={markRestAbsent} onCheckedChange={setMarkRestAbsent} />
+          </div>
 
           <div className="flex gap-2">
             <Button variant="outline" className="h-12" onClick={() => setOpen(false)} aria-label={t("cancel")}>

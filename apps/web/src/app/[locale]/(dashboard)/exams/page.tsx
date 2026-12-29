@@ -155,7 +155,7 @@ export default function ExamsPage() {
                           {exam.student?.name ?? t("unknownStudent")}
                         </CardTitle>
                         <Badge variant={exam.passed ? "default" : "destructive"} className={`text-xs ${exam.passed ? "bg-green-600 hover:bg-green-700" : ""}`}>
-                          {exam.score ?? 0}/100
+                          {exam.finalScore !== null ? Math.round(exam.finalScore) : "-"}/100
                         </Badge>
                       </div>
                       <CardDescription className="text-xs">

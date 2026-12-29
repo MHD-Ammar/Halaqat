@@ -27,7 +27,12 @@ export function InstallAppCard({ className }: { className?: string }) {
   const [guideOpen, setGuideOpen] = useState(false);
 
   useEffect(() => {
-    const dismissedAt = Number(localStorage.getItem(DISMISSED_KEY) ?? 0);
+    let dismissedAt = 0;
+    try {
+      dismissedAt = Number(localStorage.getItem(DISMISSED_KEY) ?? 0);
+    } catch {
+      // Storage blocked (private mode, site data off): treat it as never dismissed
+    }
     setShow(!isInstalled() && Date.now() - dismissedAt > HIDE_FOR_MS);
     setApple(isAppleMobile());
   }, []);
@@ -35,7 +40,11 @@ export function InstallAppCard({ className }: { className?: string }) {
   if (!show || (!canPrompt && !apple)) return null;
 
   const dismiss = () => {
-    localStorage.setItem(DISMISSED_KEY, String(Date.now()));
+    try {
+      localStorage.setItem(DISMISSED_KEY, String(Date.now()));
+    } catch {
+      // Storage blocked: the card hides for this visit only
+    }
     setShow(false);
   };
 

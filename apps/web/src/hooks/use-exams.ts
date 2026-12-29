@@ -24,7 +24,8 @@ export interface Exam {
   studentId: string;
   examinerId: string;
   date: string;
-  score: number | null;
+  /** The score out of 100, set once the exam is scored */
+  finalScore: number | null;
   status: "PENDING" | "COMPLETED";
   notes?: string;
   passed?: boolean | null;

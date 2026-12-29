@@ -74,4 +74,14 @@ export class CreateExamDto {
   @Min(1, { each: true })
   @Max(30, { each: true })
   testedParts?: number[];
+
+  /**
+   * An exam this examiner started for the student and never scored (the marks
+   * were refused, then the part changed): it is used again, so no unscored
+   * exam is left behind
+   */
+  @ApiPropertyOptional({ description: "An unscored exam of this examiner to use again" })
+  @IsOptional()
+  @IsUUID()
+  reuseExamId?: string;
 }

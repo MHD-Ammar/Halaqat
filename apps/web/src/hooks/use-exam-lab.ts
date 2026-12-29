@@ -81,6 +81,8 @@ export function useSubmitExam(studentId: string) {
   return useMutation({
     mutationFn: async (input: {
       examId: string | null;
+      /** An unscored exam from a refused send on another part, to use again */
+      reuseExamId: string | null;
       juzNumber: number;
       questions: ExamQuestionInput[];
       notes: string;
@@ -88,7 +90,13 @@ export function useSubmitExam(studentId: string) {
     }) => {
       let examId = input.examId;
       if (!examId) {
-        examId = (await api.post<{ id: string }>("/exams", { studentId, juzNumber: input.juzNumber })).data.id;
+        examId = (
+          await api.post<{ id: string }>("/exams", {
+            studentId,
+            juzNumber: input.juzNumber,
+            ...(input.reuseExamId ? { reuseExamId: input.reuseExamId } : {}),
+          })
+        ).data.id;
         input.onCreated(examId);
       }
       const done = await api.post<ScoredExam>(`/exams/${examId}/submit`, {

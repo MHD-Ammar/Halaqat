@@ -132,7 +132,12 @@ export function CircleGoalSheet({ circleId }: { circleId: string }) {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label htmlFor="goal-from">{t("from")}</Label>
-                <Input id="goal-from" type="date" min={today} value={startDate} onChange={(e) => setStart(e.target.value)} />
+                <Input id="goal-from" type="date" min={today} value={startDate} onChange={(e) => {
+                    setStart(e.target.value);
+                    // An end before the new start is dropped, so the default end follows the start
+                    if (pickedEnd && pickedEnd < e.target.value) setEnd("");
+                  }}
+                />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="goal-to">{t("to")}</Label>
