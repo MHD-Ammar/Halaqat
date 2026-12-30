@@ -19,8 +19,9 @@ import {
   Coffee,
 } from "lucide-react";
 import { useTranslations, useFormatter } from "next-intl";
-import { useState, useMemo, useCallback, useEffect } from "react";
+import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 
+import { PreviousDayCard } from "@/components/attendance/previous-day-card";
 import { QrAttendanceScanner } from "@/components/attendance/qr-attendance-scanner";
 import { CircleGoalSheet } from "@/components/circle-challenge/circle-goal-sheet";
 import { CircleSwitcher } from "@/components/circle-switcher";
@@ -36,6 +37,7 @@ import {
   CardTitle,
   CardFooter,
 } from "@/components/ui/card";
+import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useStartSession } from "@/hooks";
 import { useCirclePlans } from "@/hooks/use-memorization-plan";
@@ -189,8 +191,9 @@ export default function DashboardPage() {
         (a) => a.studentId === studentId,
       )?.status;
 
-      if (nextStatus === originalStatus) {
-        // Remove from local changes if back to original
+      // Back to the saved status: the mark goes, unless a save is running (its
+      // answer may change the row, so the teacher's last pick is kept as a mark)
+      if (nextStatus === originalStatus && !updateMutation.isPending) {
         setLocalChanges((prev) => {
           const newState = { ...prev };
           delete newState[studentId];
@@ -203,7 +206,7 @@ export default function DashboardPage() {
         }));
       }
     },
-    [session?.attendances],
+    [session?.attendances, updateMutation.isPending],
   );
 
   // Get effective status (local change or original)
@@ -214,28 +217,82 @@ export default function DashboardPage() {
     [localChanges],
   );
 
-  // Save changes
-  const handleSave = useCallback(async () => {
-    const updates = Object.entries(localChanges).map(([studentId, status]) => ({
-      studentId,
-      status,
-    }));
+  // The rows nobody saved yet: confirming marks them present as they stand
+  const unsavedIds = useMemo(
+    () => (session?.attendances ?? []).filter((a) => !a.recordedAt).map((a) => a.studentId),
+    [session?.attendances],
+  );
+  // The register the "did everyone else come?" dialog is about: it shows only
+  // while the page is on that register (another circle chosen meanwhile hides it)
+  const [confirmFor, setConfirmFor] = useState<string | null>(null);
+  const confirmOpen = confirmFor !== null && confirmFor === session?.id;
+  // Once the page moves to another register, the question is dropped (it doesn't come back later)
+  useEffect(() => {
+    setConfirmFor((current) => (current !== null && current !== session?.id ? null : current));
+  }, [session?.id]);
 
-    try {
-      await updateMutation.mutateAsync(updates);
-      setLocalChanges({});
-      toast({
-        title: tCommon("success"),
-        description: t("attendanceSaved"),
-      });
-    } catch {
-      toast({
-        title: tCommon("error"),
-        description: t("attendanceSaveFailed"),
-        variant: "destructive",
-      });
-    }
-  }, [localChanges, updateMutation, toast, t, tCommon]);
+  /**
+   * Saves the teacher's marks, each as an update (the server counts every row
+   * marked as saved, even one whose status was already the same), and the rows
+   * in `confirm` that the teacher didn't mark, as they stand. Once saved, the
+   * teacher's marks in `clear` leave the unsaved list (a mark made meanwhile
+   * stays). With nothing to send it sends nothing and says nothing.
+   * Returns the saved register, or null when the save failed.
+   */
+  const saveRows = useCallback(
+    async (marks: Record<string, AttendanceStatus>, confirm: string[] = [], clear = marks) => {
+      const updates = Object.entries(marks).map(([studentId, status]) => ({ studentId, status }));
+      const confirmed = [...new Set(confirm)].filter((id) => !(id in marks));
+      if (updates.length === 0 && confirmed.length === 0) return session ?? null;
+      try {
+        const register = await updateMutation.mutateAsync({ updates, confirmed });
+        // A mark now equal to what the register holds, on a row already saved,
+        // has nothing left to save (an unsaved row keeps it, to be saved)
+        const holds = new Map(register.attendances.filter((a) => a.recordedAt).map((a) => [a.studentId, a.status]));
+        setLocalChanges((current) => {
+          const left = { ...current };
+          for (const [id, status] of Object.entries(clear)) if (left[id] === status) delete left[id];
+          for (const [id, status] of Object.entries(left)) if (holds.get(id) === status) delete left[id];
+          return left;
+        });
+        toast({ title: tCommon("success"), description: t("attendanceSaved") });
+        return register;
+      } catch {
+        toast({ title: tCommon("error"), description: t("attendanceSaveFailed"), variant: "destructive" });
+        return null;
+      }
+    },
+    [session, updateMutation, toast, t, tCommon],
+  );
+
+  // The latest marks, read after a save returns (marks made meanwhile included)
+  const latestChanges = useRef(localChanges);
+  useEffect(() => {
+    latestChanges.current = localChanges;
+  }, [localChanges]);
+
+  // Save the marks. Then, if rows of today's open register are still unsaved,
+  // ask at once whether everyone else came, so the day counts for them too
+  const handleSave = useCallback(async () => {
+    const register = await saveRows(localChanges);
+    const others = register?.attendances.filter((a) => !a.recordedAt && !(a.studentId in latestChanges.current));
+    if (register?.status === "OPEN" && others && others.length > 0) setConfirmFor(register.id);
+  }, [localChanges, saveRows]);
+
+  // Everyone else came: the unsaved rows the teacher hasn't marked are confirmed
+  // as they stand (no status is sent for them, so a change made on another
+  // device stays), and any mark made meanwhile is saved with them. The dialog
+  // stays open when the save fails, to try again; Cancel only closes it (a save
+  // already sent goes on, and its toast says how it ended).
+  const othersToConfirm = useMemo(() => unsavedIds.filter((id) => !(id in localChanges)), [unsavedIds, localChanges]);
+  // Nothing left to ask about (another device saved the rest meanwhile): the question goes
+  useEffect(() => {
+    if (confirmOpen && othersToConfirm.length === 0 && !hasChanges) setConfirmFor(null);
+  }, [confirmOpen, othersToConfirm.length, hasChanges]);
+  const handleConfirm = useCallback(async () => {
+    if (!confirmOpen) return;
+    if (await saveRows(localChanges, othersToConfirm)) setConfirmFor(null);
+  }, [confirmOpen, localChanges, othersToConfirm, saveRows]);
 
   /**
    * After scanning the cards: the scanned students are present and, when the
@@ -249,18 +306,28 @@ export default function DashboardPage() {
         hasCard: !!a.student.username,
         status: getEffectiveStatus(a.studentId, a.status),
       }));
-      const changes = { ...localChanges, ...attendanceAfterScan(rows, scannedIds, markRestAbsent) };
-      const updates = Object.entries(changes).map(([studentId, status]) => ({ studentId, status }));
-      try {
-        if (updates.length > 0) await updateMutation.mutateAsync(updates);
-        setLocalChanges({});
-        toast({ title: tCommon("success"), description: t("attendanceSaved") });
-      } catch {
-        setLocalChanges(changes);
-        toast({ title: tCommon("error"), description: t("attendanceSaveFailed"), variant: "destructive" });
+      const scanned = { ...localChanges, ...attendanceAfterScan(rows, scannedIds, markRestAbsent) };
+      const changes = { ...scanned };
+      // Every scanned student shown present is sent as present (another device
+      // may have saved them otherwise); one marked late or excused by hand is
+      // confirmed as it stands. The others are saved only when the teacher
+      // marked them (absent, or by hand), so a partial scan confirms nobody it
+      // didn't see.
+      const shown = new Map(rows.map((r) => [r.studentId, r.status]));
+      for (const id of scannedIds) {
+        if (!(id in changes) && shown.get(id) === AttendanceStatus.PRESENT) changes[id] = AttendanceStatus.PRESENT;
+      }
+      // On failure the scan's marks come back (not the "present" it only meant
+      // to send again), with any mark made meanwhile
+      if (!(await saveRows(changes, scannedIds, localChanges))) {
+        setLocalChanges((current) => {
+          const next = { ...scanned };
+          for (const [id, status] of Object.entries(current)) if (localChanges[id] !== status) next[id] = status;
+          return next;
+        });
       }
     },
-    [localChanges, session?.attendances, getEffectiveStatus, updateMutation, toast, t, tCommon],
+    [localChanges, session?.attendances, getEffectiveStatus, saveRows],
   );
 
   // Calculate stats
@@ -363,6 +430,8 @@ export default function DashboardPage() {
       </div>
 
       <InstallAppCard className="mb-4" />
+
+      <PreviousDayCard circleId={circleId} className="mb-4" />
 
       {isRestToday(restDays) && (
         <div className="mb-4 flex items-center gap-2 rounded-lg border border-info/30 bg-info/10 p-3 text-sm font-medium text-info">
@@ -531,12 +600,12 @@ export default function DashboardPage() {
         </Card>
       )}
 
-      {/* Floating Save Button */}
-      {hasChanges && (
+      {/* Floating Save Button; with nothing changed, it confirms the rows nobody saved yet (everyone came) */}
+      {(hasChanges || (session?.status === "OPEN" && unsavedIds.length > 0)) && (
         <div className="fixed bottom-20 md:bottom-6 left-0 right-0 flex justify-center z-50 px-4">
           <Button
             size="lg"
-            onClick={handleSave}
+            onClick={hasChanges ? handleSave : () => setConfirmFor(session?.id ?? null)}
             disabled={updateMutation.isPending}
             className="shadow-lg min-w-[200px]"
           >
@@ -548,12 +617,28 @@ export default function DashboardPage() {
             ) : (
               <>
                 <Save className="w-4 h-4 me-2" />
-                {t("saveChanges")} ({Object.keys(localChanges).length})
+                {hasChanges ? (
+                  <>
+                    {t("saveChanges")} (<span dir="ltr">{Object.keys(localChanges).length}</span>)
+                  </>
+                ) : (
+                  t("confirmAttendance")
+                )}
               </>
             )}
           </Button>
         </div>
       )}
+      <ConfirmationDialog
+        open={confirmOpen}
+        onOpenChange={(open) => !open && setConfirmFor(null)}
+        title={t("confirmAttendanceTitle")}
+        description={t("confirmAttendanceText", { count: othersToConfirm.length })}
+        confirmLabel={t("confirmAttendance")}
+        isPending={updateMutation.isPending}
+        closeOnConfirm={false}
+        onConfirm={handleConfirm}
+      />
     </div>
   );
 }

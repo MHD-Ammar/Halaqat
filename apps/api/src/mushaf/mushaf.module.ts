@@ -14,7 +14,7 @@
 import { Module } from "@nestjs/common";
 import { TypeOrmModule } from "@nestjs/typeorm";
 
-
+import { GamificationModule } from "../gamification/gamification.module";
 import { RecitationMistake } from "./entities/recitation-mistake.entity";
 import { StudentMushafState } from "./entities/student-mushaf-state.entity";
 import { MushafController } from "./mushaf.controller";
@@ -30,6 +30,7 @@ import { Student } from "../students/entities/student.entity";
       Recitation,
       Student,
     ]),
+    GamificationModule, // A juz held firmly earns its badge
   ],
   controllers: [MushafController],
   providers: [MushafService],

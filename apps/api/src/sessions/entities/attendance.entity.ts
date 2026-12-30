@@ -30,6 +30,15 @@ export class Attendance extends BaseEntity {
   status!: AttendanceStatus;
 
   /**
+   * When the teacher first saved this row: marked it, or confirmed it as it
+   * stands (also when closing the session); a later correction keeps it. A row starts PRESENT, so until then
+   * it says nothing about whether the student came; badges, which are never
+   * taken back, read only saved rows.
+   */
+  @Column({ name: "recorded_at", type: "timestamp", nullable: true })
+  recordedAt!: Date | null;
+
+  /**
    * The session this attendance belongs to
    */
   @ManyToOne(() => Session, (session) => session.attendances, {

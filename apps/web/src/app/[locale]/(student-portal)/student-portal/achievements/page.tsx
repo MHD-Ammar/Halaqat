@@ -3,17 +3,50 @@
 import { motion } from "framer-motion";
 import { Lock } from "lucide-react";
 import { useTranslations, useLocale } from "next-intl";
+import { useEffect, useRef, useState } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useStudentAchievements } from "@/hooks/use-student-achievements";
+import { useUserProfile } from "@/hooks/use-user-profile";
+import { takeNewBadges } from "@/lib/badges-seen";
+import { localizedText } from "@/lib/utils";
 
 import { MyProgress } from "../_components/MyProgress";
+
+/** The unit each badge counts in; quests are the old default */
+const PROGRESS_LABEL: Record<string, string> = {
+  TOTAL_XP: "progress_xp",
+  STREAK_DAYS: "progress_days",
+  TOTAL_QUESTS_CATEGORY: "progress_quests",
+  JUZ_HELD: "progress_juz",
+  COMMITMENT_WEEKS: "progress_weeks",
+  COMEBACKS: "progress_comebacks",
+};
 
 export default function TrophyRoomPage() {
   const t = useTranslations("StudentPortal");
   const locale = useLocale();
-  const { data: achievements, isLoading } = useStudentAchievements();
+  const { data: achievements, isLoading, dataUpdatedAt } = useStudentAchievements({ refetchOnMount: "always" });
+  // The list must come from a fetch made after the page opened (a failed refetch keeps the old one)
+  const [openedAt] = useState(() => Date.now());
+  const isFresh = dataUpdatedAt >= openedAt;
+  const { data: profile } = useUserProfile();
+  // Badges earned since the last visit (a teacher's record can earn one while the app
+  // is closed): worked out once, from the list fetched after the page opened
+  const [newIds, setNewIds] = useState<Set<string> | null>(null);
+  // Taken once per visit and student: the effect may run twice in development (strict mode)
+  const takenFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!achievements || !isFresh || !profile || takenFor.current === profile.id) return;
+    takenFor.current = profile.id;
+    setNewIds(
+      takeNewBadges(
+        profile.id,
+        achievements.flatMap((a) => (a.isUnlocked && a.unlockedAt ? [{ id: a.id, unlockedAt: a.unlockedAt }] : [])),
+      ),
+    );
+  }, [achievements, isFresh, profile]);
 
   const RARITY_CONFIG = {
     COMMON: {
@@ -124,8 +157,13 @@ export default function TrophyRoomPage() {
                     : "border-dashed border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50"
                 }`}
               >
+                {newIds?.has(achievement.id) && (
+                  <span className="absolute start-3 top-3 z-10 rounded-full bg-success px-2 py-1 text-xs font-bold text-success-foreground">
+                    {t("badgeNew")}
+                  </span>
+                )}
                 {/* Rarity Badge */}
-                <div className="absolute top-3 right-3 z-10">
+                <div className="absolute top-3 end-3 z-10">
                   <span className={`text-xs px-2 py-1 rounded-full font-bold shadow-sm flex items-center gap-1 ${
                     isUnlocked 
                       ? `${rarityConfig.badgeBg} text-white` 
@@ -153,13 +191,13 @@ export default function TrophyRoomPage() {
                   <h3 className={`font-bold text-lg mb-2 ${
                     isUnlocked ? rarityConfig.textColor : "text-gray-500"
                   }`}>
-                    {achievement.title}
+                    {localizedText(locale, achievement.titleEn, achievement.title)}
                   </h3>
                   
                   <p className={`text-sm flex-1 ${
                     isUnlocked ? `${rarityConfig.textColor} opacity-80` : "text-gray-400"
                   }`}>
-                    {achievement.description}
+                    {localizedText(locale, achievement.descriptionEn, achievement.description)}
                   </p>
 
                   {/* Progress & Date Section */}
@@ -172,17 +210,15 @@ export default function TrophyRoomPage() {
                           ) 
                         })}
                       </div>
-                    ) : (
+                    ) : achievement.currentProgress === null ? null : (
                       <>
                         <div className="flex justify-between text-xs text-gray-500 font-medium">
                           <span>{t("progress")}</span>
                           <span>
-                            {achievement.criteriaType === "TOTAL_XP" 
-                              ? t("progress_xp", { current: achievement.currentProgress, target: achievement.criteriaTarget })
-                              : achievement.criteriaType === "STREAK_DAYS"
-                              ? t("progress_days", { current: achievement.currentProgress, target: achievement.criteriaTarget })
-                              : t("progress_quests", { current: achievement.currentProgress, target: achievement.criteriaTarget })
-                            }
+                            {t(PROGRESS_LABEL[achievement.criteriaType] ?? "progress_quests", {
+                              current: achievement.currentProgress,
+                              target: achievement.criteriaTarget,
+                            })}
                           </span>
                         </div>
                         <div className="w-full bg-gray-200 dark:bg-gray-800 rounded-full h-1.5 overflow-hidden">
@@ -191,6 +227,9 @@ export default function TrophyRoomPage() {
                             style={{ width: `${achievement.progressPercent}%` }}
                           />
                         </div>
+                        {achievement.criteriaType === "COMEBACKS" && (
+                          <p className="text-xs text-muted-foreground">{t("comebackCountsAfterClose")}</p>
+                        )}
                       </>
                     )}
                   </div>

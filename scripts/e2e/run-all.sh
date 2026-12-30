@@ -15,7 +15,8 @@ if curl -s -o /dev/null "http://127.0.0.1:${PORT:-3001}/api"; then
 fi
 export PGPASSWORD="${DB_PASSWORD:-}"
 export TMP_DIR=$(mktemp -d)
-PG="psql -h ${DB_HOST:-127.0.0.1} -p ${DB_PORT:-5432} -U ${DB_USER:-postgres}"
+# Every psql session keeps times in UTC, as the API does (common/utils/utc-clock.ts)
+PG="env PGTZ=UTC psql -h ${DB_HOST:-127.0.0.1} -p ${DB_PORT:-5432} -U ${DB_USER:-postgres}"
 $PG -d postgres -c "drop database if exists $DB_NAME" -c "create database $DB_NAME" >/dev/null || exit 1
 $PG -d "$DB_NAME" -c 'create extension if not exists "uuid-ossp"' >/dev/null
 pnpm --filter @halaqat/types build >"$TMP_DIR/types.log" 2>&1 || { echo "TYPES BUILD FAILED"; tail -5 "$TMP_DIR/types.log"; exit 1; }

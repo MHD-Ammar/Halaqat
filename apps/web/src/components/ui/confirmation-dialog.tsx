@@ -26,6 +26,8 @@ interface ConfirmationDialogProps {
   variant?: "default" | "destructive";
   icon?: ReactNode;
   isPending?: boolean;
+  /** False: the dialog stays open on confirm, for the parent to close once the action succeeds */
+  closeOnConfirm?: boolean;
   onConfirm: () => void | Promise<void>;
 }
 
@@ -39,13 +41,17 @@ export function ConfirmationDialog({
   variant = "default",
   icon,
   isPending = false,
+  closeOnConfirm = true,
   onConfirm,
 }: ConfirmationDialogProps) {
   const tCommon = useTranslations("Common");
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
+      {/* While the action runs, Cancel and Escape don't close the dialog, except
+          in one that stays open for its parent to close: there both close it, so
+          a stalled request never traps the page */}
+      <AlertDialogContent onEscapeKeyDown={(e) => isPending && closeOnConfirm && e.preventDefault()}>
         <AlertDialogHeader>
           <AlertDialogTitle
             className={`flex items-center gap-2 ${
@@ -58,7 +64,7 @@ export function ConfirmationDialog({
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="flex gap-2">
-          <AlertDialogCancel disabled={isPending}>
+          <AlertDialogCancel disabled={isPending && closeOnConfirm}>
             {cancelLabel || tCommon("cancel")}
           </AlertDialogCancel>
           {/* We use Button inside AlertDialogAction or just a custom button to handle loading state better */}
@@ -73,6 +79,7 @@ export function ConfirmationDialog({
                 e.preventDefault();
                 return;
               }
+              if (!closeOnConfirm) e.preventDefault();
               // If it's a promise, we might want to prevent default until it resolves, 
               // but typically the parent component handles `isPending` via mutation state.
               // For simplicity, we just execute onConfirm. 

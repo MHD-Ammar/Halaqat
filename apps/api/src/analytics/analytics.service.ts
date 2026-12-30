@@ -6,11 +6,25 @@
  */
 
 import { AttendanceStatus } from "@halaqat/types";
-import { Injectable, ForbiddenException, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Injectable, ForbiddenException, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Repository, MoreThanOrEqual, Between } from "typeorm";
+import { Between, Equal, Repository } from "typeorm";
 
 import { Circle } from "../circles/entities/circle.entity";
+import { ATTENDED } from "../commitment/commitment-rules";
+import {
+  addDays,
+  atOrAfterMomentSql,
+  dayStartIn,
+  localMidnightOf,
+  mosqueDayStart,
+  mosqueMidnight,
+  mosqueTimeZone,
+  mosqueToday,
+  dayInTimeZone,
+  isPlausibleDay,
+  daysBetween,
+} from "../common/utils/mosque-day";
 import { PointTransaction } from "../points/entities/point-transaction.entity";
 import { Recitation } from "../progress/entities/recitation.entity";
 import { Session } from "../sessions/entities/session.entity";
@@ -48,6 +62,15 @@ interface RawCountResult {
   count: string;
 }
 
+/** A day given in a query (YYYY-MM-DD) */
+function dayParam(value: string): string {
+  if (!isPlausibleDay(value)) throw new BadRequestException("Dates must be real days (YYYY-MM-DD)");
+  return value;
+}
+
+/** The longest range the teacher dashboard reads at once */
+const MAX_RANGE_DAYS = 366;
+
 @Injectable()
 export class AnalyticsService {
   constructor(
@@ -66,11 +89,13 @@ export class AnalyticsService {
   ) {}
 
   /**
-   * Get daily overview statistics
+   * Today's figures for one mosque, by its own day. Without a mosque (the
+   * platform's own view) the day is UTC's, so a mosque far from UTC can show
+   * its sessions on the next or the previous day there.
    */
   async getDailyOverview(mosqueId?: string | null): Promise<DailyOverview> {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    // Sessions are dated by the mosque's day
+    const today = await mosqueMidnight(this.studentRepository.manager, mosqueId);
 
     // Total active students (not soft-deleted)
     const totalStudents = await this.studentRepository.count({
@@ -80,7 +105,7 @@ export class AnalyticsService {
     // Today's sessions
     const todaySessions = await this.sessionRepository.find({
       where: {
-        date: MoreThanOrEqual(today),
+        date: Equal(today),
         ...(mosqueId ? { mosqueId } : {}),
       },
       relations: ["attendances"],
@@ -93,7 +118,8 @@ export class AnalyticsService {
     for (const session of todaySessions) {
       for (const attendance of session.attendances || []) {
         totalAttendances++;
-        if (attendance.status === AttendanceStatus.PRESENT) {
+        // Late still came, as on the teacher dashboard
+        if (ATTENDED.includes(attendance.status)) {
           presentCount++;
         }
       }
@@ -110,7 +136,7 @@ export class AnalyticsService {
       const query = this.pointTransactionRepository
         .createQueryBuilder("pt")
         .select("COALESCE(SUM(pt.amount), 0)", "total")
-        .where("pt.createdAt >= :today", { today });
+        .where(atOrAfterMomentSql("pt.created_at", "dayStart"), { dayStart: (await mosqueDayStart(this.studentRepository.manager, mosqueId)).toISOString() });
 
       if (mosqueId) {
         query
@@ -143,8 +169,8 @@ export class AnalyticsService {
     teacherId: string,
     mosqueId?: string,
   ): Promise<DailyOverview> {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    // Sessions are dated by the mosque's day
+    const today = await mosqueMidnight(this.studentRepository.manager, mosqueId);
 
     // Get circles belonging to this teacher
     // Security: Verify mosqueId if provided
@@ -179,7 +205,7 @@ export class AnalyticsService {
     const todaySessions = await this.sessionRepository.find({
       where: circleIds.map((circleId) => ({
         circleId,
-        date: MoreThanOrEqual(today),
+        date: Equal(today),
       })),
       relations: ["attendances"],
     });
@@ -191,7 +217,8 @@ export class AnalyticsService {
     for (const session of todaySessions) {
       for (const attendance of session.attendances || []) {
         totalAttendances++;
-        if (attendance.status === AttendanceStatus.PRESENT) {
+        // Late still came, as on the teacher dashboard
+        if (ATTENDED.includes(attendance.status)) {
           presentCount++;
         }
       }
@@ -212,7 +239,7 @@ export class AnalyticsService {
       const pointsResult = await this.pointTransactionRepository
         .createQueryBuilder("pt")
         .select("COALESCE(SUM(pt.amount), 0)", "total")
-        .where("pt.createdAt >= :today", { today })
+        .where(atOrAfterMomentSql("pt.created_at", "dayStart"), { dayStart: (await mosqueDayStart(this.studentRepository.manager, mosqueId)).toISOString() })
         .andWhere("pt.studentId IN (:...studentIds)", { studentIds })
         .getRawOne();
 
@@ -236,8 +263,11 @@ export class AnalyticsService {
   async getTeacherPerformance(
     mosqueId?: string,
   ): Promise<TeacherPerformance[]> {
-    const threeDaysAgo = new Date();
-    threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);
+    // Active = a session in the last three days of the mosque's calendar
+    const threeDaysAgo = addDays(
+      mosqueId ? await mosqueToday(this.studentRepository.manager, mosqueId) : dayInTimeZone(undefined),
+      -3,
+    );
 
     // 1. Get ALL teachers in the mosque
     const teacherWhere: Record<string, unknown> = { role: "TEACHER" };
@@ -294,8 +324,8 @@ export class AnalyticsService {
 
           if (lastSession) {
             lastSessionDate = lastSession.date;
-            isActive =
-              new Date(lastSessionDate) >= threeDaysAgo;
+            // A date column reads back as its day (YYYY-MM-DD)
+            isActive = String(lastSessionDate).slice(0, 10) >= threeDaysAgo;
           }
         } catch {
           // Ignore errors
@@ -326,8 +356,8 @@ export class AnalyticsService {
     role: string,
     mosqueId?: string | null,
   ): Promise<DailyOverview & { totalCircles?: number; examsToday?: number }> {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    // Sessions are dated by the mosque's day
+    const today = await mosqueMidnight(this.studentRepository.manager, mosqueId);
 
     // Base case: Teacher stats (existing logic)
     if (role.toUpperCase() === "TEACHER") {
@@ -347,7 +377,8 @@ export class AnalyticsService {
       ]);
 
       // Get base overview and add mosque-specific counts
-      const baseOverview = await this.getDailyOverview();
+      // This mosque's figures only
+      const baseOverview = await this.getDailyOverview(mosqueId);
       return {
         ...baseOverview,
         totalStudents,
@@ -363,7 +394,7 @@ export class AnalyticsService {
         .select("COUNT(*)", "count")
         .from("exam", "e")
         .where("e.examiner_id = :userId", { userId })
-        .andWhere("e.date >= :today", { today })
+        .andWhere("e.date = :today", { today })
         .getRawOne();
 
       // Count unique students tested today
@@ -372,7 +403,7 @@ export class AnalyticsService {
         .select("COUNT(DISTINCT e.student_id)", "count")
         .from("exam", "e")
         .where("e.examiner_id = :userId", { userId })
-        .andWhere("e.date >= :today", { today })
+        .andWhere("e.date = :today", { today })
         .getRawOne();
 
       return {
@@ -389,15 +420,26 @@ export class AnalyticsService {
   }
 
   /**
-   * Get comprehensive teacher dashboard data for a date range
+   * Get comprehensive teacher dashboard data for a range of the mosque's days
+   * (`fromDay` to `toDay`, YYYY-MM-DD, both counted): the last seven days by default
    */
   async getTeacherDashboard(
     teacherId: string,
-    mosqueId: string | undefined,
-    from: Date,
-    to: Date,
+    mosqueId: string,
+    fromParam: string | undefined,
+    toParam: string | undefined,
     circleId?: string,
   ) {
+    const toDay = toParam ? dayParam(toParam) : await mosqueToday(this.studentRepository.manager, mosqueId);
+    const fromDay = fromParam ? dayParam(fromParam) : addDays(toDay, -6);
+    if (fromDay > toDay) throw new BadRequestException("The start day must not be after the end day");
+    if (daysBetween(fromDay, toDay) >= MAX_RANGE_DAYS) throw new BadRequestException("Pick a range of a year at most");
+    // Session dates are mosque days; points have times, from the first day's start to the day after the last
+    const from = localMidnightOf(fromDay);
+    const to = localMidnightOf(toDay);
+    const timeZone = await mosqueTimeZone(this.studentRepository.manager, mosqueId);
+    const rangeStart = dayStartIn(timeZone, fromDay).toISOString();
+    const rangeEnd = dayStartIn(timeZone, addDays(toDay, 1)).toISOString();
     // Get circles belonging to this teacher, or only the one asked for
     const where: Record<string, unknown> = { teacherId };
     if (mosqueId) {
@@ -443,7 +485,8 @@ export class AnalyticsService {
         date: Between(from, to),
       })),
       relations: ["attendances"],
-      order: { date: "DESC" },
+      // Several circles meet on one day: the newest session first among them
+      order: { date: "DESC", createdAt: "DESC" },
     });
 
     const totalSessions = sessions.length;
@@ -472,14 +515,13 @@ export class AnalyticsService {
         attendanceByDate[dateStr].total++;
         totalAttendanceRecords++;
 
+        if (ATTENDED.includes(att.status)) totalPresent++; // late counts as present for rate
         if (att.status === AttendanceStatus.PRESENT) {
           attendanceByDate[dateStr].present++;
-          totalPresent++;
         } else if (att.status === AttendanceStatus.ABSENT) {
           attendanceByDate[dateStr].absent++;
         } else if (att.status === AttendanceStatus.LATE) {
           attendanceByDate[dateStr].late++;
-          totalPresent++; // late counts as present for rate
         }
       }
     }
@@ -515,10 +557,8 @@ export class AnalyticsService {
       const pointsResult = await this.pointTransactionRepository
         .createQueryBuilder("pt")
         .select("COALESCE(SUM(pt.amount), 0)", "total")
-        .where("pt.createdAt >= :from", { from })
-        .andWhere("pt.createdAt <= :toEnd", {
-          toEnd: new Date(to.getTime() + 24 * 60 * 60 * 1000),
-        })
+        .where(atOrAfterMomentSql("pt.created_at", "rangeStart"), { rangeStart })
+        .andWhere(`NOT ${atOrAfterMomentSql("pt.created_at", "rangeEnd")}`, { rangeEnd })
         .andWhere("pt.studentId IN (:...studentIds)", { studentIds })
         .getRawOne();
 
@@ -540,10 +580,8 @@ export class AnalyticsService {
         .createQueryBuilder("pt")
         .select("pt.studentId", "studentId")
         .addSelect("COALESCE(SUM(pt.amount), 0)", "totalPoints")
-        .where("pt.createdAt >= :from", { from })
-        .andWhere("pt.createdAt <= :toEnd", {
-          toEnd: new Date(to.getTime() + 24 * 60 * 60 * 1000),
-        })
+        .where(atOrAfterMomentSql("pt.created_at", "rangeStart"), { rangeStart })
+        .andWhere(`NOT ${atOrAfterMomentSql("pt.created_at", "rangeEnd")}`, { rangeEnd })
         .andWhere("pt.studentId IN (:...studentIds)", { studentIds })
         .groupBy("pt.studentId")
         .orderBy('"totalPoints"', "DESC")
@@ -567,10 +605,7 @@ export class AnalyticsService {
           }
           const record = studentAttendance[sid];
           record.total++;
-          if (
-            att.status === AttendanceStatus.PRESENT ||
-            att.status === AttendanceStatus.LATE
-          ) {
+          if (ATTENDED.includes(att.status)) {
             record.present++;
           }
         }
@@ -611,10 +646,7 @@ export class AnalyticsService {
       let presentCount = 0;
       let absentCount = 0;
       for (const att of s.attendances || []) {
-        if (
-          att.status === AttendanceStatus.PRESENT ||
-          att.status === AttendanceStatus.LATE
-        ) {
+        if (ATTENDED.includes(att.status)) {
           presentCount++;
         } else {
           absentCount++;

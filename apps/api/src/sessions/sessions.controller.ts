@@ -26,8 +26,10 @@ import {
   ApiParam,
   ApiQuery,
 } from "@nestjs/swagger";
+import { isUUID } from "class-validator";
 
 import { BulkAttendanceDto } from "./dto/bulk-attendance.dto";
+import { CloseSessionDto } from "./dto/close-session.dto";
 import { teacherScope } from "./session-access";
 import { SessionsService } from "./sessions.service";
 import { CurrentMosqueId } from "../auth/decorators/current-mosque-id.decorator";
@@ -68,6 +70,37 @@ export class SessionsController {
   ) {
     const teacherId = teacherScope(user);
     return this.sessionsService.findTodaySession(circleId, mosqueId, teacherId);
+  }
+
+  /**
+   * The circle's last register before today that the teacher didn't confirm
+   * GET /api/sessions/previous-unsaved?circleId=...
+   */
+  @Get("previous-unsaved")
+  @Roles(UserRole.TEACHER)
+  @ApiOperation({
+    summary: "The last register left unsaved",
+    description:
+      "The circle's last register before today, at most a week old, with the students whose rows nobody saved; null when there is none.",
+  })
+  @ApiQuery({ name: "circleId", description: "Circle UUID", required: true })
+  @ApiQuery({ name: "skip", description: "Session UUIDs to leave out, comma-separated (20 at most)", required: false })
+  @ApiResponse({ status: 200, description: "{ id, date, students: [{ id, name, recited }] } or null" })
+  findPreviousUnsaved(
+    @Query("circleId", ParseUUIDPipe) circleId: string,
+    @CurrentUser() user: { id: string; role: UserRole },
+    @CurrentMosqueId() mosqueId: string,
+    @Query("skip") skip?: unknown,
+  ) {
+    // Anything that isn't an id is ignored (a repeated or nested parameter
+    // too): the list only narrows the answer
+    const skipped = [skip ?? []]
+      .flat()
+      .filter((v): v is string => typeof v === "string")
+      .flatMap((v) => v.split(","))
+      .filter((id) => isUUID(id))
+      .slice(-20); // the newest, as the card lists them last
+    return this.sessionsService.findPreviousUnsaved(circleId, mosqueId, skipped, teacherScope(user));
   }
 
   /**
@@ -184,7 +217,7 @@ export class SessionsController {
   @Roles(UserRole.TEACHER, UserRole.ADMIN, UserRole.SUPERVISOR)
   @ApiOperation({
     summary: "Close session",
-    description: "Mark a session as closed",
+    description: "Mark a session as closed; the rows listed in confirmed are saved as they stand",
   })
   @ApiParam({ name: "id", description: "Session UUID" })
   @ApiResponse({ status: 200, description: "Session closed successfully" })
@@ -193,8 +226,9 @@ export class SessionsController {
     @Param("id", ParseUUIDPipe) id: string,
     @CurrentUser() user: { id: string; role: UserRole },
     @CurrentMosqueId() mosqueId: string,
+    @Body() dto: CloseSessionDto,
   ) {
     const teacherId = teacherScope(user);
-    return this.sessionsService.closeSession(id, mosqueId, teacherId);
+    return this.sessionsService.closeSession(id, mosqueId, dto.confirmed, teacherId);
   }
 }

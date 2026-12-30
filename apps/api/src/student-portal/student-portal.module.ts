@@ -13,7 +13,6 @@ import { StudentPortalController } from "./student-portal.controller";
 import { StudentPortalService } from "./student-portal.service";
 import { CircleChallengeModule } from "../circle-challenge/circle-challenge.module";
 import { CommitmentModule } from "../commitment/commitment.module";
-import { AchievementService } from "../gamification/achievement.service";
 import { Achievement } from "../gamification/entities/achievement.entity";
 import { MilestoneReward } from "../gamification/entities/milestone-reward.entity";
 import { StudentAchievement } from "../gamification/entities/student-achievement.entity";
@@ -47,7 +46,7 @@ import { Student } from "../students/entities/student.entity";
     CircleChallengeModule,
   ],
   controllers: [StudentPortalController, LeaderboardController],
-  providers: [StudentPortalService, AchievementService],
+  providers: [StudentPortalService],
   exports: [StudentPortalService],
 })
 export class StudentPortalModule {}

@@ -9,6 +9,12 @@ export enum AchievementCriteriaType {
   /** Old badges only: the daily streak is gone (ADR 0002), so none is earned or made now */
   STREAK_DAYS = "STREAK_DAYS",
   TOTAL_XP = "TOTAL_XP",
+  /** Juz' memorized in full and held firmly (stability 85 or more); badges for real achievements (reference study, part 5) */
+  JUZ_HELD = "JUZ_HELD",
+  /** Weeks whose commitment was kept in full, not in a row */
+  COMMITMENT_WEEKS = "COMMITMENT_WEEKS",
+  /** Times the student came back after an absence */
+  COMEBACKS = "COMEBACKS",
 }
 
 export enum AchievementRarity {
@@ -25,6 +31,13 @@ export class Achievement extends BaseEntity {
 
   @Column({ type: "text" })
   description!: string;
+
+  /** English title and description, where the badge has them (the platform's do) */
+  @Column({ name: "title_en", type: "varchar", length: 255, nullable: true })
+  titleEn!: string | null;
+
+  @Column({ name: "description_en", type: "text", nullable: true })
+  descriptionEn!: string | null;
 
   @Column({ name: "badge_icon", type: "varchar", length: 255 })
   badgeIcon!: string;

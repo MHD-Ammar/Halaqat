@@ -2,6 +2,7 @@ import { juzOfPage, juzPageRange, RecitationQuality } from "@halaqat/types";
 import { Rating } from "ts-fsrs";
 
 import {
+  heldJuzCount,
   dueReviewPages,
   gradeFor,
   juzStability,
@@ -125,5 +126,23 @@ describe("dueReviewPages", () => {
     expect(at(0.97)).toBeGreaterThan(at(0.7));
     // The same pages under every aim: a higher aim only adds pages
     expect(dueReviewPages(pages, day(5), 5, 0.97)).toEqual(expect.arrayContaining(dueReviewPages(pages, day(5), 5, 0.7)));
+  });
+});
+
+describe("heldJuzCount", () => {
+  const juz = (learnedPages: number, totalPages: number, score: number | null) => ({
+    juz: 1,
+    score,
+    label: null,
+    learnedPages,
+    totalPages,
+  });
+
+  it("counts a juz memorized in full whose stability is 85 or more", () => {
+    expect(heldJuzCount([juz(20, 20, 85), juz(20, 20, 92)])).toBe(2);
+  });
+
+  it("leaves out a juz not memorized in full, or not yet firm", () => {
+    expect(heldJuzCount([juz(19, 20, 99), juz(20, 20, 84), juz(0, 20, null)])).toBe(0);
   });
 });

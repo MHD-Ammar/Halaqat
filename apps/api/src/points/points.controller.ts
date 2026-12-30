@@ -233,19 +233,12 @@ export class PointsController {
     description: "Get teacher's manual points budget usage for the current week",
   })
   @ApiResponse({ status: 200, description: "Budget usage details" })
-  async getBudgetUsage(@CurrentUser() user: { id: string }) {
-    // We need the user's mosqueId to get the limit
+  async getBudgetUsage(@CurrentUser() user: { id: string }, @CurrentMosqueId() mosqueId: string) {
+    // The mosque's own limit; the week is the mosque's (403 with no mosque)
     const userProfile = await this.usersService.findProfile(user.id);
-    const mosqueId = userProfile?.mosqueId;
     const limit = userProfile?.mosque?.manualPointLimit ?? 20;
 
-    // Use dummy mosqueId if not found (shouldn't happen for active users)
-    const effectiveMosqueId = mosqueId || "unknown";
-
-    const used = await this.pointsService.getTeacherWeeklyBudgetUsage(
-      user.id,
-      effectiveMosqueId,
-    );
+    const used = await this.pointsService.getTeacherWeeklyBudgetUsage(user.id, mosqueId);
 
     return {
       used,

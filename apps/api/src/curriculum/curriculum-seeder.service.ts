@@ -10,6 +10,7 @@ import { Repository } from "typeorm";
 
 import { SURAH_DATA } from "./data/surah.data";
 import { Surah } from "./entities/surah.entity";
+import { databaseDetail, stackWithCauses } from "../common/utils/error-log";
 
 @Injectable()
 export class CurriculumSeederService implements OnApplicationBootstrap {
@@ -53,7 +54,7 @@ export class CurriculumSeederService implements OnApplicationBootstrap {
 
       this.logger.log(`Successfully seeded ${SURAH_DATA.length} Surahs with page ranges`);
     } catch (error) {
-      this.logger.error("Failed to seed Surahs", error);
+      this.logger.error(`Failed to seed Surahs${databaseDetail(error)}`, stackWithCauses(error));
     }
   }
 }

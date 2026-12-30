@@ -4,6 +4,7 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
 
 import { Alert, NO_RECITATION_DAYS, studentAlerts } from "./alert-rules";
+import { ATTENDED, ATTENDED_SQL } from "../commitment/commitment-rules";
 import { mosqueToday } from "../common/utils/mosque-day";
 import { Student } from "../students/entities/student.entity";
 
@@ -45,7 +46,7 @@ export class AlertsService {
                 (SELECT to_char(min(s.date), 'YYYY-MM-DD') FROM attendance a
                    JOIN session s ON s.id = a.session_id AND s.deleted_at IS NULL
                   WHERE a.student_id = st.id AND a.deleted_at IS NULL AND s.circle_id = c.id
-                    AND a.status IN ('${AttendanceStatus.PRESENT}', '${AttendanceStatus.LATE}')) AS joined,
+                    AND a.status IN (${ATTENDED_SQL})) AS joined,
                 EXISTS (SELECT 1 FROM session s WHERE s.circle_id = c.id AND s.deleted_at IS NULL
                           AND s.date BETWEEN $2::date - ${NO_RECITATION_DAYS} AND $2::date) AS "circleMeets"
            FROM student st JOIN circle c ON c.id = st.circle_id AND c.deleted_at IS NULL
@@ -87,7 +88,7 @@ export class AlertsService {
     const attendedBy = new Map<string, boolean[]>();
     for (const m of marks) {
       const list = attendedBy.get(m.studentId) ?? [];
-      list.push(m.status === AttendanceStatus.PRESENT || m.status === AttendanceStatus.LATE);
+      list.push(ATTENDED.includes(m.status));
       attendedBy.set(m.studentId, list);
     }
     const gradesBy = new Map<string, { day: string; qualities: RecitationQuality[] }[]>();

@@ -235,7 +235,7 @@ export class ParentAccessService {
     const attendanceRows: Array<{ date: string; status: string }> = await manager.query(
       `SELECT to_char(s.date, 'YYYY-MM-DD') AS date, a.status
        FROM attendance a JOIN session s ON s.id = a.session_id AND s.deleted_at IS NULL
-       WHERE a.student_id = $1 AND a.mosque_id = $2 AND s.date >= $3 AND s.date <= $4`,
+       WHERE a.student_id = $1 AND a.mosque_id = $2 AND a.deleted_at IS NULL AND s.date >= $3 AND s.date <= $4`,
       [student.id, access.mosqueId, since, today],
     );
     const count = (rows: typeof attendanceRows) => ({

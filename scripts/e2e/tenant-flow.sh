@@ -4,7 +4,7 @@
 # started with a LOGIN_THROTTLE_LIMIT above its ~25 logins (run-all.sh uses 30).
 set -u
 API=${API:-http://127.0.0.1:3001/api}
-PSQL="psql -h ${DB_HOST:-127.0.0.1} -p ${DB_PORT:-5432} -U ${DB_USER:-postgres} -d ${DB_NAME:?set DB_NAME} -Atc"
+PSQL="env PGTZ=UTC psql -h ${DB_HOST:-127.0.0.1} -p ${DB_PORT:-5432} -U ${DB_USER:-postgres} -d ${DB_NAME:?set DB_NAME} -Atc"
 export PGPASSWORD="${DB_PASSWORD:-}"
 TMP=${TMP_DIR:-$(mktemp -d)}
 MA=00000000-0000-4000-a000-000000000001
@@ -220,8 +220,21 @@ SID=$(curl -s -X POST "$API/sessions/today?circleId=$CA" -H "$(H $TA)" | jq -r .
 check "teacher A starts own session" "$([ -n "$SID" ] && [ "$SID" != null ] && echo ok)" ok
 check "admin B cannot read A's session" "$(code $API/sessions/$SID -H "$(H $AB)")" 404
 check "admin B cannot mark A's attendance" "$(code -X PATCH $API/sessions/$SID/attendance -H "$(H $AB)" -H "$J" -d "{\"updates\":[{\"studentId\":\"$STA\",\"status\":\"ABSENT\"}]}")" 404
-check "admin B cannot close A's session" "$(code -X PATCH $API/sessions/$SID/close -H "$(H $AB)")" 404
+check "admin B cannot close A's session" "$(code -X PATCH $API/sessions/$SID/close -H "$(H $AB)" -H "$J" -d '{"confirmed":[]}')" 404
 check "teacher A marks own attendance" "$(code -X PATCH $API/sessions/$SID/attendance -H "$(H $TA)" -H "$J" -d "{\"updates\":[{\"studentId\":\"$STA\",\"status\":\"LATE\"}]}")" 200
+check "saving a changed row marks it saved by the teacher" "$($PSQL "select recorded_at is not null from attendance where session_id='$SID' and student_id='$STA'")" t
+FIRST=$($PSQL "select recorded_at from attendance where session_id='$SID' and student_id='$STA'")
+check "a later correction keeps the time the row was first saved" "$(code -X PATCH $API/sessions/$SID/attendance -H "$(H $TA)" -H "$J" -d "{\"updates\":[{\"studentId\":\"$STA\",\"status\":\"PRESENT\"}]}")|$($PSQL "select recorded_at = '$FIRST' from attendance where session_id='$SID' and student_id='$STA'")" "200|t"
+check "a save on the register's day remembers when the teacher saved it" "$($PSQL "select day_saved_at is not null from session where id='$SID'")" t
+DSA=$($PSQL "select day_saved_at from session where id='$SID'")
+check "an admin's correction doesn't move when the teacher saved it" "$(code -X PATCH $API/sessions/$SID/attendance -H "$(H $AA)" -H "$J" -d "{\"updates\":[{\"studentId\":\"$STA\",\"status\":\"LATE\"}]}")|$($PSQL "select day_saved_at = '$DSA' from session where id='$SID'")" "200|t"
+check "a teacher's save that matches no row of the register doesn't move it either" "$(code -X PATCH $API/sessions/$SID/attendance -H "$(H $TA)" -H "$J" -d '{"updates":[],"confirmed":["00000000-0000-4000-a000-0000000000ff"]}')|$($PSQL "select day_saved_at = '$DSA' from session where id='$SID'")" "200|t"
+$PSQL "update attendance set status='LATE' where session_id='$SID' and student_id='$STA'" >/dev/null
+# Everyone came: the teacher confirms the rows on their screen as they stand, and only those
+CONF=$($PSQL "select student_id from attendance where session_id='$SID' and deleted_at is null and recorded_at is null limit 1")
+check "confirming a row saves it as it stands, and only it" "$(code -X PATCH $API/sessions/$SID/attendance -H "$(H $AA)" -H "$J" -d "{\"updates\":[],\"confirmed\":[\"$CONF\"]}")|$($PSQL "select count(*) filter (where recorded_at is not null) from attendance where session_id='$SID' and student_id='$CONF'")|$($PSQL "select count(*) filter (where recorded_at is not null and student_id not in ('$CONF','$STA')) from attendance where session_id='$SID'")" "200|1|0"
+SAME=$($PSQL "select student_id||'|'||status from attendance where session_id='$SID' and deleted_at is null and recorded_at is null limit 1")
+check "marking a row with the status it already had counts as saving it" "$(code -X PATCH $API/sessions/$SID/attendance -H "$(H $TA)" -H "$J" -d "{\"updates\":[{\"studentId\":\"${SAME%%|*}\",\"status\":\"${SAME##*|}\"}]}")|$($PSQL "select recorded_at is null from attendance where session_id='$SID' and student_id='${SAME%%|*}'")" "200|f"
 # Attendance and its points are saved together, once, even when two screens save at once
 P1=$($PSQL "select total_points from student where id='$STA'")
 for i in 1 2; do curl -s -o /dev/null -w '%{http_code}\n' -X PATCH $API/sessions/$SID/attendance -H "$(H $TA)" -H "$J" -d "{\"updates\":[{\"studentId\":\"$STA\",\"status\":\"ABSENT\"}]}" & done > $TMP/att_codes; wait
@@ -401,9 +414,9 @@ STW=00000000-0000-4000-a000-0000000000e7
 $PSQL "insert into student(id,name,circle_id,mosque_id) values ('$STW','Week Student','$CA','$MA')" >/dev/null
 # Four past sessions: present, absent, excused, present -> one comeback (an excused day is no absence)
 for i in 1 2 3 4; do $PSQL "insert into session(id,date,status,circle_id,mosque_id) values ('00000000-0000-4000-b000-00000000000$i','$(day -$((40-i)))','CLOSED','$CA','$MA')" >/dev/null; done
-$PSQL "insert into attendance(session_id,student_id,mosque_id,status) values
- ('00000000-0000-4000-b000-000000000001','$STW','$MA','PRESENT'), ('00000000-0000-4000-b000-000000000002','$STW','$MA','ABSENT'),
- ('00000000-0000-4000-b000-000000000003','$STW','$MA','EXCUSED'), ('00000000-0000-4000-b000-000000000004','$STW','$MA','PRESENT')" >/dev/null
+$PSQL "insert into attendance(session_id,student_id,mosque_id,status,recorded_at) values
+ ('00000000-0000-4000-b000-000000000001','$STW','$MA','PRESENT',now()), ('00000000-0000-4000-b000-000000000002','$STW','$MA','ABSENT',now()),
+ ('00000000-0000-4000-b000-000000000003','$STW','$MA','EXCUSED',now()), ('00000000-0000-4000-b000-000000000004','$STW','$MA','PRESENT',now())" >/dev/null
 # Today the circle meets and the student comes
 $PSQL "insert into session(id,date,status,circle_id,mosque_id) values ('00000000-0000-4000-b000-000000000005','$TODAY','OPEN','$CA','$MA');
  insert into attendance(session_id,student_id,mosque_id,status) values ('00000000-0000-4000-b000-000000000005','$STW','$MA','PRESENT')" >/dev/null
@@ -412,6 +425,107 @@ W=$(curl -s $API/student-portal/week -H "$(H $SW)")
 check "the week starts on Saturday and runs seven days" "$(echo "$W" | jq -r '"\(.weekStart)|\(.days|length)"')" "$WSTART|7"
 check "with no plan the goal is the circle's session days, and today is kept" "$(echo "$W" | jq -r '"\(.goal>=1)|\(.done>=1)|\(.days[]|select(.date=="'"$TODAY"'")|.kept)"')" "true|true|true"
 check "one comeback, an excused day is no absence" "$(echo "$W" | jq .comebacks)" 1
+# Badges for real achievements: coming back after an absence earns "رجعت" (a platform badge)
+BACK=99999999-9999-4999-a999-999999999999
+check "the comeback earns the comeback badge, in the student's own list" "$(curl -s $API/student-portal/achievements -H "$(H $SW)" | jq -r --arg id "$BACK" '.[]|select(.id==$id)|"\(.isUnlocked)|\(.currentProgress)"')" "true|1"
+check "mosque B's student, with no comeback, hasn't earned it" "$(curl -s $API/student-portal/achievements -H "$(H $SB)" | jq -r --arg id "$BACK" '.[]|select(.id==$id)|.isUnlocked')" false
+check "rows nobody saved aren't marked" "$($PSQL "select count(*) from attendance where session_id='00000000-0000-4000-b000-000000000005' and recorded_at is not null")" 0
+# An open register starts with everyone present: the badge waits until the teacher closes it
+STC=00000000-0000-4000-a000-0000000000ea
+$PSQL "insert into student(id,name,circle_id,mosque_id) values ('$STC','Back Student','$CA','$MA');
+ insert into attendance(session_id,student_id,mosque_id,status,recorded_at) values ('00000000-0000-4000-b000-000000000004','$STC','$MA','ABSENT',now()),
+ ('00000000-0000-4000-b000-000000000005','$STC','$MA','PRESENT',null)" >/dev/null
+SC=$(slogin $STC "$AA")
+check "a comeback on a register still open earns no badge yet" "$(curl -s $API/student-portal/achievements -H "$(H $SC)" | jq -r --arg id "$BACK" '.[]|select(.id==$id)|.isUnlocked')" false
+check "teacher2 can't close teacher A's session" "$(code -X PATCH $API/sessions/00000000-0000-4000-b000-000000000005/close -H "$(H $T2)" -H "$J" -d '{"confirmed":[]}')" 403
+check "mosque B's admin can't close it either (another mosque's id)" "$(code -X PATCH $API/sessions/00000000-0000-4000-b000-000000000005/close -H "$(H $AB)" -H "$J" -d '{"confirmed":[]}')" 404
+check "a close must say which rows the screen showed (an empty list is fine)" "$(code -X PATCH $API/sessions/00000000-0000-4000-b000-000000000005/close -H "$(H $TA)")" 400
+check "teacher A closes today's session, saving the rows the screen showed" "$(code -X PATCH $API/sessions/00000000-0000-4000-b000-000000000005/close -H "$(H $TA)" -H "$J" -d "{\"confirmed\":[\"$STC\"]}")|$($PSQL "select count(*) filter (where recorded_at is not null)||'/'||count(*) from attendance where session_id='00000000-0000-4000-b000-000000000005' and deleted_at is null")" "200|1/$($PSQL "select count(*) from attendance where session_id='00000000-0000-4000-b000-000000000005' and deleted_at is null")"
+# The badge is checked after the close answers: wait for it, ten seconds at most
+for i in $(seq 20); do [ "$($PSQL "select count(*) from student_achievement where student_id='$STC' and achievement_id='$BACK'")" = 1 ] && break; sleep 0.5; done
+check "closing the register earns the comeback badge, with no visit to the page" "$($PSQL "select count(*) from student_achievement where student_id='$STC' and achievement_id='$BACK'")" 1
+check "the platform badge has its English title" "$(curl -s $API/student-portal/achievements -H "$(H $SC)" | jq -r --arg id "$BACK" '.[]|select(.id==$id)|.titleEn')" "Back Again"
+# A student who joins after the close wasn't on that register: opening it adds no row
+# (a circle of its own, with today's one register closed)
+CJ=00000000-0000-4000-a000-0000000000ca; STJ=00000000-0000-4000-a000-0000000000ec; SJC=00000000-0000-4000-b000-0000000000ca
+$PSQL "insert into circle(id,name,mosque_id) values ('$CJ','Closed Circle','$MA');
+ insert into session(id,date,status,circle_id,mosque_id) values ('$SJC','$TODAY','CLOSED','$CJ','$MA');
+ insert into student(id,name,circle_id,mosque_id) values ('$STJ','Late Joiner','$CJ','$MA')" >/dev/null
+check "a closed register takes no row for a student who joined after" "$(curl -s "$API/sessions/today?circleId=$CJ" -H "$(H $AA)" | jq -r '"\(.id)|\(.attendances|length)"')|$($PSQL "select count(*) from attendance where student_id='$STJ'")" "$SJC|0|0"
+$PSQL "delete from student where id='$STJ'; delete from session where id='$SJC'; delete from circle where id='$CJ'" >/dev/null
+# A day the teacher forgot to confirm can still be confirmed the next day
+CP=00000000-0000-4000-a000-0000000000cb; SP1=00000000-0000-4000-a000-0000000000ed; SP2=00000000-0000-4000-a000-0000000000ee; SP3=00000000-0000-4000-a000-0000000000ef
+SPO=00000000-0000-4000-b000-0000000000cb; SPY=00000000-0000-4000-b000-0000000000cc
+$PSQL "insert into circle(id,name,mosque_id,teacher_id) select '$CP','Forgotten Circle','$MA',teacher_id from circle where id='$CA';
+ insert into student(id,name,circle_id,mosque_id) values ('$SP1','Saved Student','$CP','$MA'), ('$SP2','Unsaved Student','$CP','$MA'), ('$SP3','Joined Today','$CP','$MA');
+ insert into session(id,date,status,circle_id,mosque_id) values ('$SPO','$(day -5)','OPEN','$CP','$MA'), ('$SPY','$(day -1)','OPEN','$CP','$MA');
+ insert into attendance(session_id,student_id,mosque_id,status,recorded_at) values ('$SPO','$SP1','$MA','PRESENT',null),
+  ('$SPY','$SP1','$MA','ABSENT','$(day -1) 05:00'), ('$SPY','$SP2','$MA','PRESENT',null);
+  update attendance set created_at = '$(day -1) 04:55' where session_id = '$SPY';
+  update session set day_saved_at = '$(day -1) 05:00' where id = '$SPY';
+  update attendance set created_at = '$(day -5) 04:55' where session_id = '$SPO';
+  insert into attendance(session_id,student_id,mosque_id,status,created_at) values ('$SPY','$SP3','$MA','PRESENT','$(day -1) 06:00')" >/dev/null
+check "only a teacher is asked about a forgotten day (an admin didn't take that register)" "$(code "$API/sessions/previous-unsaved?circleId=$CP" -H "$(H $AA)")" 403
+check "teacher2 can't see another teacher's forgotten day" "$(code "$API/sessions/previous-unsaved?circleId=$CA" -H "$(H $T2)")" 403
+T3=$(login teacher3@halaqat.test)
+check "another mosque's teacher can't either (a foreign circle is a 404)" "$(code "$API/sessions/previous-unsaved?circleId=$CP" -H "$(H $T3)")" 404
+check "the last register before today lists only the rows nobody saved (not a student who joined after the teacher saved it)" "$(curl -s "$API/sessions/previous-unsaved?circleId=$CP" -H "$(H $TA)" | jq -c '[.id,(.students|length),.students[0].id,.students[0].name,.students[0].recited]')" "[\"$SPY\",1,\"$SP2\",\"Unsaved Student\",false]"
+check "confirming it saves those rows and the day doesn't come back; the week's earlier forgotten day is next" "$(code -X PATCH $API/sessions/$SPY/attendance -H "$(H $TA)" -H "$J" -d "{\"updates\":[],\"confirmed\":[\"$SP2\"]}")|$(curl -s "$API/sessions/previous-unsaved?circleId=$CP" -H "$(H $TA)" | jq -c '[.id,.students[0].id]')" "200|[\"$SPO\",\"$SP1\"]"
+check "the days the teacher skipped are left out (junk in the list is ignored)" "$(curl -s "$API/sessions/previous-unsaved?circleId=$CP&skip=nonsense,$SPO&skip=$SPY" -H "$(H $TA)")" ""
+RDP=$($PSQL "insert into circle_rest_day(circle_id,mosque_id,start_date,end_date) values ('$CP','$MA','$(day -5)','$(day -5)') returning id" | head -1)
+check "a rest day isn't asked about" "$(curl -s "$API/sessions/previous-unsaved?circleId=$CP" -H "$(H $TA)")" ""
+$PSQL "delete from circle_rest_day where id='$RDP'" >/dev/null
+$PSQL "update session set status='CLOSED' where id='$SPO'" >/dev/null
+check "a closed register isn't asked about (its close left those rows unsaved on purpose)" "$(curl -s "$API/sessions/previous-unsaved?circleId=$CP" -H "$(H $TA)")" ""
+$PSQL "update session set status='OPEN' where id='$SPO'; update student set circle_id='$CA' where id='$SP1'" >/dev/null
+check "a student moved to another circle isn't asked about" "$(curl -s "$API/sessions/previous-unsaved?circleId=$CP" -H "$(H $TA)")" ""
+$PSQL "update student set circle_id='$CP' where id='$SP1'" >/dev/null
+$PSQL "update session set date='$(day -9)' where id='$SPY'; update session set date='$(day -10)' where id='$SPO';
+ update attendance set created_at = '$(day -9) 04:55' where session_id='$SPY'; update attendance set created_at = '$(day -10) 04:55' where session_id='$SPO'; update attendance set recorded_at=null where session_id='$SPY'" >/dev/null
+check "a register older than a week isn't asked about" "$(curl -s "$API/sessions/previous-unsaved?circleId=$CP" -H "$(H $TA)")" ""
+# A register nobody saved on its day: a row added after that day ended is a student who joined later
+SP3D=00000000-0000-4000-b000-0000000000cd
+$PSQL "insert into session(id,date,status,circle_id,mosque_id) values ('$SP3D','$(day -3)','OPEN','$CP','$MA');
+ insert into attendance(session_id,student_id,mosque_id,status,created_at) values ('$SP3D','$SP2','$MA','PRESENT','$(day -2) 22:00')" >/dev/null
+check "a row added after the register's day isn't asked about" "$(curl -s "$API/sessions/previous-unsaved?circleId=$CP" -H "$(H $TA)")" ""
+$PSQL "update attendance set created_at='$(day -3) 22:00' where session_id='$SP3D'" >/dev/null
+check "the day ends at the mosque's midnight, not UTC's (22:00 UTC is the next day in Damascus)" "$($PSQL "select time_zone from mosque where id='$MA'")|$(curl -s "$API/sessions/previous-unsaved?circleId=$CP" -H "$(H $TA)")" "Asia/Damascus|"
+$PSQL "update attendance set created_at='$(day -3) 04:55' where session_id='$SP3D'" >/dev/null
+check "the same row added on that day is asked about" "$(curl -s "$API/sessions/previous-unsaved?circleId=$CP" -H "$(H $TA)" | jq -r .id)" "$SP3D"
+$PSQL "delete from attendance where session_id='$SP3D'; delete from session where id='$SP3D'" >/dev/null
+$PSQL "delete from attendance where session_id in ('$SPO','$SPY'); delete from session where id in ('$SPO','$SPY'); delete from student where id in ('$SP1','$SP2','$SP3'); delete from circle where id='$CP'" >/dev/null
+$PSQL "update session set status='OPEN' where id='00000000-0000-4000-b000-000000000005';
+ update attendance set recorded_at=null where session_id='00000000-0000-4000-b000-000000000005';
+ delete from student_achievement where student_id='$STC'; delete from attendance where student_id='$STC'; delete from student where id='$STC'" >/dev/null
+# A register of a day gone by that the teacher never worked on says nothing about who came
+STU=00000000-0000-4000-a000-0000000000eb; UNT=00000000-0000-4000-b000-0000000000d1
+$PSQL "insert into student(id,name,circle_id,mosque_id) values ('$STU','Untouched Student','$CA','$MA');
+ insert into session(id,date,status,circle_id,mosque_id) values ('$UNT','$(day -30)','OPEN','$CA','$MA');
+ insert into attendance(session_id,student_id,mosque_id,status,recorded_at) values ('00000000-0000-4000-b000-000000000002','$STU','$MA','ABSENT',now()),
+ ('$UNT','$STU','$MA','PRESENT',null)" >/dev/null
+SU=$(slogin $STU "$AA")
+check "an untouched past register earns no comeback badge" "$(curl -s $API/student-portal/achievements -H "$(H $SU)" | jq -r --arg id "$BACK" '.[]|select(.id==$id)|.isUnlocked')" false
+$PSQL "update attendance set recorded_at = now() where session_id='$UNT'" >/dev/null
+check "once the teacher worked on that register, the comeback counts" "$(curl -s $API/student-portal/achievements -H "$(H $SU)" | jq -r --arg id "$BACK" '.[]|select(.id==$id)|.isUnlocked')" true
+$PSQL "delete from student_achievement where student_id='$STU'; delete from attendance where student_id='$STU';
+ delete from session where id='$UNT'; delete from student where id='$STU'" >/dev/null
+# An admin's dashboard counts only their own mosque (mosque A has a session today)
+ACT() { $PSQL "select count(distinct s.circle_id) from session s join mosque m on m.id=s.mosque_id where s.mosque_id='$1' and s.deleted_at is null and s.date=(now() at time zone m.time_zone)::date"; }
+check "mosque B's admin overview leaves mosque A's sessions out" "$(curl -s $API/analytics/my-overview -H "$(H $AB)" | jq .data.activeCircles)" "$(ACT $MB)"
+check "mosque A's admin overview counts its own circles that met today" "$(curl -s $API/analytics/my-overview -H "$(H $AA)" | jq .data.activeCircles)" "$(ACT $MA)"
+# Four weeks kept out of five (a Saturday circle; one week missed) earn "أربعة أسابيع التزام": not a streak
+CK=00000000-0000-4000-a000-0000000000c9; STK=00000000-0000-4000-a000-0000000000e9; FOUR=98888888-8888-4888-a888-888888888888
+$PSQL "insert into circle(id,name,mosque_id) values ('$CK','Weeks Circle','$MA');
+ insert into student(id,name,circle_id,mosque_id) values ('$STK','Weeks Student','$CK','$MA')" >/dev/null
+for w in 5 4 3 2 1; do
+  $PSQL "insert into session(id,date,status,circle_id,mosque_id) values ('00000000-0000-4000-b000-0000000000c$w','$(date -u -d "$WSTART -$((w*7)) day" +%F)','CLOSED','$CK','$MA');
+   insert into attendance(session_id,student_id,mosque_id,status,recorded_at) values ('00000000-0000-4000-b000-0000000000c$w','$STK','$MA','$([ $w = 3 ] && echo ABSENT || echo PRESENT)',now())" >/dev/null
+done
+SK=$(slogin $STK "$AA")
+check "four kept weeks out of five earn the four-weeks badge" "$(curl -s $API/student-portal/achievements -H "$(H $SK)" | jq -r --arg id "$FOUR" '.[]|select(.id==$id)|"\(.isUnlocked)|\(.currentProgress)"')" "true|4"
+check "STW, with no full week kept, hasn't earned it" "$(curl -s $API/student-portal/achievements -H "$(H $SW)" | jq -r --arg id "$FOUR" '.[]|select(.id==$id)|.isUnlocked')" false
+$PSQL "delete from student_achievement where student_id='$STK'; delete from attendance where student_id='$STK';
+ delete from session where circle_id='$CK'; delete from student where id='$STK'; delete from circle where id='$CK'" >/dev/null
 # Rest days: the teacher of the circle declares them; nobody else outside it can
 REST=$(curl -s -X POST $API/circles/$CA/rest-days -H "$(H $TA)" -H "$J" -d "{\"startDate\":\"$TODAY\",\"endDate\":\"$TODAY\",\"reason\":\"exams\"}" | jq -r .id)
 check "teacher A declares a rest day for their circle" "$($PSQL "select mosque_id||'|'||reason from circle_rest_day where id='$REST'")" "$MA|exams"

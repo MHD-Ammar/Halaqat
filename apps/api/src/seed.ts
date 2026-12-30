@@ -11,13 +11,14 @@
  * Note: Surahs and PointRules are seeded automatically on app bootstrap.
  */
 
+import "./common/utils/utc-clock";
 import { Gender, UserRole, SessionStatus, ExamStatus } from "@halaqat/types";
 import "dotenv/config";
-import { NestFactory } from "@nestjs/core";
 import * as bcrypt from "bcrypt";
 import { DataSource } from "typeorm";
 
-import { AppModule } from "./app.module";
+import { mosqueMidnight } from "./common/utils/mosque-day";
+import { closeScriptApp, openScriptApp, printError } from "./common/utils/script-context";
 import { MemoryService } from "./memory/memory.service";
 import { applyMosqueDefaults, ensurePlatformDefaults } from "./mosques/mosque-defaults";
 import {
@@ -37,7 +38,7 @@ async function seed() {
   console.log("🌱 Starting database seeding...\n");
 
   // Create NestJS application context
-  const app = await NestFactory.createApplicationContext(AppModule);
+  const app = await openScriptApp();
   const dataSource = app.get(DataSource);
 
   try {
@@ -315,8 +316,8 @@ async function seed() {
     // ========================================
     console.log("📅 Creating sessions...");
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    // The mosque's today, as the app opens its sessions
+    const today = await mosqueMidnight(dataSource.manager, MOSQUE_ID);
 
     for (const circle of circles) {
       // Use proper UUID
@@ -482,18 +483,20 @@ async function seed() {
     console.log("\n   Second mosque (مسجد الرحمة, code RAHMA2):");
     console.log("   ADMIN:      admin2@halaqat.test");
     console.log("   TEACHER:    teacher3@halaqat.test\n");
-  } catch (error) {
-    console.error("❌ Seeding failed:", error);
-    throw error;
   } finally {
-    await app.close();
+    await closeScriptApp(app);
   }
 }
 
 // Run seeder
 seed()
-  .then(() => process.exit(0))
+  // (a failed close has set the exit code: the script then ends on its own,
+  // or by closeScriptApp's timer, so a late close failure can still print)
+  .then(() => {
+    if (!process.exitCode) process.exit(0);
+  })
   .catch((error) => {
-    console.error(error);
+    console.error("❌ Seeding failed:");
+    printError(error);
     process.exit(1);
   });

@@ -12,17 +12,21 @@ import { Injectable, Logger } from "@nestjs/common";
 import { InjectDataSource, InjectRepository } from "@nestjs/typeorm";
 import { DataSource, EntityManager, Repository } from "typeorm";
 
+import { databaseDetail, stackWithCauses } from "../common/utils/error-log";
+import { sessionWeekIsOver } from "../common/utils/mosque-day";
 import { findInMosqueOrFail } from "../common/utils/tenant-scope";
 import { CurriculumService } from "../curriculum/curriculum.service";
+import { AchievementService } from "../gamification/achievement.service";
 import { awardXp } from "../gamification/award-xp";
-import { LeagueService } from "../gamification/league.service";
-import { PointsService } from "../points/points.service";
 import { AssessMushafDto } from "./dto/assess-mushaf.dto";
+import { AchievementCriteriaType } from "../gamification/entities/achievement.entity";
+import { LeagueService } from "../gamification/league.service";
+import { refreshPageMemory } from "../memory/page-memory-store";
+import { RecitationMistake } from "../mushaf/entities/recitation-mistake.entity";
+import { PointsService } from "../points/points.service";
 import { BulkRecitationDto } from "./dto/bulk-recitation.dto";
 import { RecordRecitationDto } from "./dto/record-recitation.dto";
 import { Recitation } from "./entities/recitation.entity";
-import { refreshPageMemory } from "../memory/page-memory-store";
-import { RecitationMistake } from "../mushaf/entities/recitation-mistake.entity";
 import { PointRule } from "../points/entities/point-rule.entity";
 import { Session } from "../sessions/entities/session.entity";
 import {
@@ -76,22 +80,38 @@ export class ProgressService {
     private pointsService: PointsService,
     private curriculumService: CurriculumService,
     private leagueService: LeagueService,
+    private achievementService: AchievementService,
   ) {}
 
   /**
-   * A student who recites takes part in the league of the session's week.
-   * Run after the recitation commits. A failure here never undoes the recitation.
+   * After a recitation commits: the student takes part in the league of the
+   * session's week, and a badge it earned (a juz held firmly, a week kept)
+   * unlocks. A failure here never undoes the recitation.
    */
-  private async joinLeagueWeek(studentId: string, mosqueId: string, sessionId: string): Promise<void> {
+  private async afterRecitationSaved(studentId: string, mosqueId: string, sessionId: string): Promise<void> {
+    let day: string | undefined;
     try {
       const session = await this.dataSource
         .createQueryBuilder(Session, "s")
         .select("to_char(s.date, 'YYYY-MM-DD')", "day")
         .where("s.id = :sessionId", { sessionId })
         .getRawOne<{ day: string }>();
-      if (session) await this.leagueService.joinWeekOf(studentId, mosqueId, session.day);
+      day = session?.day;
+      if (day) await this.leagueService.joinWeekOf(studentId, mosqueId, day);
     } catch (error) {
-      this.logger.error(`Failed to join the student to the session week's league: ${String(error)}`);
+      this.logger.error(`Failed to join the student to the session week's league${databaseDetail(error)}`, stackWithCauses(error));
+    }
+    try {
+      // A juz held firmly can earn a badge; a recitation shows the student
+      // came (a comeback), and in a week already over it can complete that week
+      const pastWeek = await sessionWeekIsOver(this.dataSource.manager, sessionId, mosqueId);
+      this.achievementService.unlockAfterRecord([studentId], [
+        AchievementCriteriaType.JUZ_HELD,
+        AchievementCriteriaType.COMEBACKS,
+        ...(pastWeek ? [AchievementCriteriaType.COMMITMENT_WEEKS] : []),
+      ]);
+    } catch (error) {
+      this.logger.error(`Checking badges after a recitation failed${databaseDetail(error)}`, stackWithCauses(error));
     }
   }
 
@@ -140,7 +160,7 @@ export class ProgressService {
       await refreshPageMemory(manager, student.id, student.mosqueId, [recitation.pageNumber]);
       return recitation;
     });
-    await this.joinLeagueWeek(dto.studentId, mosqueId, dto.sessionId);
+    await this.afterRecitationSaved(dto.studentId, mosqueId, dto.sessionId);
 
     // Load full recitation with relations
     return this.loadRecitation(saved.id, mosqueId);
@@ -161,7 +181,7 @@ export class ProgressService {
       await this.refreshMemoryOf(manager, saved.recitations);
       return saved;
     });
-    await this.joinLeagueWeek(dto.studentId, mosqueId, dto.sessionId);
+    await this.afterRecitationSaved(dto.studentId, mosqueId, dto.sessionId);
     return result;
   }
 
@@ -235,7 +255,7 @@ export class ProgressService {
       await this.refreshMemoryOf(manager, bulkResult.recitations);
       return bulkResult;
     });
-    await this.joinLeagueWeek(dto.studentId, mosqueId, dto.sessionId);
+    await this.afterRecitationSaved(dto.studentId, mosqueId, dto.sessionId);
     return result;
   }
 

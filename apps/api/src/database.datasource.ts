@@ -8,9 +8,11 @@
 import { join } from "path";
 
 import * as dotenv from "dotenv";
-import { DataSource, DataSourceOptions } from "typeorm";
+import { DataSourceOptions } from "typeorm";
 import { SnakeNamingStrategy } from "typeorm-naming-strategies";
 
+import { UTC_CONNECTION } from "./common/utils/utc-clock";
+import { UtcDataSource } from "./common/utils/utc-connection";
 import { RecitationMistake, StudentMushafState } from "./mushaf";
 
 // Load environment variables from root .env if running locally
@@ -38,8 +40,15 @@ const options: DataSourceOptions = {
   // Naming strategy
   namingStrategy: new SnakeNamingStrategy(),
 
+  // Times are kept in UTC, as the app's own connection keeps them
+  extra: UTC_CONNECTION,
+
   // Logging
-  logging: process.env.NODE_ENV === "development",
+  // (no query lines from the logger, which print the values saved; the CLI
+  // still prints a failed migration's whole error, so migrations pass no
+  // personal values)
+  logging: process.env.NODE_ENV === "development" ? ["warn", "schema", "migration"] : false,
 };
 
-export default new DataSource(options);
+// Migrations refuse a connection not in UTC, as the app does
+export default new UtcDataSource(options);

@@ -9,6 +9,7 @@ import { DataSource, IsNull } from "typeorm";
 
 import { Mosque } from "./entities/mosque.entity";
 import { applyMosqueDefaults, ensurePlatformDefaults } from "./mosque-defaults";
+import { databaseDetail, stackWithCauses } from "../common/utils/error-log";
 
 @Injectable()
 export class MosqueDefaultsService implements OnApplicationBootstrap {
@@ -20,7 +21,7 @@ export class MosqueDefaultsService implements OnApplicationBootstrap {
     try {
       await this.dataSource.transaction((manager) => ensurePlatformDefaults(manager));
     } catch (error) {
-      this.logger.error("Failed to add the platform defaults", error);
+      this.logger.error(`Failed to add the platform defaults${databaseDetail(error)}`, stackWithCauses(error));
     }
 
     let pending: Pick<Mosque, "id" | "name">[];
@@ -30,7 +31,7 @@ export class MosqueDefaultsService implements OnApplicationBootstrap {
         select: ["id", "name"],
       });
     } catch (error) {
-      this.logger.error("Failed to list mosques waiting for starter defaults", error);
+      this.logger.error(`Failed to list mosques waiting for starter defaults${databaseDetail(error)}`, stackWithCauses(error));
       return;
     }
     // One transaction per mosque, so one failing mosque does not hold back the others.
@@ -41,7 +42,7 @@ export class MosqueDefaultsService implements OnApplicationBootstrap {
         );
         if (applied) this.logger.log(`Applied starter defaults to mosque ${mosque.name}`);
       } catch (error) {
-        this.logger.error(`Failed to apply starter defaults to mosque ${mosque.id}`, error);
+        this.logger.error(`Failed to apply starter defaults to mosque ${mosque.id}${databaseDetail(error)}`, stackWithCauses(error));
       }
     }
   }

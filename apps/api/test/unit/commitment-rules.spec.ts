@@ -1,4 +1,12 @@
-import { circleWeekdays, countComebacks, goalWeekdays, isRestDay, weekCommitment } from "../../src/commitment/commitment-rules";
+import {
+  circleWeekdays,
+  countComebacks,
+  countKeptWeeks,
+  goalWeekdays,
+  isRestDay,
+  studyDaysOn,
+  weekCommitment,
+} from "../../src/commitment/commitment-rules";
 
 // 2026-12-26 is a Saturday
 const SAT = "2026-12-26";
@@ -108,5 +116,125 @@ describe("circleWeekdays", () => {
     // Met Sat, Mon and Wed of the first week; today is the second Saturday
     expect(circleWeekdays(["2027-01-02", "2027-01-04", "2027-01-06", "2027-01-09"], "2027-01-09")).toEqual([1, 3, 6]);
     expect(circleWeekdays([], "2027-01-09")).toEqual([]);
+  });
+});
+
+describe("countKeptWeeks", () => {
+  // Saturdays: 2026-12-05, 12-12, 12-19, 12-26; the circle meets on Saturdays and Mondays
+  const sessions = ["2026-11-28", "2026-11-30", "2026-12-05", "2026-12-07", "2026-12-12", "2026-12-14", "2026-12-19", "2026-12-21"];
+  const registerDays = sessions.map((day) => ({ day, circleId: "A", settled: true }));
+  const base = { planVersions: [], registerDays, restRanges: [], excusedDays: [] as string[] };
+
+  it("counts weeks gone by whose goal was kept in full, not the week running", () => {
+    const keptDays = ["2026-12-05", "2026-12-07", "2026-12-12", "2026-12-19", "2026-12-21", "2026-12-26"];
+    // Dec 5 week kept, Dec 12 week half, Dec 19 week kept; Dec 26 still running
+    expect(countKeptWeeks({ ...base, today: "2026-12-28", keptDays })).toBe(2);
+  });
+
+  it("is not a streak: a week missed in between takes nothing away", () => {
+    const keptDays = ["2026-12-05", "2026-12-07", "2026-12-19", "2026-12-21"];
+    expect(countKeptWeeks({ ...base, today: "2026-12-28", keptDays })).toBe(2);
+  });
+
+  it("counts a week of rest as no goal, and nothing before the first mark", () => {
+    const keptDays = ["2026-12-12", "2026-12-14"];
+    const restRanges = [{ startDate: "2026-12-19", endDate: "2026-12-25", circleId: "A" }];
+    expect(countKeptWeeks({ ...base, today: "2026-12-28", keptDays, restRanges })).toBe(1);
+    expect(countKeptWeeks({ ...base, today: "2026-12-28", keptDays: [] })).toBe(0);
+  });
+
+  it("judges a week with the plan valid then, so a lighter plan later counts nothing back", () => {
+    // Only Saturdays kept; the plan had Saturday and Monday until Dec 20, then Saturday alone
+    const keptDays = ["2026-12-05", "2026-12-12", "2026-12-19"];
+    const planVersions = [
+      { from: "2026-11-01", until: "2026-12-20", studyDays: [6, 1] },
+      { from: "2026-12-20", until: null, studyDays: [6] },
+    ];
+    // Dec 5 and Dec 12 weeks missed Monday; the Dec 19 week ends under the new plan
+    expect(countKeptWeeks({ ...base, planVersions, today: "2026-12-28", keptDays })).toBe(1);
+    const later = [...registerDays, { day: "2026-12-26", circleId: "A", settled: true }, { day: "2026-12-28", circleId: "A", settled: true }];
+    expect(
+      countKeptWeeks({ ...base, planVersions, registerDays: later, today: "2027-01-04", keptDays: [...keptDays, "2026-12-26"] }),
+    ).toBe(2);
+  });
+
+  it("reads rest days of the circle the student was in that week, not another circle's", () => {
+    const keptDays = ["2026-12-12", "2026-12-14"];
+    const restRanges = [{ startDate: "2026-12-19", endDate: "2026-12-25", circleId: "B" }];
+    // Circle B's rest isn't this student's: the Dec 19 week had a goal, missed
+    expect(countKeptWeeks({ ...base, today: "2026-12-28", keptDays, restRanges })).toBe(1);
+  });
+});
+
+describe("countKeptWeeks with a register nobody recorded", () => {
+  it("leaves out a week with a register the teacher never recorded", () => {
+    const registerDays = [
+      { day: "2026-12-05", circleId: "A", settled: true },
+      { day: "2026-12-07", circleId: "A", settled: false },
+    ];
+    // Only Saturday is known; Monday's register says nothing, so the week can't be judged
+    expect(
+      countKeptWeeks({ today: "2026-12-14", planVersions: [], registerDays, restRanges: [], excusedDays: [], keptDays: ["2026-12-05"] }),
+    ).toBe(0);
+  });
+});
+
+describe("countKeptWeeks with a register nobody recorded, off the goal", () => {
+  it("doesn't wait for a register that isn't a goal day, or one the student kept", () => {
+    const registerDays = [
+      { day: "2026-12-05", circleId: "A", settled: true },
+      // Monday isn't a study day of this plan, and Tuesday was kept by reciting
+      { day: "2026-12-07", circleId: "A", settled: false },
+      { day: "2026-12-08", circleId: "A", settled: false },
+    ];
+    const planVersions = [{ from: "2026-11-01", until: null, studyDays: [6, 2] }];
+    expect(
+      countKeptWeeks({
+        today: "2026-12-14",
+        planVersions,
+        registerDays,
+        restRanges: [],
+        excusedDays: [],
+        keptDays: ["2026-12-05", "2026-12-08"],
+      }),
+    ).toBe(1);
+  });
+});
+
+describe("countKeptWeeks after a move to another circle", () => {
+  it("judges the week by the new circle's days only, not the old circle's", () => {
+    // Circle A meets Saturday and Monday; from Dec 8 the student is in circle B (Tuesday, Thursday)
+    const registerDays = [
+      ...["2026-11-28", "2026-11-30", "2026-12-05", "2026-12-07"].map((day) => ({ day, circleId: "A", settled: true })),
+      ...["2026-12-08", "2026-12-10", "2026-12-15", "2026-12-17"].map((day) => ({ day, circleId: "B", settled: true })),
+    ];
+    const keptDays = ["2026-12-15", "2026-12-17"];
+    expect(
+      countKeptWeeks({ today: "2026-12-21", planVersions: [], registerDays, restRanges: [], excusedDays: [], keptDays }),
+    ).toBe(1);
+  });
+
+  it("keeps a week with a move in the middle, judging each day by the circle the student was in then", () => {
+    // Circle A (Saturday, Monday): Dec 5 attended; moved on Sunday Dec 6 to circle B (Tuesday, Thursday)
+    const registerDays = [
+      ...["2026-11-21", "2026-11-23", "2026-11-28", "2026-11-30", "2026-12-05"].map((day) => ({ day, circleId: "A", settled: true })),
+      ...["2026-12-08", "2026-12-10"].map((day) => ({ day, circleId: "B", settled: true })),
+    ];
+    const keptDays = ["2026-12-05", "2026-12-08", "2026-12-10"];
+    expect(
+      countKeptWeeks({ today: "2026-12-14", planVersions: [], registerDays, restRanges: [], excusedDays: [], keptDays }),
+    ).toBe(1);
+  });
+});
+
+describe("studyDaysOn", () => {
+  it("takes the version valid on the day, and null with no plan then", () => {
+    const versions = [
+      { from: "2026-11-01", until: "2026-12-20", studyDays: [6, 1] },
+      { from: "2026-12-20", until: null, studyDays: [6] },
+    ];
+    expect(studyDaysOn(versions, "2026-12-19")).toEqual([6, 1]);
+    expect(studyDaysOn(versions, "2026-12-20")).toEqual([6]);
+    expect(studyDaysOn(versions, "2026-10-31")).toBeNull();
   });
 });

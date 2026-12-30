@@ -233,6 +233,14 @@
         "deleted": "Achievement deleted successfully",
         "operationFailed": "Operation failed",
         "deleteFailed": "Delete failed"
+      },
+      "criteriaTypes": {
+        "STREAK_DAYS": "Days in a row (old)",
+        "TOTAL_XP": "Total XP",
+        "TOTAL_QUESTS_CATEGORY": "Quests in a category",
+        "JUZ_HELD": "Juz' memorized and held firmly",
+        "COMMITMENT_WEEKS": "Weeks of commitment kept",
+        "COMEBACKS": "Comebacks after an absence"
       }
     },
     "events": {
@@ -636,7 +644,18 @@
     "attendanceSaved": "Attendance saved",
     "attendanceSaveFailed": "Attendance couldn't be saved, please try again",
     "sessionStartFailed": "The session couldn't be started",
-    "totalStudents": "Students"
+    "totalStudents": "Students",
+    "confirmAttendance": "Confirm attendance",
+    "confirmAttendanceTitle": "Did everyone else come?",
+    "confirmAttendanceText": "{count, plural, =0 {The marks on screen will be saved.} one {# student not saved yet will be saved as recorded now.} other {# students not saved yet will be saved as recorded now.}} Make sure the absent ones are marked first.",
+    "previousUnsavedTitle": "Attendance for {day} wasn't confirmed",
+    "previousUnsavedText": "{count, plural, one {# student's attendance wasn't saved that day.} other {# students' attendance wasn't saved that day.}} If they all came, confirm so the day counts for them.",
+    "previousUnsavedYes": "Yes, they came",
+    "previousUnsavedNo": "Not everyone came",
+    "previousUnsavedMarkHint": "Tap a student's status to change it (absent, late, excused), then save.",
+    "previousUnsavedSave": "Save that day",
+    "previousUnsavedSkip": "Skip this day",
+    "previousUnsavedRecited": "(recited that day)"
   },
   "StudentLogin": {
     "title": "Student Portal",
@@ -738,6 +757,9 @@
     "progress_xp": "{current} / {target} XP",
     "progress_days": "{current} / {target} Days",
     "progress_quests": "{current} / {target} Quests",
+    "progress_juz": "{current} / {target} juz'",
+    "progress_weeks": "{current} / {target} {target, plural, one {week} other {weeks}}",
+    "progress_comebacks": "{current} / {target} {target, plural, one {comeback} other {comebacks}}",
     "liveFeed": {
       "questCompleted": "{name} ({title}) completed quest {item}!",
       "questCompletedNoTitle": "{name} completed quest {item}!",
@@ -786,7 +808,9 @@
     "noPointsYet": "Your league points show here once you earn them reciting to your teacher this week",
     "movesUp": "↑ Moves up",
     "leaguePoints": "{count, plural, one {# point} other {# points}}",
-    "leagueWeekPoints": "League points"
+    "leagueWeekPoints": "League points",
+    "badgeNew": "New",
+    "comebackCountsAfterClose": "A comeback counts once the teacher records that session's attendance or your recitation in it."
   },
   "Exams": {
     "title": "Exams",

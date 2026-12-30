@@ -2,7 +2,7 @@
 # End-to-end API check for the student milestone flow and seasonal events admin.
 set -u
 API=${API:-http://127.0.0.1:3001/api}
-PSQL="psql -h ${DB_HOST:-127.0.0.1} -p ${DB_PORT:-5432} -U ${DB_USER:-postgres} -d ${DB_NAME:?set DB_NAME} -Atc"
+PSQL="env PGTZ=UTC psql -h ${DB_HOST:-127.0.0.1} -p ${DB_PORT:-5432} -U ${DB_USER:-postgres} -d ${DB_NAME:?set DB_NAME} -Atc"
 export PGPASSWORD="${DB_PASSWORD:-}"
 TMP=${TMP_DIR:-$(mktemp -d)}
 STU=f1111111-1111-4111-a111-111111111111

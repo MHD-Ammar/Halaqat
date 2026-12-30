@@ -204,7 +204,7 @@ export interface LiveFeedItem {
   studentName: string;
   studentTitle: string | null;
   itemName: string;
-  /** The English name, where the item has one (a league) */
+  /** The English name, where the item has one (a league, a platform badge) */
   itemNameEn?: string;
   reactionCount: number;
   hasReacted: boolean;

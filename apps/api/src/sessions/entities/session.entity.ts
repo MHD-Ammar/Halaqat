@@ -47,6 +47,14 @@ export class Session extends BaseEntity {
   status!: SessionStatus;
 
   /**
+   * The last time the circle's teacher saved this register on its own day
+   * (in the mosque's zone); an admin's or supervisor's correction doesn't move it. A row added after it is a student who joined later, who
+   * wasn't on the teacher's screen; a save on a later day doesn't move it.
+   */
+  @Column({ name: "day_saved_at", type: "timestamp", nullable: true })
+  daySavedAt!: Date | null;
+
+  /**
    * The circle this session belongs to
    */
   @ManyToOne(() => Circle, {

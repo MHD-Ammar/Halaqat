@@ -20,6 +20,8 @@ import { GetMistakesQueryDto } from "./dto/get-mistakes-query.dto";
 import { UpdateMushafStateDto } from "./dto/update-mushaf-state.dto";
 import { RecitationMistake } from "./entities/recitation-mistake.entity";
 import { StudentMushafState } from "./entities/student-mushaf-state.entity";
+import { AchievementService } from "../gamification/achievement.service";
+import { AchievementCriteriaType } from "../gamification/entities/achievement.entity";
 import { refreshPageMemory } from "../memory/page-memory-store";
 import { Recitation } from "../progress/entities/recitation.entity";
 import { assertCanReadStudent, SessionCaller } from "../sessions/session-access";
@@ -36,6 +38,7 @@ export class MushafService {
     private recitationRepo: Repository<Recitation>,
     @InjectRepository(Student)
     private studentRepo: Repository<Student>,
+    private achievementService: AchievementService,
   ) {}
 
   // ── Mushaf State ────────────────────────────────────────────────
@@ -351,16 +354,21 @@ export class MushafService {
   private async syncRecitationMistakeCount(
     recitationId: string,
   ): Promise<void> {
-    await this.recitationRepo.manager.transaction(async (manager) => {
+    const students = await this.recitationRepo.manager.transaction(async (manager) => {
       // Soft-deleted mistakes are left out by default
       const count = await manager.count(RecitationMistake, { where: { recitationId } });
       await manager.update(Recitation, { id: recitationId }, { mistakesCount: count });
-      await this.refreshMemoryOf(manager, [recitationId]);
+      return this.refreshMemoryOf(manager, [recitationId]);
     });
+    // A juz may now be held firmly enough for its badge
+    this.achievementService.unlockAfterRecord(students, [AchievementCriteriaType.JUZ_HELD]);
   }
 
-  /** Many mistakes lower a page's grade, so the stability of those pages is worked out again. */
-  private async refreshMemoryOf(manager: EntityManager, recitationIds: string[]): Promise<void> {
+  /**
+   * Many mistakes lower a page's grade, so the stability of those pages is
+   * worked out again. Returns the students whose pages changed.
+   */
+  private async refreshMemoryOf(manager: EntityManager, recitationIds: string[]): Promise<string[]> {
     const recitations = await manager.find(Recitation, {
       where: { id: In(recitationIds) },
       select: { studentId: true, mosqueId: true, pageNumber: true },
@@ -374,6 +382,7 @@ export class MushafService {
     for (const [studentId, { mosqueId, pages }] of byStudent) {
       await refreshPageMemory(manager, studentId, mosqueId, [...pages]);
     }
+    return [...byStudent.keys()];
   }
 
   /**
@@ -405,12 +414,13 @@ export class MushafService {
     for (const id of ids) counts[id] = 0;
     for (const r of rows) counts[r.recitationId] = r.count;
 
-    await this.recitationRepo.manager.transaction(async (manager) => {
+    const students = await this.recitationRepo.manager.transaction(async (manager) => {
       for (const [id, count] of Object.entries(counts)) {
         await manager.update(Recitation, { id }, { mistakesCount: count });
       }
-      await this.refreshMemoryOf(manager, ids);
+      return this.refreshMemoryOf(manager, ids);
     });
+    this.achievementService.unlockAfterRecord(students, [AchievementCriteriaType.JUZ_HELD]);
 
     return counts;
   }

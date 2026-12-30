@@ -15,7 +15,10 @@ import { SubmitExamDto } from "./dto/submit-exam.dto";
 import { ExamQuestion } from "./entities/exam-question.entity";
 import { Exam } from "./entities/exam.entity";
 import { FULL_SCORE, questionMistakes, questionsProblem, scoreExam } from "./exam-rules";
+import { dayInTimeZone, isPlausibleDay, localMidnightOf, mosqueMidnight, mosqueTimeZone } from "../common/utils/mosque-day";
 import { findInMosqueOrFail } from "../common/utils/tenant-scope";
+import { AchievementService } from "../gamification/achievement.service";
+import { AchievementCriteriaType } from "../gamification/entities/achievement.entity";
 import { refreshPageMemory } from "../memory/page-memory-store";
 import { Mosque } from "../mosques/entities/mosque.entity";
 import { RecitationMistake } from "../mushaf/entities/recitation-mistake.entity";
@@ -42,6 +45,7 @@ export class ExamsService {
     @InjectRepository(Exam)
     private examRepository: Repository<Exam>,
     private studentsService: StudentsService,
+    private achievementService: AchievementService,
   ) {}
 
   /**
@@ -82,7 +86,10 @@ export class ExamsService {
     const exam = unscored ?? new Exam();
     exam.studentId = dto.studentId;
     exam.examinerId = examinerId;
-    exam.date = dto.date ? new Date(dto.date) : new Date();
+    // An exam with no date is today's in the mosque, like its sessions
+    exam.date = dto.date
+      ? localMidnightOf(await this.examDay(dto.date, mosqueId))
+      : await mosqueMidnight(this.examRepository.manager, mosqueId);
     exam.notes = dto.notes ?? null;
     exam.status = ExamStatus.PENDING;
     exam.juzNumber = dto.juzNumber;
@@ -174,8 +181,24 @@ export class ExamsService {
       const pages = dto.questions.flatMap((q) => pagesOf(q.fromPage, q.toPage));
       await refreshPageMemory(manager, exam.studentId, mosqueId, [...new Set(pages)]);
     });
+    // A lab result can hold a juz firmly enough for its badge
+    this.achievementService.unlockAfterRecord([exam.studentId], [AchievementCriteriaType.JUZ_HELD]);
 
     return this.loadExam(examId, mosqueId);
+  }
+
+  /** The day an exam's date names: a plain day as written, a moment as the mosque's day then */
+  private async examDay(date: string, mosqueId: string): Promise<string> {
+    const plain = /^\d{4}-\d{2}-\d{2}$/.test(date);
+    // A time without its zone could fall on either side of the mosque's midnight
+    const withZone = /[Tt ].*([Zz]|[+-]\d{2}(?::?\d{2})?)$/.test(date);
+    const withTime = /[Tt ]\d{2}:/.test(date);
+    if (!plain && !withTime) throw new BadRequestException("The exam date is not a real day");
+    if (!plain && !withZone) throw new BadRequestException("An exam time needs its time zone");
+    if (!plain && Number.isNaN(Date.parse(date))) throw new BadRequestException("The exam date is not a real day");
+    const day = plain ? date : dayInTimeZone(await mosqueTimeZone(this.examRepository.manager, mosqueId), new Date(date));
+    if (!isPlausibleDay(day)) throw new BadRequestException("The exam date is not a real day");
+    return day;
   }
 
   /**

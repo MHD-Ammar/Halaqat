@@ -6,8 +6,17 @@ import { api } from "@/lib/api";
 // --- Types ---
 
 export type RewardType = "BONUS_XP" | "AVATAR_FRAME" | "TITLE";
-/** STREAK_DAYS is only on old badges: the daily streak is gone (ADR 0002) */
-export type AchievementCriteriaType = "TOTAL_QUESTS_CATEGORY" | "STREAK_DAYS" | "TOTAL_XP";
+/**
+ * STREAK_DAYS is only on old badges: the daily streak is gone (ADR 0002).
+ * JUZ_HELD, COMMITMENT_WEEKS and COMEBACKS come from real achievements.
+ */
+export type AchievementCriteriaType =
+  | "TOTAL_QUESTS_CATEGORY"
+  | "STREAK_DAYS"
+  | "TOTAL_XP"
+  | "JUZ_HELD"
+  | "COMMITMENT_WEEKS"
+  | "COMEBACKS";
 
 export interface Quest {
   id: string;

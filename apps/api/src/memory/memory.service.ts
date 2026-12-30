@@ -13,6 +13,7 @@ import {
   DEFAULT_RETENTION,
   dueReviewPages,
   JuzStability,
+  heldJuzCount,
   juzStability,
   recallAt,
   stabilityLabel,
@@ -20,7 +21,7 @@ import {
   StoredPage,
 } from "./page-memory-rules";
 import { pageReviews, refreshPageMemory, replayPages } from "./page-memory-store";
-import { dayInTimeZone } from "../common/utils/mosque-day";
+import { dayInTimeZone, mosqueTimeZone } from "../common/utils/mosque-day";
 import { Mosque } from "../mosques/entities/mosque.entity";
 import { RecitationMistake } from "../mushaf/entities/recitation-mistake.entity";
 import { assertCanReadStudent, SessionCaller } from "../sessions/session-access";
@@ -70,8 +71,8 @@ export interface ReviewSettings {
 
 /** The mosque's time zone and recall aim, read each time: changing the aim needs no rebuild. */
 export async function reviewSettings(manager: EntityManager, mosqueId: string): Promise<ReviewSettings> {
-  const mosque = await manager.findOne(Mosque, { where: { id: mosqueId }, select: { id: true, timeZone: true, recallAim: true } });
-  return { timeZone: mosque?.timeZone, retention: mosque ? mosque.recallAim / 100 : DEFAULT_RETENTION };
+  const mosque = await manager.findOne(Mosque, { where: { id: mosqueId }, select: { id: true, recallAim: true } });
+  return { timeZone: await mosqueTimeZone(manager, mosqueId), retention: mosque ? mosque.recallAim / 100 : DEFAULT_RETENTION };
 }
 
 function fromRow(row: PageMemory): StoredPage {
@@ -95,6 +96,12 @@ export class MemoryService {
   async mapForStaff(studentId: string, mosqueId: string, caller: SessionCaller): Promise<MemoryMap> {
     await assertCanReadStudent(this.memoryRepo.manager, studentId, mosqueId, caller);
     return this.mapFor(studentId);
+  }
+
+  /** Juz' the student has memorized in full and holds firmly today (for the badge) */
+  async heldJuz(studentId: string, now: Date = new Date()): Promise<number> {
+    const rows = await this.memoryRepo.find({ where: { studentId } });
+    return heldJuzCount(juzStability(rows.map(fromRow), now));
   }
 
   /**

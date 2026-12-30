@@ -8,11 +8,11 @@
  */
 
 /* eslint-disable no-console -- a command-line script that prints its result */
-import { NestFactory } from "@nestjs/core";
+import "./common/utils/utc-clock";
 import { DataSource } from "typeorm";
 
-import { AppModule } from "./app.module";
 import { normalizeEmail } from "./common/utils/email";
+import { closeScriptApp, openScriptApp, printError } from "./common/utils/script-context";
 import { User } from "./users/entities/user.entity";
 
 async function main() {
@@ -23,7 +23,7 @@ async function main() {
     console.error("Usage: pnpm platform-owner you@example.com [--remove]");
     process.exit(1);
   }
-  const app = await NestFactory.createApplicationContext(AppModule, { logger: ["error"] });
+  const app = await openScriptApp(["error"]);
   try {
     const users = app.get(DataSource).getRepository(User);
     const result = await users.update({ email: normalizeEmail(email) }, { isPlatformOwner: !remove });
@@ -34,8 +34,11 @@ async function main() {
     }
     console.log(remove ? `${email} is no longer the platform owner.` : `${email} is now the platform owner.`);
   } finally {
-    await app.close();
+    await closeScriptApp(app);
   }
 }
 
-void main();
+main().catch((error: unknown) => {
+  printError(error);
+  process.exit(1);
+});

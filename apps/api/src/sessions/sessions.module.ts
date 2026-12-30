@@ -12,6 +12,7 @@ import { Session } from "./entities/session.entity";
 import { SessionsController } from "./sessions.controller";
 import { SessionsService } from "./sessions.service";
 import { CirclesModule } from "../circles/circles.module";
+import { GamificationModule } from "../gamification/gamification.module";
 import { PointsModule } from "../points/points.module";
 import { StudentsModule } from "../students/students.module";
 
@@ -21,6 +22,7 @@ import { StudentsModule } from "../students/students.module";
     StudentsModule, // For fetching students when auto-populating attendance
     CirclesModule, // For validating circle exists before creating session
     PointsModule,
+    GamificationModule, // Badges that attendance can earn (a comeback, a week kept)
   ],
   controllers: [SessionsController],
   providers: [SessionsService],

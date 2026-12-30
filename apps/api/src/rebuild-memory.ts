@@ -8,19 +8,22 @@
  */
 
 /* eslint-disable no-console -- a command-line script that prints its result */
-import { NestFactory } from "@nestjs/core";
+import "./common/utils/utc-clock";
 
-import { AppModule } from "./app.module";
+import { closeScriptApp, openScriptApp, printError } from "./common/utils/script-context";
 import { MemoryService } from "./memory/memory.service";
 
 async function main() {
-  const app = await NestFactory.createApplicationContext(AppModule, { logger: ["error"] });
+  const app = await openScriptApp(["error"]);
   try {
     const students = await app.get(MemoryService).rebuildAll();
     console.log(`Page stability rebuilt for ${students} students.`);
   } finally {
-    await app.close();
+    await closeScriptApp(app);
   }
 }
 
-void main();
+main().catch((error: unknown) => {
+  printError(error);
+  process.exit(1);
+});

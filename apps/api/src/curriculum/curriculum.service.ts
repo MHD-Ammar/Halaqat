@@ -11,6 +11,7 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
 
 import { Surah } from "./entities/surah.entity";
+import { databaseDetail, stackWithCauses } from "../common/utils/error-log";
 
 /**
  * Cached surah info for fast page lookup
@@ -82,7 +83,7 @@ export class CurriculumService implements OnModuleInit {
 
       this.logger.log(`Loaded ${surahs.length} surahs into cache (${this.pageToSurahCache.size} pages mapped)`);
     } catch (error) {
-      this.logger.error("Failed to load surah cache", error);
+      this.logger.error(`Failed to load surah cache${databaseDetail(error)}`, stackWithCauses(error));
     }
   }
 

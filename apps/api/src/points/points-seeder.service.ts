@@ -12,6 +12,7 @@ import { Repository } from "typeorm";
 
 import { defaultPointRuleRows } from "./data/point-rule.data";
 import { PointRule } from "./entities/point-rule.entity";
+import { databaseDetail, stackWithCauses } from "../common/utils/error-log";
 import { Mosque } from "../mosques/entities/mosque.entity";
 
 @Injectable()
@@ -54,7 +55,7 @@ export class PointsSeederService implements OnApplicationBootstrap {
 
       this.logger.log(`Point Rules seeding complete for ${mosques.length} mosque(s)`);
     } catch (error) {
-      this.logger.error("Failed to seed Point Rules", error);
+      this.logger.error(`Failed to seed Point Rules${databaseDetail(error)}`, stackWithCauses(error));
     }
   }
 

@@ -16,7 +16,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { EntityManager, Repository, MoreThanOrEqual } from "typeorm";
+import { EntityManager, Repository } from "typeorm";
 
 import { AddManualPointsDto } from "./dto/add-manual-points.dto";
 import { AwardByRuleDto } from "./dto/award-by-rule.dto";
@@ -25,6 +25,7 @@ import { CreatePointRuleDto } from "./dto/create-point-rule.dto";
 import { UpdatePointRuleDto } from "./dto/update-point-rule.dto";
 import { PointRule } from "./entities/point-rule.entity";
 import { PointTransaction } from "./entities/point-transaction.entity";
+import { atOrAfterMoment, mosqueWeekStart } from "../common/utils/mosque-day";
 import { Mosque } from "../mosques/entities/mosque.entity";
 import { assertCanReadStudent, loadStudentForSession, SessionCaller } from "../sessions/session-access";
 import { Student } from "../students/entities/student.entity";
@@ -441,24 +442,18 @@ export class PointsService {
   }
 
   /**
-   * Get teacher's manual points budget usage for the current week (Sunday-Saturday)
+   * Get teacher's manual points budget usage for the mosque's current week
+   * (from Saturday, like its sessions and weekly quests)
    */
   async getTeacherWeeklyBudgetUsage(
     teacherId: string,
-    _mosqueId: string, // Not strictly used for filtering transactions, but good for context if needed later
+    mosqueId: string,
     manager: EntityManager = this.transactionRepository.manager,
   ): Promise<number> {
-    // Calculate start of week (Sunday 00:00:00)
-    const now = new Date();
-    const day = now.getDay(); // 0 (Sunday) to 6 (Saturday)
-    const diff = now.getDate() - day; // adjust when day is sunday
-    const startOfWeek = new Date(now.setDate(diff));
-    startOfWeek.setHours(0, 0, 0, 0);
-
     const budgetTransactions = await manager.find(PointTransaction, {
       where: {
         awardedById: teacherId,
-        createdAt: MoreThanOrEqual(startOfWeek),
+        createdAt: atOrAfterMoment(await mosqueWeekStart(manager, mosqueId)),
         sourceType: PointSourceType.MANUAL_REWARD,
       },
     });

@@ -233,6 +233,14 @@
         "deleted": "تم حذف الوسام بنجاح",
         "operationFailed": "فشلت العملية",
         "deleteFailed": "فشل الحذف"
+      },
+      "criteriaTypes": {
+        "STREAK_DAYS": "أيام متتالية (قديم)",
+        "TOTAL_XP": "مجموع نقاط الخبرة",
+        "TOTAL_QUESTS_CATEGORY": "مهام من فئة",
+        "JUZ_HELD": "أجزاء محفوظة وثابتة",
+        "COMMITMENT_WEEKS": "أسابيع التزام",
+        "COMEBACKS": "مرات الرجوع بعد غياب"
       }
     },
     "events": {
@@ -636,7 +644,18 @@
     "attendanceSaved": "تم حفظ الحضور",
     "attendanceSaveFailed": "تعذّر حفظ الحضور، حاول مرة أخرى",
     "sessionStartFailed": "تعذّر بدء الجلسة",
-    "totalStudents": "عدد الطلاب"
+    "totalStudents": "عدد الطلاب",
+    "confirmAttendance": "تأكيد الحضور",
+    "confirmAttendanceTitle": "هل حضر الباقون؟",
+    "confirmAttendanceText": "{count, plural, zero {ستُحفظ العلامات المعروضة على الشاشة.} one {سيُحفظ طالب واحد لم يُحفظ بعد كما هو مسجَّل الآن.} two {سيُحفظ طالبان لم يُحفظا بعد كما هما مسجَّلان الآن.} few {سيُحفظ # طلاب لم يُحفظوا بعد كما هم مسجَّلون الآن.} many {سيُحفظ # طالباً لم يُحفظوا بعد كما هم مسجَّلون الآن.} other {سيُحفظ # طالب لم يُحفظوا بعد كما هم مسجَّلون الآن.}} تأكّد أن الغائبين معلَّمون قبل ذلك.",
+    "previousUnsavedTitle": "لم يُؤكَّد حضور يوم {day}",
+    "previousUnsavedText": "{count, plural, one {طالب واحد لم يُحفظ حضوره ذلك اليوم.} two {طالبان لم يُحفظ حضورهما ذلك اليوم.} few {# طلاب لم يُحفظ حضورهم ذلك اليوم.} many {# طالباً لم يُحفظ حضورهم ذلك اليوم.} other {# طالب لم يُحفظ حضورهم ذلك اليوم.}} إن حضروا جميعاً، أكّد ليُحسب لهم ذلك اليوم.",
+    "previousUnsavedYes": "نعم، حضروا",
+    "previousUnsavedNo": "لم يحضر الجميع",
+    "previousUnsavedMarkHint": "اضغط على حالة الطالب لتغييرها (غائب، متأخر، معذور)، ثم احفظ.",
+    "previousUnsavedSave": "احفظ ذلك اليوم",
+    "previousUnsavedSkip": "تجاهل هذا اليوم",
+    "previousUnsavedRecited": "(سمّع ذلك اليوم)"
   },
   "StudentLogin": {
     "title": "بوابة الطالب",
@@ -738,6 +757,9 @@
     "progress_xp": "{current} / {target} نقطة خبرة",
     "progress_days": "{current} / {target} يوم",
     "progress_quests": "{current} / {target} مهمة",
+    "progress_juz": "{current} / {target} {target, plural, one {جزء} two {جزء} few {أجزاء} many {جزءاً} other {جزء}}",
+    "progress_weeks": "{current} / {target} {target, plural, one {أسبوع} two {أسبوع} few {أسابيع} many {أسبوعاً} other {أسبوع}}",
+    "progress_comebacks": "{current} / {target} رجوع",
     "liveFeed": {
       "questCompleted": "{name} ({title}) أكمل مهمة {item}!",
       "questCompletedNoTitle": "{name} أكمل مهمة {item}!",
@@ -786,7 +808,9 @@
     "noPointsYet": "تظهر هنا نقاطك في الدوري حين تأخذها من تسميعك عند أستاذك هذا الأسبوع",
     "movesUp": "↑ يصعد",
     "leaguePoints": "{count, plural, zero {لا نقاط} one {نقطة واحدة} two {نقطتان} few {# نقاط} many {# نقطة} other {# نقطة}}",
-    "leagueWeekPoints": "نقاط الدوري"
+    "leagueWeekPoints": "نقاط الدوري",
+    "badgeNew": "جديد",
+    "comebackCountsAfterClose": "يُحسب الرجوع بعد أن يسجّل المعلم حضور تلك الجلسة أو تسميعك فيها."
   },
   "Exams": {
     "title": "الاختبارات",

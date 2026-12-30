@@ -14,7 +14,8 @@ import {
   settleTable,
   type Standing,
 } from "./league-view";
-import { addDays, dayInTimeZone, mosqueToday, weekStartOf } from "../common/utils/mosque-day";
+import { databaseDetail, errorSummary, stackWithCauses } from "../common/utils/error-log";
+import { addDays, mosqueToday, weekStartOf } from "../common/utils/mosque-day";
 import { Student } from "../students/entities/student.entity";
 
 export interface LeagueLeaderboardEntry {
@@ -160,7 +161,7 @@ export class LeagueService {
       return await this.studentLeagueRepo.save(created);
     } catch (error) {
       // Handles race condition on unique(student_id, week_start)
-      this.logger.warn(`League row race detected for student ${studentId}: ${String(error)}`);
+      this.logger.warn(`League row race detected for student ${studentId}: ${errorSummary(error)}`);
       const concurrent = await this.studentLeagueRepo.findOne({
         where: { studentId, weekStart },
         relations: ["tier"],
@@ -422,8 +423,8 @@ export class LeagueService {
     const failedMosques = new Set<string>();
     // Again until nothing that ended is open: settling an overdue week opens the next one
     for (let pass = 0; pass < 20; pass++) {
-      const open: Array<{ mosque_id: string; week_start: string; time_zone: string | null }> = await this.dataSource.query(
-        `SELECT DISTINCT sl.mosque_id, to_char(sl.week_start, 'YYYY-MM-DD') AS week_start, m.time_zone
+      const open: Array<{ mosque_id: string; week_start: string }> = await this.dataSource.query(
+        `SELECT DISTINCT sl.mosque_id, to_char(sl.week_start, 'YYYY-MM-DD') AS week_start
          FROM student_league sl JOIN mosque m ON m.id = sl.mosque_id
          WHERE sl.result IS NULL AND ($1::uuid IS NULL OR sl.mosque_id = $1)
          ORDER BY week_start`,
@@ -432,14 +433,15 @@ export class LeagueService {
       let settledThisPass = 0;
       for (const week of open) {
         if (failedMosques.has(week.mosque_id)) continue;
-        if (addDays(week.week_start, 7 + LEAGUE_SETTLE_GRACE_DAYS) > dayInTimeZone(week.time_zone)) continue;
         let rows = 0;
         try {
+          const today = await mosqueToday(this.dataSource.manager, week.mosque_id);
+          if (addDays(week.week_start, 7 + LEAGUE_SETTLE_GRACE_DAYS) > today) continue;
           rows = await this.settleWeek(week.mosque_id, week.week_start);
         } catch (error) {
           // An admin's run for their mosque says so; the hourly run goes on with the other mosques
           if (mosqueId) throw error;
-          this.logger.error(`Settling league week ${week.week_start} of mosque ${week.mosque_id} failed: ${String(error)}`);
+          this.logger.error(`Settling league week ${week.week_start} of mosque ${week.mosque_id} failed${databaseDetail(error)}`, stackWithCauses(error));
           failedMosques.add(week.mosque_id);
           continue;
         }

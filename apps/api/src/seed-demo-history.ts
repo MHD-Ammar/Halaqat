@@ -10,7 +10,8 @@ import { AttendanceStatus, Gender, RecitationQuality, SessionStatus, UserRole } 
 import * as bcrypt from "bcrypt";
 import { DataSource, EntityManager } from "typeorm";
 
-import { addDays, mosqueToday, weekStartOf } from "./common/utils/mosque-day";
+import { ATTENDED } from "./commitment/commitment-rules";
+import { addDays, dayStartIn, mosqueMidnight, mosqueTimeZone, mosqueToday, weekStartOf } from "./common/utils/mosque-day";
 import { awardXp } from "./gamification/award-xp";
 import { compareStandings, LEAGUE_SETTLE_GRACE_DAYS, leagueDayPoints, settleTable } from "./gamification/league-view";
 import { applyMosqueDefaults } from "./mosques/mosque-defaults";
@@ -19,6 +20,7 @@ import { newLinkToken } from "./parent-access/parent-access-rules";
 export const SECOND_MOSQUE_ID = "00000000-0000-4000-a000-000000000002";
 
 const HISTORY_DAYS = 28;
+const DEMO_TEACHER_EMAIL = "teacher@halaqat.test";
 const FRIDAY = 5; // no circles on Friday
 
 const ATTENDANCE_RULE: Record<AttendanceStatus, string> = {
@@ -115,8 +117,9 @@ interface StudentRow {
  */
 export async function seedFourWeeksOfHistory(dataSource: DataSource, mosqueId: string, seed: number): Promise<boolean> {
   return dataSource.transaction(async (manager) => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    // The mosque's today, as the app opens its sessions
+    const today = await mosqueMidnight(manager, mosqueId);
+    const timeZone = await mosqueTimeZone(manager, mosqueId);
 
     // The history is there once the mosque has closed sessions from past days.
     // An older database that only has a past "today" session (still open) gets it too.
@@ -144,13 +147,26 @@ export async function seedFourWeeksOfHistory(dataSource: DataSource, mosqueId: s
     const nextPage = new Map(students.map((s) => [s.id, 582 + Math.floor(random() * 10)]));
     const dayXp = new Map<string, number>(); // `${studentId}|${date}`: recitation XP of the day
 
+    // The demo teacher forgot to confirm the last day of the circle their page
+    // opens first (by name, as the profile lists them): its register is left
+    // open with nothing saved, so the app asks about it
+    const [demoCircle] = await manager.query(
+      `SELECT c.id FROM "circle" c JOIN "user" u ON u.id = c.teacher_id
+        WHERE c.mosque_id = $1 AND c.deleted_at IS NULL AND u.email = $2 ORDER BY c.name, c.id LIMIT 1`,
+      [mosqueId, DEMO_TEACHER_EMAIL],
+    );
+    const lastDay = new Date(today);
+    lastDay.setDate(lastDay.getDate() - 1);
+    if (lastDay.getDay() === FRIDAY) lastDay.setDate(lastDay.getDate() - 1);
+    const forgottenDay = dateOnly(lastDay);
+
     for (let back = HISTORY_DAYS; back >= 1; back--) {
       const day = new Date(today);
       day.setDate(day.getDate() - back);
       if (day.getDay() === FRIDAY) continue;
       const date = dateOnly(day);
-      const createdAt = new Date(day);
-      createdAt.setHours(17, 0, 0, 0);
+      // Five in the afternoon in the mosque
+      const createdAt = new Date(dayStartIn(timeZone, date).getTime() + 17 * 60 * 60 * 1000);
 
       for (const circle of circles) {
         const [taken] = await manager.query(
@@ -158,27 +174,31 @@ export async function seedFourWeeksOfHistory(dataSource: DataSource, mosqueId: s
           [circle.id, date],
         );
         if (taken) continue; // a circle has one session a day
+        const forgotten = date === forgottenDay && circle.id === demoCircle?.id;
         const [{ id: sessionId }] = await manager.query(
           `INSERT INTO "session" (date, status, circle_id, mosque_id, created_at, updated_at)
            VALUES ($1, $2, $3, $4, $5, $5) RETURNING id`,
-          [date, SessionStatus.CLOSED, circle.id, mosqueId, createdAt],
+          [date, forgotten ? SessionStatus.OPEN : SessionStatus.CLOSED, circle.id, mosqueId, createdAt],
         );
 
         for (const student of students.filter((s) => s.circle_id === circle.id)) {
-          const status = pick(random, [
+          const picked = pick(random, [
             [AttendanceStatus.PRESENT, 78],
             [AttendanceStatus.LATE, 10],
             [AttendanceStatus.ABSENT, 8],
             [AttendanceStatus.EXCUSED, 4],
           ]);
+          // A forgotten day keeps the default the register starts with
+          const status = forgotten ? AttendanceStatus.PRESENT : picked;
           await manager.query(
-            `INSERT INTO "attendance" (status, session_id, student_id, mosque_id, created_at, updated_at)
-             VALUES ($1, $2, $3, $4, $5, $5)`,
-            [status, sessionId, student.id, mosqueId, createdAt],
+            `INSERT INTO "attendance" (status, session_id, student_id, mosque_id, created_at, updated_at, recorded_at)
+             VALUES ($1, $2, $3, $4, $5, $5, $6)`,
+            [status, sessionId, student.id, mosqueId, createdAt, forgotten ? null : createdAt],
           );
           await addPoints(manager, rules, ATTENDANCE_RULE[status], "ATTENDANCE", student.id, sessionId, mosqueId, createdAt);
 
-          if (status !== AttendanceStatus.PRESENT && status !== AttendanceStatus.LATE) continue;
+          // (the forgotten day has no recitations either: the teacher recorded nothing)
+          if (!ATTENDED.includes(status) || forgotten) continue;
 
           // One new lesson most days, and a review now and then
           const recitations: Array<"NEW_LESSON" | "REVIEW"> = ["NEW_LESSON"];

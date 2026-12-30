@@ -17,15 +17,19 @@
  *     halaqat_api node dist/create-mosque.js "مسجد الرحمن"
  *
  * Other staff then register with the invite code.
+ * Exit code 2 means the mosque was made (its line above is printed) but the
+ * app didn't close cleanly: don't run it again, or a second mosque is made.
  */
 
 /* eslint-disable no-console -- a command-line script that prints its result */
+import "./common/utils/utc-clock";
 import { UserRole } from "@halaqat/types";
-import { NestFactory } from "@nestjs/core";
+import { HttpException } from "@nestjs/common";
 import { plainToInstance } from "class-transformer";
 import { validateSync } from "class-validator";
 
-import { AppModule } from "./app.module";
+import { isInstance } from "./common/utils/error-log";
+import { closeScriptApp, openScriptApp, printError } from "./common/utils/script-context";
 import { MosquesService } from "./mosques/mosques.service";
 import { CreateUserDto } from "./users/dto/create-user.dto";
 import { UsersService } from "./users/users.service";
@@ -68,7 +72,7 @@ async function main() {
     console.warn("No ADMIN_EMAIL: the mosque is made without an admin (with Docker, pass the ADMIN_* variables with -e)");
   }
 
-  const app = await NestFactory.createApplicationContext(AppModule, { logger: ["error"] });
+  const app = await openScriptApp(["error"]);
   try {
     const users = app.get(UsersService);
     let adminEmail: string | undefined;
@@ -82,11 +86,13 @@ async function main() {
       JSON.stringify({ id: mosque.id, name: mosque.name, code: mosque.code, ...(adminEmail ? { adminEmail } : {}) }),
     );
   } finally {
-    await app.close();
+    await closeScriptApp(app);
   }
 }
 
-main().catch((error) => {
-  console.error(error instanceof Error ? error.message : error);
+main().catch((error: unknown) => {
+  // A refusal the app explains (a taken email...) needs only its words; anything else its stack
+  if (isInstance(error, HttpException)) console.error(error.message);
+  else printError(error);
   process.exit(1);
 });

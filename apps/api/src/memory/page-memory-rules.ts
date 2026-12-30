@@ -154,6 +154,11 @@ export function juzStability(pages: readonly StoredPage[], now: Date): JuzStabil
   });
 }
 
+/** Juz' memorized in full and held firmly (the "a juz held" badge) */
+export function heldJuzCount(juz: readonly JuzStability[]): number {
+  return juz.filter((j) => j.learnedPages === j.totalPages && (j.score ?? 0) >= STABLE_FROM).length;
+}
+
 /**
  * The review that is due: memorized pages whose recall has fallen under the
  * mosque's aim, weakest first, as many as the student reviews at once, in

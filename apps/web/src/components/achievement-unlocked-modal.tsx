@@ -1,12 +1,15 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import Confetti from "react-confetti";
 
 import { Button } from "@/components/ui/button";
 import { Achievement } from "@/hooks/use-student-achievements";
+import { useUserProfile } from "@/hooks/use-user-profile";
+import { markBadgesCelebrated } from "@/lib/badges-seen";
 import { soundManager } from "@/lib/sounds";
+import { localizedText } from "@/lib/utils";
 
 interface AchievementUnlockedModalProps {
   isOpen: boolean;
@@ -20,6 +23,8 @@ export function AchievementUnlockedModal({
   onClose,
 }: AchievementUnlockedModalProps) {
   const t = useTranslations();
+  const locale = useLocale();
+  const { data: profile } = useUserProfile();
   const [windowSize, setWindowSize] = useState({ width: 0, height: 0 });
   const [currentIndex, setCurrentIndex] = useState(0);
 
@@ -48,6 +53,18 @@ export function AchievementUnlockedModal({
       void soundManager.play("achievementUnlock");
     }
   }, [isOpen, achievements.length]);
+
+  // Shown here, so the achievements page doesn't mark them as new again; kept
+  // until the profile has loaded, even if the window is closed before that
+  const [shownIds, setShownIds] = useState<string[]>([]);
+  useEffect(() => {
+    if (isOpen && achievements.length > 0) {
+      setShownIds((earlier) => [...new Set([...earlier, ...achievements.map((a) => a.id)])]);
+    }
+  }, [isOpen, achievements]);
+  useEffect(() => {
+    if (profile && shownIds.length > 0) markBadgesCelebrated(profile.id, shownIds);
+  }, [profile, shownIds]);
 
   if (!isOpen || achievements.length === 0) return null;
 
@@ -100,10 +117,10 @@ export function AchievementUnlockedModal({
         {/* Achievement Details */}
         <div className="text-center space-y-3">
           <h3 className="text-3xl font-black text-white drop-shadow-lg">
-            {currentAchievement?.title}
+            {currentAchievement && localizedText(locale, currentAchievement.titleEn, currentAchievement.title)}
           </h3>
           <p className="text-lg text-yellow-100 drop-shadow-sm px-4">
-            {currentAchievement?.description}
+            {currentAchievement && localizedText(locale, currentAchievement.descriptionEn, currentAchievement.description)}
           </p>
         </div>
 

@@ -24,6 +24,7 @@ import {
   zipUnpackedSize,
 } from "./import-rows";
 import { CirclesService } from "../circles/circles.service";
+import { ATTENDED_SQL } from "../commitment/commitment-rules";
 import { findInMosqueOrFail } from "../common/utils/tenant-scope";
 import { writableFields } from "../common/utils/writable-fields";
 import { ParentAccessService } from "../parent-access/parent-access.service";
@@ -533,12 +534,11 @@ export class StudentsService {
       this.studentsRepository.manager
         .createQueryBuilder()
         .select("COUNT(*)", "total")
-        .addSelect(
-          "SUM(CASE WHEN a.status = 'PRESENT' THEN 1 ELSE 0 END)",
-          "present",
-        )
+        // Late still came, as everywhere else
+        .addSelect(`SUM(CASE WHEN a.status IN (${ATTENDED_SQL}) THEN 1 ELSE 0 END)`, "present")
         .from("attendance", "a")
-        .where("a.student_id = :studentId", { studentId: id })
+        .innerJoin("session", "s", "s.id = a.session_id AND s.deleted_at IS NULL")
+        .where("a.student_id = :studentId AND a.deleted_at IS NULL", { studentId: id })
         .getRawOne(),
 
       // Recent recitations (last 10) with surah names

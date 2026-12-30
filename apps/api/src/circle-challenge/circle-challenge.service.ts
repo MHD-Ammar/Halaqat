@@ -1,4 +1,4 @@
-import { AttendanceStatus, CircleChallengeMetric, RecitationType } from "@halaqat/types";
+import { CircleChallengeMetric, RecitationType } from "@halaqat/types";
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { EntityManager, LessThanOrEqual, MoreThanOrEqual, Repository } from "typeorm";
@@ -7,6 +7,7 @@ import { challengeDatesProblem, challengeProgress, WeekWork } from "./challenge-
 import { CreateCircleChallengeDto } from "./dto/create-circle-challenge.dto";
 import { CircleChallenge } from "./entities/circle-challenge.entity";
 import { Circle } from "../circles/entities/circle.entity";
+import { ATTENDED, ATTENDED_SQL } from "../commitment/commitment-rules";
 import { isRealDay, mosqueToday, weekStartOf } from "../common/utils/mosque-day";
 import { findInMosqueOrFail } from "../common/utils/tenant-scope";
 import { assertCallerOwnsCircle, SessionCaller } from "../sessions/session-access";
@@ -34,8 +35,6 @@ export interface StudentCircleGoal {
   /** Goals the student's circle reached while they took part: their badges */
   badges: ChallengeView[];
 }
-
-const ATTENDED = [AttendanceStatus.PRESENT, AttendanceStatus.LATE];
 
 /**
  * Circle challenges: staff set a goal for the whole circle; students see the
@@ -77,7 +76,7 @@ export class CircleChallengeService {
                 count(DISTINCT s.date)::int AS amount
            FROM circle_challenge c ${inChallenge}
            JOIN attendance a ON a.session_id = s.id AND a.deleted_at IS NULL
-                            AND a.status IN ('${AttendanceStatus.PRESENT}', '${AttendanceStatus.LATE}')
+                            AND a.status IN (${ATTENDED_SQL})
           WHERE c.id = ANY($1::uuid[]) AND c.metric = '${CircleChallengeMetric.ATTENDANCE}'
           GROUP BY 1, 2, 3`,
         [ids],

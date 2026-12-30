@@ -22,6 +22,8 @@ import { StoreService } from "./store.service";
 import { TeacherQuestsController } from "./teacher-quests.controller";
 import { TeacherQuestsService } from "./teacher-quests.service";
 import { Circle } from "../circles/entities/circle.entity";
+import { CommitmentModule } from "../commitment/commitment.module";
+import { MemoryModule } from "../memory/memory.module";
 import { QuestCompletion } from "../quests/entities/quest-completion.entity";
 import { Quest } from "../quests/entities/quest.entity";
 import { Student } from "../students/entities/student.entity";
@@ -45,6 +47,9 @@ import { Student } from "../students/entities/student.entity";
       EventQuest,
       FeedReaction,
     ]),
+    // The real-achievement badges read the stability map and the weekly commitment
+    MemoryModule,
+    CommitmentModule,
   ],
   controllers: [AdminGamificationController, TeacherQuestsController],
   providers: [

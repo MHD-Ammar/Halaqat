@@ -91,6 +91,91 @@ test.describe("teacher on a phone", () => {
     expect(problems).toEqual([]);
   });
 
+  test("after saving the absences, asks whether everyone else came", async ({ page }) => {
+    const problems = watchForErrors(page);
+    await staffLogin(page, "teacher@halaqat.test");
+    await page.goto("/ar/my-circle");
+    const start = page.getByRole("button", { name: ar.DailySession.startAction });
+    if (await start.isVisible().catch(() => false)) await start.click();
+    await expect(page.getByText(`${ar.Plan.lesson}:`).first()).toBeVisible();
+    const confirm = page.getByRole("button", { name: ar.MyCircle.confirmAttendance });
+    const patch = () => page.waitForResponse((r) => r.url().includes("/attendance") && r.request().method() === "PATCH");
+    // A student's row: the innermost block holding their name and a status button
+    const rowOf = (studentName: string) =>
+      page
+        .locator("main div", { has: page.getByText(studentName, { exact: true }) })
+        .filter({ has: page.getByRole("button", { name: new RegExp(`^(${ar.MyCircle.present}|${ar.MyCircle.absent})$`) }) })
+        .last();
+    let marked = "";
+    // A fresh seed leaves today's register unsaved; only a retry may find it confirmed already
+    if (test.info().retry === 0 || (await confirm.isVisible().catch(() => false))) {
+      // With nothing changed, the button offers the confirm at once
+      await expect(confirm).toBeVisible();
+      // The teacher marks one student absent and saves
+      // (the first student still present, so a retry after a half-done try finds one)
+      let name = "";
+      for (const text of await page.locator("main p.font-medium.truncate").allTextContents()) {
+        const present = rowOf(text.trim()).getByRole("button", { name: ar.MyCircle.present, exact: true });
+        if (await present.isVisible().catch(() => false)) {
+          name = text.trim();
+          break;
+        }
+      }
+      expect(name).not.toBe("");
+      await rowOf(name).getByRole("button", { name: ar.MyCircle.present, exact: true }).click();
+      const saved = patch();
+      await page.getByRole("button", { name: new RegExp(ar.MyCircle.saveChanges) }).click();
+      expect((await saved).ok()).toBe(true);
+      // Right after, it asks about the others, saying how many it saves as they stand
+      const dialog = page.getByRole("alertdialog");
+      await expect(dialog.getByText(ar.MyCircle.confirmAttendanceTitle)).toBeVisible();
+      await expect(dialog.getByText(/كما (هو|هما|هم) مسجَّل/)).toBeVisible();
+      await shot(page, "48-teacher-confirm-attendance");
+      const confirmed = patch();
+      await dialog.getByRole("button", { name: ar.MyCircle.confirmAttendance }).click();
+      expect((await confirmed).ok()).toBe(true);
+      await expect(dialog).toBeHidden();
+      marked = name;
+    }
+    // Confirmed: that student's absence stays, and the button stays gone after a reload
+    await page.reload();
+    await expect(page.getByText(`${ar.Plan.lesson}:`).first()).toBeVisible();
+    if (marked) await expect(rowOf(marked).getByRole("button", { name: ar.MyCircle.absent, exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: ar.MyCircle.confirmAttendance })).toBeHidden();
+    expect(problems).toEqual([]);
+  });
+
+  test("asks about a day the teacher forgot to confirm, and can mark its absences", async ({ page }) => {
+    const problems = watchForErrors(page);
+    await staffLogin(page, "teacher@halaqat.test");
+    await page.goto("/ar/my-circle");
+    // The demo leaves the circle's last day open with nothing saved
+    const title = page.getByText(new RegExp(ar.MyCircle.previousUnsavedTitle.split("{")[0]!.trim()));
+    if (test.info().retry === 0 || (await title.isVisible().catch(() => false))) {
+      await expect(title).toBeVisible();
+      const card = page.locator("main div.rounded-lg", { has: title }).last();
+      await shot(page, "49-teacher-forgotten-day");
+      // Not everyone came: that day's students are listed to mark the absent ones
+      await card.getByRole("button", { name: ar.MyCircle.previousUnsavedNo }).click();
+      const row = card.locator("li").filter({ hasNotText: ar.MyCircle.previousUnsavedRecited }).first();
+      await row.getByRole("button", { name: ar.MyCircle.present, exact: true }).click();
+      await expect(row.getByRole("button", { name: ar.MyCircle.absent, exact: true })).toBeVisible();
+      await shot(page, "50-teacher-forgotten-day-absences");
+      const saved = page.waitForResponse((r) => r.url().includes("/attendance") && r.request().method() === "PATCH");
+      await card.getByRole("button", { name: ar.MyCircle.previousUnsavedSave }).click();
+      expect((await saved).ok()).toBe(true);
+    }
+    // Saved: the day isn't asked about again
+    const [asked] = await Promise.all([
+      page.waitForResponse((r) => r.url().includes("/sessions/previous-unsaved")),
+      page.reload(),
+    ]);
+    expect(asked.ok()).toBe(true);
+    expect(await asked.text()).toBe("");
+    await expect(title).toBeHidden();
+    expect(problems).toEqual([]);
+  });
+
   test("can take attendance by scanning the students' cards", async ({ page }) => {
     const problems = watchForErrors(page);
     await staffLogin(page, "teacher@halaqat.test");

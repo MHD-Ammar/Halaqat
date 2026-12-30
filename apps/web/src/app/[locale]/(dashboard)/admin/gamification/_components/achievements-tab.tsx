@@ -46,13 +46,16 @@ const CRITERIA_TYPES: AchievementCriteriaType[] = [
   "STREAK_DAYS",
   "TOTAL_XP",
   "TOTAL_QUESTS_CATEGORY",
+  "JUZ_HELD",
+  "COMMITMENT_WEEKS",
+  "COMEBACKS",
 ];
 
 const achievementSchema = z.object({
   title: z.string().min(2, "required"),
   description: z.string().min(2, "required"),
   badgeIcon: z.string().min(1, "required"),
-  criteriaType: z.enum(["STREAK_DAYS", "TOTAL_XP", "TOTAL_QUESTS_CATEGORY"] as const),
+  criteriaType: z.enum(["STREAK_DAYS", "TOTAL_XP", "TOTAL_QUESTS_CATEGORY", "JUZ_HELD", "COMMITMENT_WEEKS", "COMEBACKS"] as const),
   criteriaTarget: z.number().min(1, "minOne"),
   criteriaCategory: z.nativeEnum(QuestCategory).nullable().optional(),
   rarity: z.enum(["COMMON", "RARE", "EPIC", "LEGENDARY"]),
@@ -175,7 +178,7 @@ export function AchievementsTab() {
     {
       header: t("columns.criteria"),
       cell: (row: Achievement) => (
-        <Badge variant="outline">{row.criteriaType.replace(/_/g, " ")}</Badge>
+        <Badge variant="outline">{t(`criteriaTypes.${row.criteriaType}`)}</Badge>
       ),
     },
     {
@@ -286,9 +289,9 @@ export function AchievementsTab() {
                         {CRITERIA_TYPES
                           // No new streak badge: the daily streak is gone (ADR 0002);
                           // an old one keeps its criterion when edited
-                          .filter((t) => t !== "STREAK_DAYS" || editingAchievement?.criteriaType === t)
-                          .map((t) => (
-                            <SelectItem key={t} value={t}>{t.replace(/_/g, " ")}</SelectItem>
+                          .filter((type) => type !== "STREAK_DAYS" || editingAchievement?.criteriaType === type)
+                          .map((type) => (
+                            <SelectItem key={type} value={type}>{t(`criteriaTypes.${type}`)}</SelectItem>
                           ))}
                       </SelectContent>
                     </Select>

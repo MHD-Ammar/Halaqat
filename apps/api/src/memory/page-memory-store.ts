@@ -9,8 +9,8 @@ import { EntityManager, In } from "typeorm";
 
 import { PageMemory } from "./entities/page-memory.entity";
 import { PageReview, replayPage, StoredPage } from "./page-memory-rules";
+import { mosqueTimeZone } from "../common/utils/mosque-day";
 import { ExamQuestion } from "../exams/entities/exam-question.entity";
-import { Mosque } from "../mosques/entities/mosque.entity";
 import { RecitationMistake } from "../mushaf/entities/recitation-mistake.entity";
 import { Recitation } from "../progress/entities/recitation.entity";
 import { Student } from "../students/entities/student.entity";
@@ -44,21 +44,26 @@ async function examPageReviews(
   studentId: string,
   pages?: readonly number[],
 ): Promise<Array<[number, PageReview]>> {
+  // The student's mosque's zone, read once (the student has one mosque)
+  const [owner]: Array<{ mosqueId: string }> = await manager.query(
+    `SELECT mosque_id AS "mosqueId" FROM student WHERE id = $1`,
+    [studentId],
+  );
+  const tz = owner ? await mosqueTimeZone(manager, owner.mosqueId) : "UTC";
   const questions: Array<{ examId: string; fromPage: number; toPage: number; createdAt: Date }> = await manager
     .createQueryBuilder(ExamQuestion, "q")
     .innerJoin("q.exam", "e")
-    .innerJoin(Mosque, "m", "m.id = e.mosque_id")
     // An exam typed in on a later day than it was held counts at midday of its
     // own day in the mosque's time zone; one typed in the same day keeps its time
     .select([
       "q.exam_id AS \"examId\"",
       "q.from_page AS \"fromPage\"",
       "q.to_page AS \"toPage\"",
-      `CASE WHEN (q.created_at AT TIME ZONE 'UTC' AT TIME ZONE m.time_zone)::date > e.date
-            THEN (e.date + time '12:00') AT TIME ZONE m.time_zone AT TIME ZONE 'UTC'
+      `CASE WHEN (q.created_at AT TIME ZONE 'UTC' AT TIME ZONE :tz)::date > e.date
+            THEN (e.date + time '12:00') AT TIME ZONE :tz AT TIME ZONE 'UTC'
             ELSE q.created_at END AS "createdAt"`,
     ])
-    .where("e.student_id = :studentId", { studentId })
+    .where("e.student_id = :studentId", { studentId, tz })
     .andWhere("e.status = :done", { done: ExamStatus.COMPLETED })
     .andWhere("q.from_page IS NOT NULL")
     .andWhere("e.deleted_at IS NULL")

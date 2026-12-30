@@ -164,23 +164,8 @@ export class AnalyticsController {
     @Query("to") toStr?: string,
     @Query("circleId", new ParseUUIDPipe({ optional: true })) circleId?: string,
   ) {
-    // Default to last 7 days if not provided
-    const to = toStr ? new Date(toStr) : new Date();
-    const from = fromStr
-      ? new Date(fromStr)
-      : new Date(to.getTime() - 7 * 24 * 60 * 60 * 1000);
-
-    // Normalize dates to start/end of day
-    from.setHours(0, 0, 0, 0);
-    to.setHours(23, 59, 59, 999);
-
-    const data = await this.analyticsService.getTeacherDashboard(
-      user.id,
-      mosqueId,
-      from,
-      to,
-      circleId,
-    );
+    // The mosque's days (YYYY-MM-DD); the last seven when not given
+    const data = await this.analyticsService.getTeacherDashboard(user.id, mosqueId, fromStr, toStr, circleId);
     return {
       message: "Teacher dashboard retrieved successfully",
       data,

@@ -1,4 +1,12 @@
+import { AttendanceStatus } from "@halaqat/types";
+
 import { addDays, daysBetween, weekdayOf, weekStartOf } from "../common/utils/mosque-day";
+
+/** The statuses that count as having come: late is still there */
+export const ATTENDED: readonly AttendanceStatus[] = [AttendanceStatus.PRESENT, AttendanceStatus.LATE];
+
+/** ATTENDED as an SQL list, for `status IN (...)` (constant enum values) */
+export const ATTENDED_SQL = ATTENDED.map((status) => `'${status}'`).join(", ");
 
 /**
  * The weekly commitment (ADR 0002, reference study part 4): no streak that
@@ -10,6 +18,9 @@ import { addDays, daysBetween, weekdayOf, weekStartOf } from "../common/utils/mo
  *
  * Days are "YYYY-MM-DD" strings in the mosque's time zone.
  */
+
+/** Days back to learn which weekdays a circle meets */
+export const CIRCLE_DAYS_LOOKBACK = 28;
 
 /** A rest day range the teacher declared for the circle (both ends included) */
 export interface RestRange {
@@ -137,4 +148,85 @@ export function countComebacks(marks: AttendanceMark[]): Comebacks {
     }
   }
   return { count, lastDate };
+}
+
+/** One version of the student's plan: valid from its first day until the day a newer one replaced it */
+export interface PlanVersion {
+  from: string;
+  /** The day it was closed, or null while it is the plan now */
+  until: string | null;
+  studyDays: number[];
+}
+
+/** A day on the student's register, in the circle the student was in then */
+export interface RegisterDay {
+  day: string;
+  circleId: string;
+  /** The teacher recorded that register (closed it, or worked on it): an untouched one says nothing */
+  settled: boolean;
+}
+
+/** A circle's rest range */
+export interface CircleRestRange extends RestRange {
+  circleId: string;
+}
+
+/** A student's whole record, for weeks gone by */
+export interface CommitmentHistory {
+  /** The mosque's today */
+  today: string;
+  /** Every version of the plan, the closed ones included */
+  planVersions: PlanVersion[];
+  /** Every session the student was on the register of (each circle fills its register with its students) */
+  registerDays: RegisterDay[];
+  /** Rest ranges of the circles in registerDays */
+  restRanges: CircleRestRange[];
+  excusedDays: string[];
+  keptDays: string[];
+}
+
+/** The plan's study days on a day: the version valid then, or null with no plan */
+export function studyDaysOn(versions: readonly PlanVersion[], day: string): number[] | null {
+  const valid = versions.filter((v) => v.from <= day && (v.until === null || v.until > day));
+  if (valid.length === 0) return null;
+  return valid.reduce((a, b) => (b.from > a.from ? b : a)).studyDays;
+}
+
+/**
+ * Weeks that ended with their goal kept, from the student's first week with
+ * a mark. Not a streak: a week missed takes nothing away (reference study,
+ * rule 5). A week gone by is judged by what really happened: its goal is the
+ * sessions the student was on the register of (each circle fills its register
+ * with its students, so a move to another circle needs nothing more), on the
+ * study days of the plan version valid each day, less rest and excused days. A
+ * goal day the teacher never recorded and the student didn't keep can't be
+ * judged, so its week doesn't count yet. A day kept outside the plan (a
+ * make-up session) still counts, as in the week running.
+ */
+export function countKeptWeeks(history: CommitmentHistory): number {
+  const marked = [...history.keptDays, ...history.excusedDays].sort();
+  if (marked.length === 0) return 0;
+  const thisWeek = weekStartOf(history.today);
+  const excused = new Set(history.excusedDays);
+  const kept = new Set(history.keptDays);
+  let count = 0;
+  for (let weekStart = weekStartOf(marked[0]!); weekStart < thisWeek; weekStart = addDays(weekStart, 7)) {
+    const weekEnd = addDays(weekStart, 6);
+    const goalRegisters = history.registerDays
+      .filter((r) => r.day >= weekStart && r.day <= weekEnd)
+      .filter((r) => {
+        // Each day by the plan valid that day (a plan changed mid-week judges only the days after)
+        const studyDays = studyDaysOn(history.planVersions, r.day);
+        return studyDays === null || studyDays.includes(weekdayOf(r.day));
+      })
+      .filter((r) => !excused.has(r.day))
+      .filter((r) => !isRestDay(r.day, history.restRanges.filter((range) => range.circleId === r.circleId)));
+    const goal = new Set(goalRegisters.map((r) => r.day));
+    const recorded = new Set(goalRegisters.filter((r) => r.settled).map((r) => r.day));
+    if ([...goal].some((day) => !recorded.has(day) && !kept.has(day))) continue;
+    let done = 0;
+    for (let i = 0; i < 7; i++) if (kept.has(addDays(weekStart, i))) done += 1;
+    if (goal.size > 0 && done >= goal.size) count += 1;
+  }
+  return count;
 }

@@ -65,6 +65,8 @@ export class RestDaysService {
       throw new BadRequestException("Rest days can be set up to a year ahead");
     }
     const reason = dto.reason?.trim() || null;
+    // Rest days start this week or later, so no week already over changes and
+    // the four-weeks badge needs no new check here
     return this.restRepo.save(
       this.restRepo.create({ circleId, mosqueId, startDate: dto.startDate, endDate: dto.endDate, reason, createdById: caller.id }),
     );

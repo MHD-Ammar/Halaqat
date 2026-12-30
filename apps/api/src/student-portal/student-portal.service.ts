@@ -16,20 +16,20 @@ import {
   UnprocessableEntityException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { DataSource, EntityManager, In, Repository, MoreThan } from "typeorm";
+import { DataSource, EntityManager, In, Repository, MoreThan, Not } from "typeorm";
 
 import { XP_LEVEL_CURVE } from "../common/constants/leveling-curve";
-import { addDays } from "../common/utils/mosque-day";
+import { addDays, dayInTimeZone, dayStartIn, mosqueTimeZone, weekStartOf } from "../common/utils/mosque-day";
 import { AchievementService } from "../gamification/achievement.service";
 import { awardXp, AwardXpResult } from "../gamification/award-xp";
-import { Achievement } from "../gamification/entities/achievement.entity";
+import { AchievementCriteriaType, Achievement } from "../gamification/entities/achievement.entity";
 import { FeedReaction } from "../gamification/entities/feed-reaction.entity";
 import { LeagueTier } from "../gamification/entities/league-tier.entity";
-import { LEAGUE_SETTLE_GRACE_DAYS } from "../gamification/league-view";
 import { RewardType } from "../gamification/entities/milestone-reward.entity";
 import { StudentAchievement } from "../gamification/entities/student-achievement.entity";
 import { StudentLeague } from "../gamification/entities/student-league.entity";
 import { StudentMilestone } from "../gamification/entities/student-milestone.entity";
+import { LEAGUE_SETTLE_GRACE_DAYS } from "../gamification/league-view";
 import { LastWeekLeagueResultResponse, LeagueService } from "../gamification/league.service";
 import { SeasonalEventService } from "../gamification/seasonal-event.service";
 import { Recitation } from "../progress/entities/recitation.entity";
@@ -191,7 +191,7 @@ export class StudentPortalService {
       return this.emptyGroupedQuests();
     }
 
-    const { todayStart, todayEnd, weekStart, weekEnd } = this.getDateBounds();
+    const { todayStart, todayEnd, weekStart, weekEnd } = await this.getDateBounds(student.mosqueId);
 
     const questIds = quests.map((q) => q.id);
     const completions = await this.questCompletionRepo.find({
@@ -263,30 +263,26 @@ export class StudentPortalService {
     return empty as Record<QuestCategory, QuestWithCompletion[]>;
   }
 
-  private getDateBounds(): {
+  /**
+   * Today's and this week's bounds for daily and weekly quests, in the
+   * mosque's day and week (weeks start on Saturday, like its sessions'), as
+   * the moments they start and end.
+   */
+  private async getDateBounds(mosqueId: string): Promise<{
     todayStart: Date;
     todayEnd: Date;
     weekStart: Date;
     weekEnd: Date;
-  } {
-    const now = new Date();
-    const todayStr = now.toISOString().split("T")[0]!;
-    const todayStart = new Date(`${todayStr}T00:00:00.000Z`);
-    const todayEnd = new Date(`${todayStr}T23:59:59.999Z`);
-
-    const dayOfWeek = now.getUTCDay();
-    const weekStartDate = new Date(now);
-    weekStartDate.setUTCDate(weekStartDate.getUTCDate() - dayOfWeek);
-    weekStartDate.setUTCHours(0, 0, 0, 0);
-    const weekEndDate = new Date(weekStartDate);
-    weekEndDate.setUTCDate(weekEndDate.getUTCDate() + 6);
-    weekEndDate.setUTCHours(23, 59, 59, 999);
-
+  }> {
+    const timeZone = await mosqueTimeZone(this.studentRepo.manager, mosqueId);
+    const today = dayInTimeZone(timeZone);
+    const week = weekStartOf(today);
+    const endOf = (day: string) => new Date(dayStartIn(timeZone, day).getTime() - 1);
     return {
-      todayStart,
-      todayEnd,
-      weekStart: weekStartDate,
-      weekEnd: weekEndDate,
+      todayStart: dayStartIn(timeZone, today),
+      todayEnd: endOf(addDays(today, 1)),
+      weekStart: dayStartIn(timeZone, week),
+      weekEnd: endOf(addDays(week, 7)),
     };
   }
 
@@ -395,7 +391,7 @@ export class StudentPortalService {
       throw new BadRequestException("Use log-progress for multi-step quests");
     }
 
-    const { todayStart, todayEnd, weekStart, weekEnd } = this.getDateBounds();
+    const { todayStart, todayEnd, weekStart, weekEnd } = await this.getDateBounds(student.mosqueId);
 
     const existingCompletions = await this.questCompletionRepo.find({
       where: { studentId, questId },
@@ -487,7 +483,7 @@ export class StudentPortalService {
       throw new BadRequestException("Use complete endpoint for single-step quests");
     }
 
-    const { todayStart, todayEnd, weekStart, weekEnd } = this.getDateBounds();
+    const { todayStart, todayEnd, weekStart, weekEnd } = await this.getDateBounds(student.mosqueId);
 
     const existingCompletions = await this.questCompletionRepo.find({
       where: { studentId, questId },
@@ -857,9 +853,10 @@ export class StudentPortalService {
         order: { completedAt: "DESC" },
         take: 5,
       }),
-      // 2. Achievements
+      // 2. Achievements; a comeback badge stays on the student's own page,
+      // since it would tell the mosque about an absence
       this.studentAchievementRepo.find({
-        where: { student: { mosqueId } },
+        where: { student: { mosqueId }, achievement: { criteriaType: Not(AchievementCriteriaType.COMEBACKS) } },
         relations: ["student", "achievement"],
         order: { unlockedAt: "DESC" },
         take: 5,
@@ -874,7 +871,7 @@ export class StudentPortalService {
       // 4. League Promotions
       this.studentLeagueRepo.find({
         where: { mosqueId, result: "promoted" },
-        relations: ["student", "tier"],
+        relations: ["student"],
         order: { weekStart: "DESC" },
         take: 5,
       }),
@@ -886,7 +883,9 @@ export class StudentPortalService {
       }),
     ]);
 
-    const tierByRank = new Map((await this.dataSource.manager.find(LeagueTier)).map((tier) => [tier.rank, tier]));
+    const allTiers = await this.dataSource.manager.find(LeagueTier);
+    const tierByRank = new Map(allTiers.map((tier) => [tier.rank, tier]));
+    const tierById = new Map(allTiers.map((tier) => [tier.id, tier]));
 
     interface FeedItem {
       id: string;
@@ -896,6 +895,8 @@ export class StudentPortalService {
       studentName: string;
       studentTitle: string | null;
       itemName: string;
+      /** The English name, where the item has one (a league, a platform badge) */
+      itemNameEn?: string;
       reactionCount?: number;
       hasReacted?: boolean;
     }
@@ -918,6 +919,7 @@ export class StudentPortalService {
         studentName: a.student?.name || "طالب",
         studentTitle: a.student?.activeTitle || null,
         itemName: a.achievement?.title || "وسام",
+        itemNameEn: a.achievement?.titleEn ?? undefined,
       })),
       ...recentMilestones
         .filter((m) => m.milestone)
@@ -930,17 +932,21 @@ export class StudentPortalService {
           studentTitle: m.student?.activeTitle || null,
           itemName: m.milestone?.title || "مكافأة",
         })),
-      ...recentLeagues.map((l) => {
+      ...recentLeagues.flatMap((l) => {
+        // Tiers are never deleted (a row's tier is a foreign key), so this only guards
+        const tier = tierById.get(l.tierId);
+        if (!tier) return [];
         // The league they moved up to, when the week settled
-        const reached = (l.tier && tierByRank.get(l.tier.rank + 1)) || l.tier;
+        const reached = tierByRank.get(tier.rank + 1) ?? tier;
         return {
           id: `l-${l.id}`,
           type: "LEAGUE_PROMOTION",
           date: new Date(`${addDays(l.weekStart, 7 + LEAGUE_SETTLE_GRACE_DAYS)}T00:00:00Z`),
-          emoji: reached?.icon || "📈",
+          emoji: reached.icon || "📈",
           studentName: l.student?.name || "طالب",
           studentTitle: l.student?.activeTitle || null,
-          itemName: reached?.nameAr || "دوري",
+          itemName: reached.nameAr,
+          itemNameEn: reached.name,
         };
       }),
     ];

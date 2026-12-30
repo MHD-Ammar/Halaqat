@@ -4,6 +4,7 @@ import { Repository } from 'typeorm';
 import * as webPush from 'web-push';
 
 import { PushSubscription } from './entities/push-subscription.entity';
+import { databaseDetail, safely, stackWithCauses } from "../common/utils/error-log";
 
 export interface NotificationPayload {
   title: string;
@@ -78,12 +79,19 @@ export class NotificationService {
           },
           JSON.stringify(payload),
         );
-      } catch (error: any) {
-        if (error.statusCode === 410 || error.statusCode === 404) {
+      } catch (error: unknown) {
+        const status = safely(() => (error as { statusCode?: unknown } | null)?.statusCode);
+        if (status === 410 || status === 404) {
+          // The phone dropped this subscription: stop using it (a failure here
+          // doesn't stop the pushes to the student's other phones)
           sub.isActive = false;
-          await this.pushSubRepo.save(sub);
+          await this.pushSubRepo.save(sub).catch((saveError: unknown) => {
+            this.logger.error(`Failed to switch off a dropped push subscription${databaseDetail(saveError)}`, stackWithCauses(saveError));
+          });
         } else {
-          this.logger.error(`Failed to send web push: ${error.message}`);
+          // The push service's answer (403 for a key mismatch, 413, 429) says why
+          const code = typeof status === "number" ? ` (status ${status})` : "";
+          this.logger.error(`Failed to send web push${code}`, stackWithCauses(error));
         }
       }
     }

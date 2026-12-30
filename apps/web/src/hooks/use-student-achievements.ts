@@ -11,6 +11,9 @@ export interface Achievement {
   id: string;
   title: string;
   description: string;
+  /** English text, where the badge has it (the platform's do) */
+  titleEn: string | null;
+  descriptionEn: string | null;
   badgeIcon: string;
   criteriaType: string;
   criteriaTarget: number;
@@ -18,7 +21,8 @@ export interface Achievement {
   isUnlocked: boolean;
   unlockedAt: string | null;
   rarity: "COMMON" | "RARE" | "EPIC" | "LEGENDARY";
-  currentProgress: number;
+  /** Null when the server couldn't read it this time */
+  currentProgress: number | null;
   progressPercent: number;
 }
 
@@ -26,10 +30,11 @@ export const achievementKeys = {
   all: ["student-achievements"] as const,
 };
 
-export function useStudentAchievements() {
+export function useStudentAchievements(options: { refetchOnMount?: boolean | "always" } = {}) {
   const { data: userProfile, isLoading: isProfileLoading } = useUserProfile();
 
   const query = useQuery({
+    ...options,
     queryKey: achievementKeys.all,
     queryFn: async () => {
       const response = await api.get<Achievement[]>("/student-portal/achievements");

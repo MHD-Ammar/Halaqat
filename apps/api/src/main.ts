@@ -5,6 +5,7 @@
  * The API runs on port 3001 to avoid conflicts with the web frontend.
  */
 
+import "./common/utils/utc-clock";
 import { readFileSync } from "fs";
 
 import { Logger, ValidationPipe } from "@nestjs/common";
@@ -18,6 +19,7 @@ import { AppModule } from "./app.module";
 import { ERROR_CODES } from "./common/errors/error-codes";
 import { KNOWN_MESSAGES_AR, PROXY_NOT_SET_UP } from "./common/errors/error-messages";
 import { GlobalExceptionFilter } from "./common/filters";
+import { databaseDetail, stackWithCauses } from "./common/utils/error-log";
 import {
   corsOrigins,
   defaultGatewayFromRoutes,
@@ -37,8 +39,12 @@ import {
  * Bootstrap the NestJS application
  */
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // abortOnError off: a start failure reaches the safe log below (a module that
+  // can't be built is also printed by Nest itself first, message included)
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { abortOnError: false });
   const logger = new Logger("Bootstrap");
+  // On a stop signal, let the app's shutdown steps run (the badge checks still running finish first)
+  app.enableShutdownHooks();
 
   // CORS: FRONTEND_URL (comma-separated), plus localhost:3000 outside production.
   // First, so every answer below (the proxy guard too) can reach the web app
@@ -186,4 +192,8 @@ function readRoutes(): string {
   }
 }
 
-bootstrap();
+bootstrap().catch((error: unknown) => {
+  // Logged the safe way: an unhandled rejection would print every field of a database error
+  new Logger("Bootstrap").error(`Start-up failed${databaseDetail(error)}`, stackWithCauses(error));
+  process.exit(1);
+});
