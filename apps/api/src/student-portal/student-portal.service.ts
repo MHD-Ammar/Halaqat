@@ -19,10 +19,13 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { DataSource, EntityManager, In, Repository, MoreThan } from "typeorm";
 
 import { XP_LEVEL_CURVE } from "../common/constants/leveling-curve";
+import { addDays } from "../common/utils/mosque-day";
 import { AchievementService } from "../gamification/achievement.service";
 import { awardXp, AwardXpResult } from "../gamification/award-xp";
 import { Achievement } from "../gamification/entities/achievement.entity";
 import { FeedReaction } from "../gamification/entities/feed-reaction.entity";
+import { LeagueTier } from "../gamification/entities/league-tier.entity";
+import { LEAGUE_SETTLE_GRACE_DAYS } from "../gamification/league-view";
 import { RewardType } from "../gamification/entities/milestone-reward.entity";
 import { StudentAchievement } from "../gamification/entities/student-achievement.entity";
 import { StudentLeague } from "../gamification/entities/student-league.entity";
@@ -426,13 +429,8 @@ export class StudentPortalService {
 
       const result = await this.grantQuestXp(queryRunner.manager, studentId, questId, quest.xpReward);
 
+      // A quest is the student's own word, so it gives no league points (reference study, rule 1)
       await queryRunner.commitTransaction();
-      
-      try {
-        await this.leagueService.addWeeklyXp(studentId, result.earnedXp);
-      } catch (error) {
-        this.logger.error(`Failed to add weekly league XP after completeQuest: ${String(error)}`);
-      }
 
       return {
         success: true,
@@ -559,15 +557,8 @@ export class StudentPortalService {
         await queryRunner.manager.save(QuestCompletion, completion!);
       }
 
+      // A quest is the student's own word, so it gives no league points (reference study, rule 1)
       await queryRunner.commitTransaction();
-
-      if (justCompleted && xpResult?.earnedXp) {
-        try {
-          await this.leagueService.addWeeklyXp(studentId, xpResult.earnedXp);
-        } catch (error) {
-          this.logger.error(`Failed to add weekly league XP after logQuestProgress: ${String(error)}`);
-        }
-      }
 
       return {
         currentProgress: completion!.currentProgress,
@@ -884,7 +875,7 @@ export class StudentPortalService {
       this.studentLeagueRepo.find({
         where: { mosqueId, result: "promoted" },
         relations: ["student", "tier"],
-        order: { createdAt: "DESC" },
+        order: { weekStart: "DESC" },
         take: 5,
       }),
       // 5. Level ups (from student updates)
@@ -894,6 +885,8 @@ export class StudentPortalService {
         take: 10,
       }),
     ]);
+
+    const tierByRank = new Map((await this.dataSource.manager.find(LeagueTier)).map((tier) => [tier.rank, tier]));
 
     interface FeedItem {
       id: string;
@@ -937,15 +930,19 @@ export class StudentPortalService {
           studentTitle: m.student?.activeTitle || null,
           itemName: m.milestone?.title || "مكافأة",
         })),
-      ...recentLeagues.map((l) => ({
-        id: `l-${l.id}`,
-        type: "LEAGUE_PROMOTION",
-        date: l.createdAt || new Date(),
-        emoji: l.tier?.icon || "📈",
-        studentName: l.student?.name || "طالب",
-        studentTitle: l.student?.activeTitle || null,
-        itemName: l.tier?.nameAr || "دوري",
-      })),
+      ...recentLeagues.map((l) => {
+        // The league they moved up to, when the week settled
+        const reached = (l.tier && tierByRank.get(l.tier.rank + 1)) || l.tier;
+        return {
+          id: `l-${l.id}`,
+          type: "LEAGUE_PROMOTION",
+          date: new Date(`${addDays(l.weekStart, 7 + LEAGUE_SETTLE_GRACE_DAYS)}T00:00:00Z`),
+          emoji: reached?.icon || "📈",
+          studentName: l.student?.name || "طالب",
+          studentTitle: l.student?.activeTitle || null,
+          itemName: reached?.nameAr || "دوري",
+        };
+      }),
     ];
 
     // Add virtual level-up events from the student table

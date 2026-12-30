@@ -29,7 +29,7 @@ import { Student } from "../students/entities/student.entity";
     ]),
     PointsModule, // For auto-awarding points
     CurriculumModule, // For page-to-surah lookup
-    GamificationModule, // For achievement service if needed
+    GamificationModule, // For league points from recitations
   ],
   controllers: [ProgressController],
   providers: [ProgressService],

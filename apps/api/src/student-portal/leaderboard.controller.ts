@@ -1,7 +1,8 @@
 /**
  * Student Portal Leaderboard Controller
  *
- * Provides endpoints for the Tri-Tier Leaderboard: Circle, League, and Global (Mosque).
+ * The weekly league, the only ranking a student sees: the first three and
+ * their own place, never the bottom (reference study, rule 4).
  */
 
 import { UserRole } from "@halaqat/types";
@@ -19,11 +20,11 @@ import {
   ApiBearerAuth,
 } from "@nestjs/swagger";
 
-import { StudentPortalLeaderboardService } from "./leaderboard.service";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { RolesGuard } from "../auth/guards/roles.guard";
+import { LeagueService } from "../gamification/league.service";
 
 @ApiTags("Student Portal")
 @ApiBearerAuth("JWT-auth")
@@ -32,32 +33,14 @@ import { RolesGuard } from "../auth/guards/roles.guard";
 @Roles(UserRole.STUDENT)
 @UseInterceptors(ClassSerializerInterceptor)
 export class LeaderboardController {
-  constructor(private readonly leaderboardService: StudentPortalLeaderboardService) {}
-
-  @Get("circle")
-  @ApiOperation({ summary: "Get Circle Leaderboard" })
-  @ApiResponse({ status: 200, description: "Top 20 students in the same circle." })
-  async getCircleLeaderboard(
-    @CurrentUser() user: { id: string; studentId: string; mosqueId: string },
-  ) {
-    return this.leaderboardService.getCircleLeaderboard(user.studentId, user.mosqueId);
-  }
-
-  @Get("mosque")
-  @ApiOperation({ summary: "Get Mosque (Global) Leaderboard" })
-  @ApiResponse({ status: 200, description: "Top 50 students across the entire mosque." })
-  async getMosqueLeaderboard(
-    @CurrentUser() user: { id: string; studentId: string; mosqueId: string },
-  ) {
-    return this.leaderboardService.getMosqueLeaderboard(user.studentId, user.mosqueId);
-  }
+  constructor(private readonly leagueService: LeagueService) {}
 
   @Get("league")
   @ApiOperation({ summary: "Get League Leaderboard" })
-  @ApiResponse({ status: 200, description: "Weekly league leaderboard for students in the same tier." })
+  @ApiResponse({ status: 200, description: "The first three of the student's weekly league and their own place." })
   async getLeagueLeaderboard(
     @CurrentUser() user: { id: string; studentId: string; mosqueId: string },
   ) {
-    return this.leaderboardService.getLeagueLeaderboard(user.studentId, user.mosqueId);
+    return this.leagueService.getLeagueLeaderboard(user.studentId, user.mosqueId);
   }
 }

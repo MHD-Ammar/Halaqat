@@ -16,18 +16,18 @@ export function LeaderboardPodium({ topStudents, currentUserId }: LeaderboardPod
     let base = "";
     switch (index) {
       case 0: // 1st Place
-        base = "border-yellow-400 bg-gradient-to-b from-yellow-300 to-yellow-600 text-yellow-950 shadow-[0_0_30px_rgba(234,179,8,0.5)]";
+        base = "border-attention bg-attention/20 text-foreground";
         break;
       case 1: // 2nd Place
-        base = "border-slate-400 bg-gradient-to-b from-slate-300 to-slate-500 text-slate-900 shadow-lg";
+        base = "border-muted-foreground/40 bg-muted text-foreground";
         break;
       case 2: // 3rd Place
-        base = "border-amber-800 bg-gradient-to-b from-amber-700 to-amber-900 text-amber-100 shadow-lg";
+        base = "border-info bg-info/15 text-foreground";
         break;
     }
     
     if (isCurrentUser) {
-      base += " ring-4 ring-white ring-offset-2 ring-offset-background";
+      base += " ring-4 ring-primary ring-offset-2 ring-offset-background";
     }
     
     return base;
@@ -48,7 +48,7 @@ export function LeaderboardPodium({ topStudents, currentUserId }: LeaderboardPod
           index === 2 && "delay-200"
         )}
       >
-        <div className={cn("mb-2 font-black", index === 0 ? "animate-bounce text-2xl" : (index === 1 ? "text-slate-300" : "text-amber-600"))}>
+        <div className={cn("mb-2 font-black text-muted-foreground", index === 0 && "text-2xl")}>
           {index === 0 ? "👑" : `#${index + 1}`}
         </div>
         <div className={cn("relative mx-auto", isFirst ? "z-10 w-28 scale-110 md:w-40" : "w-24 md:w-32")} style={{ height: heightMap[index] }}>
@@ -59,7 +59,7 @@ export function LeaderboardPodium({ topStudents, currentUserId }: LeaderboardPod
             )}
           >
             {index === 0 ? (
-              <Crown className="mb-2 h-10 w-10 text-yellow-900" />
+              <Crown className="mb-2 h-10 w-10 text-attention" />
             ) : index === 1 ? (
               <Medal className="mb-2 h-8 w-8 opacity-50" />
             ) : (
@@ -69,8 +69,9 @@ export function LeaderboardPodium({ topStudents, currentUserId }: LeaderboardPod
               {student.name}
             </div>
             <div className="mt-1 font-mono text-xs font-bold opacity-90 md:text-sm">
-              {student.earnedXp} {t("xp")}
+              {t("leaguePoints", { count: student.weeklyXp })}
             </div>
+            {student.promotionZone && <div className="mt-1 text-xs font-bold text-success">{t("movesUp")}</div>}
           </div>
         </div>
       </div>

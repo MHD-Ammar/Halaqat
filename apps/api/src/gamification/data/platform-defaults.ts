@@ -35,9 +35,9 @@ export const PLATFORM_ACHIEVEMENTS = [
 ] as const;
 
 export const LEAGUE_TIERS = [
-  { rank: 1, name: "Bronze", nameAr: "البرونزي", icon: "🥉", color: "amber", promotionSlots: 10, relegationSlots: 0, xpBonus: 0 },
-  { rank: 2, name: "Silver", nameAr: "الفضي", icon: "🥈", color: "slate", promotionSlots: 8, relegationSlots: 5, xpBonus: 50 },
-  { rank: 3, name: "Gold", nameAr: "الذهبي", icon: "🥇", color: "yellow", promotionSlots: 5, relegationSlots: 5, xpBonus: 100 },
-  { rank: 4, name: "Diamond", nameAr: "الماسي", icon: "💎", color: "cyan", promotionSlots: 3, relegationSlots: 5, xpBonus: 250 },
-  { rank: 5, name: "Champions", nameAr: "الأبطال", icon: "👑", color: "violet", promotionSlots: 0, relegationSlots: 5, xpBonus: 500 },
+  { rank: 1, name: "Bronze", nameAr: "البرونزي", icon: "🥉", color: "amber", promotionSlots: 10, xpBonus: 0 },
+  { rank: 2, name: "Silver", nameAr: "الفضي", icon: "🥈", color: "slate", promotionSlots: 8, xpBonus: 50 },
+  { rank: 3, name: "Gold", nameAr: "الذهبي", icon: "🥇", color: "yellow", promotionSlots: 5, xpBonus: 100 },
+  { rank: 4, name: "Diamond", nameAr: "الماسي", icon: "💎", color: "cyan", promotionSlots: 3, xpBonus: 250 },
+  { rank: 5, name: "Champions", nameAr: "الأبطال", icon: "👑", color: "violet", promotionSlots: 0, xpBonus: 500 },
 ] as const;

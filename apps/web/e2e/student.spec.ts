@@ -20,8 +20,12 @@ test("a student signs in and sees their next lesson and review at home", async (
   // Three cards at most: today's wird with the week, then the stability map
   await expect(page.getByText(ar.Week.todayTitle)).toBeVisible();
   await expect(page.getByText(ar.Week.title)).toBeVisible();
-  // A welcome window may open over the home page
-  await page.keyboard.press("Escape");
+  // Windows may open over the home page (a recitation's reward, last week's league result)
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(500);
+    if (!(await page.getByRole("dialog").first().isVisible())) break;
+  }
   await shot(page, "40-student-home");
 
   // The same home in English: the menu and the cards switch language
@@ -61,6 +65,12 @@ test("a student signs in and sees their next lesson and review at home", async (
   await goal.scrollIntoViewIfNeeded();
   await expect(goal).toBeVisible();
   await shot(page, "43-student-circle-goal");
+
+  // The weekly league, the only ranking: the first three and the student's own place
+  await page.goto("/ar/student-portal/leaderboard");
+  await expect(page.getByRole("heading", { name: ar.StudentPortal.leaderboard })).toBeVisible();
+  await expect(page.getByText(ar.StudentPortal.leagueWeekly)).toBeVisible();
+  await shot(page, "47-student-league");
 
   // Everything else is one tap away, on "My achievements"
   await page.goto("/ar/student-portal/achievements");

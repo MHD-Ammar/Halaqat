@@ -125,7 +125,8 @@ export interface LeagueTierSummary {
 }
 
 export interface LastWeekLeagueResultResponse {
-  result: "promoted" | "relegated" | "stayed";
+  /** The league has no bottom: a student moves up or keeps their place */
+  result: "promoted" | "stayed";
   finalRank: number | null;
   weeklyXp: number;
   weekStart: string;
@@ -203,6 +204,8 @@ export interface LiveFeedItem {
   studentName: string;
   studentTitle: string | null;
   itemName: string;
+  /** The English name, where the item has one (a league) */
+  itemNameEn?: string;
   reactionCount: number;
   hasReacted: boolean;
 }

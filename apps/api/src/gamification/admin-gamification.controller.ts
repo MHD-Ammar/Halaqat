@@ -140,7 +140,10 @@ export class AdminGamificationController {
   }
 
   @Post("leagues/process-weekly-reset")
-  @ApiOperation({ summary: "Process weekly league reset now (Admin)" })
+  @ApiOperation({
+    summary: "Settle the mosque's league weeks that ended a day or more ago (Admin)",
+    description: "Weeks settle a day after they end, so late sessions still count. Returns how many weeks and rows settled.",
+  })
   async processWeeklyLeagueReset(@CurrentMosqueId() mosqueId: string) {
     return this.leagueService.processWeeklyReset(mosqueId);
   }

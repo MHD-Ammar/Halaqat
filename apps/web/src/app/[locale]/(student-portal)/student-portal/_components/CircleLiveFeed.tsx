@@ -1,16 +1,17 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { useLiveFeed, useToggleFeedReaction, LiveFeedItem } from "@/hooks/use-student-portal";
 import { useStudentTitle } from "@/hooks/use-student-title";
 import { soundManager } from "@/lib/sounds";
-import { cn } from "@/lib/utils";
+import { cn, localizedText } from "@/lib/utils";
 
 export function CircleLiveFeed() {
   const t = useTranslations("StudentPortal");
+  const locale = useLocale();
   const titleLabel = useStudentTitle();
   const { data: feedItems, isLoading } = useLiveFeed();
   const { mutate: toggleReaction } = useToggleFeedReaction();
@@ -69,7 +70,7 @@ export function CircleLiveFeed() {
     return t(baseKey, {
       name: liveItem.studentName,
       title: titleLabel(liveItem.studentTitle),
-      item: liveItem.itemName
+      item: localizedText(locale, liveItem.itemNameEn, liveItem.itemName),
     });
   };
 

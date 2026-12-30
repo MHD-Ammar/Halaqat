@@ -10,7 +10,9 @@ import { AttendanceStatus, Gender, RecitationQuality, SessionStatus, UserRole } 
 import * as bcrypt from "bcrypt";
 import { DataSource, EntityManager } from "typeorm";
 
+import { addDays, mosqueToday, weekStartOf } from "./common/utils/mosque-day";
 import { awardXp } from "./gamification/award-xp";
+import { compareStandings, LEAGUE_SETTLE_GRACE_DAYS, leagueDayPoints, settleTable } from "./gamification/league-view";
 import { applyMosqueDefaults } from "./mosques/mosque-defaults";
 import { newLinkToken } from "./parent-access/parent-access-rules";
 
@@ -52,13 +54,6 @@ function dateOnly(date: Date): string {
   const m = String(date.getMonth() + 1).padStart(2, "0");
   const d = String(date.getDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
-}
-
-/** Sunday of the UTC week, as the league uses. */
-function utcWeekStart(date: Date): string {
-  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
-  d.setUTCDate(d.getUTCDate() - d.getUTCDay());
-  return d.toISOString().slice(0, 10);
 }
 
 /**
@@ -147,7 +142,7 @@ export async function seedFourWeeksOfHistory(dataSource: DataSource, mosqueId: s
 
     // Each student starts somewhere in the last juz and moves forward page by page
     const nextPage = new Map(students.map((s) => [s.id, 582 + Math.floor(random() * 10)]));
-    const weeklyXp = new Map<string, number>(); // `${studentId}|${weekStart}`
+    const dayXp = new Map<string, number>(); // `${studentId}|${date}`: recitation XP of the day
 
     for (let back = HISTORY_DAYS; back >= 1; back--) {
       const day = new Date(today);
@@ -212,17 +207,28 @@ export async function seedFourWeeksOfHistory(dataSource: DataSource, mosqueId: s
             await addPoints(manager, rules, `RECITATION_${quality}`, "RECITATION", student.id, sessionId, mosqueId, createdAt);
             await addPoints(manager, rules, "RECITATION_PAGE", "RECITATION", student.id, sessionId, mosqueId, createdAt);
 
-            const key = `${student.id}|${utcWeekStart(day)}`;
-            weeklyXp.set(key, (weeklyXp.get(key) ?? 0) + xp);
+            const key = `${student.id}|${date}`;
+            dayXp.set(key, (dayXp.get(key) ?? 0) + xp);
           }
         }
       }
     }
 
-    await seedLeagueWeeks(manager, mosqueId, students, weeklyXp, utcWeekStart(today));
+    // League points follow the app's rule: recitation XP, under the daily cap
+    const weeklyXp = new Map<string, number>(); // `${studentId}|${weekStart}`
+    const weeklyDays = new Map<string, number>(); // session days, which settle a tie
+    const weeklyFirst = new Map<string, string>(); // the first session day, the next tie-break
+    for (const [key, xp] of dayXp) {
+      const [studentId, date] = key.split("|") as [string, string];
+      const weekKey = `${studentId}|${weekStartOf(date)}`;
+      weeklyXp.set(weekKey, (weeklyXp.get(weekKey) ?? 0) + leagueDayPoints(xp));
+      weeklyDays.set(weekKey, (weeklyDays.get(weekKey) ?? 0) + 1);
+      if (!weeklyFirst.has(weekKey) || date < weeklyFirst.get(weekKey)!) weeklyFirst.set(weekKey, date);
+    }
+    const leagueBonus = await seedLeagueWeeks(manager, mosqueId, students, weeklyXp, weeklyDays, weeklyFirst, weekStartOf(await mosqueToday(manager, mosqueId)));
 
     // Totals follow the history: points from the point log, XP earned from
-    // recitations. The XP goes through awardXp, so the level, the level title
+    // recitations and the league podium's bonus. The XP goes through awardXp, so the level, the level title
     // and milestone unlocks follow the same rules as in the app.
     const totals: Array<{ id: string; points: number; xp: number; current_xp: number }> = await manager.query(
       `SELECT s.id, s.earned_xp AS current_xp,
@@ -237,7 +243,7 @@ export async function seedFourWeeksOfHistory(dataSource: DataSource, mosqueId: s
       // balance moves by the same amount), which never lowers a
       // level: on a fresh seed the level follows the history; a student who was
       // already higher (an older database) keeps their level and its rewards.
-      await awardXp(manager, row.id, row.xp - row.current_xp);
+      await awardXp(manager, row.id, row.xp + (leagueBonus.get(row.id) ?? 0) - row.current_xp);
     }
     return true;
   });
@@ -276,45 +282,70 @@ async function seedLeagueWeeks(
   mosqueId: string,
   students: StudentRow[],
   weeklyXp: Map<string, number>,
+  weeklyDays: Map<string, number>,
+  weeklyFirst: Map<string, string>,
   currentWeek: string,
-): Promise<void> {
-  const tiers: Array<{ id: number; rank: number }> = await manager.query(`SELECT id, rank FROM league_tier ORDER BY rank`);
-  if (tiers.length === 0) return;
+): Promise<Map<string, number>> {
+  const bonus = new Map<string, number>(); // the podium's bonus each past week, as settleWeek pays it
+  const tiers: Array<{ id: number; rank: number; promotion_slots: number; xp_bonus: number }> = await manager.query(
+    `SELECT id, rank, promotion_slots, xp_bonus FROM league_tier ORDER BY rank`,
+  );
+  if (tiers.length === 0) return bonus;
   const weeks = [...new Set([...weeklyXp.keys()].map((k) => k.split("|")[1]!))].sort();
   if (!weeks.includes(currentWeek)) weeks.push(currentWeek);
 
   const maxRank = tiers.length;
   const rankOf = new Map(students.map((s) => [s.id, 1]));
-  const tierId = (rank: number) => tiers.find((t) => t.rank === rank)?.id ?? tiers[0]!.id;
+  const tierOf = (rank: number) => tiers.find((t) => t.rank === rank) ?? tiers[0]!;
 
+  // The mosque's today, as the app settles by it
+  const today = await mosqueToday(manager, mosqueId);
   for (const week of weeks) {
-    const past = week < currentWeek;
+    // As the app settles: a day after the week ends
+    const past = addDays(week, 7 + LEAGUE_SETTLE_GRACE_DAYS) <= today;
+    const lastSettled = past && addDays(week, 14 + LEAGUE_SETTLE_GRACE_DAYS) > today;
     // Students compete with the others in the tier they started the week in;
-    // a promotion or relegation takes effect from the next week.
+    // a promotion takes effect from the next week. Nobody moves down.
     const startOfWeek = new Map(rankOf);
     for (const rank of [...new Set(startOfWeek.values())]) {
       const ranked = students
         .filter((s) => startOfWeek.get(s.id) === rank)
-        .map((s) => ({ id: s.id, xp: weeklyXp.get(`${s.id}|${week}`) ?? 0 }))
-        .sort((a, b) => b.xp - a.xp);
+        .map((s) => ({
+          id: s.id,
+          xp: weeklyXp.get(`${s.id}|${week}`) ?? 0,
+          standing: {
+            points: weeklyXp.get(`${s.id}|${week}`) ?? 0,
+            days: weeklyDays.get(`${s.id}|${week}`) ?? 0,
+            firstDay: weeklyFirst.get(`${s.id}|${week}`) ?? null,
+            // Every seeded recitation is saved at the same hour of its day
+            firstSavedAt: null,
+            key: s.id,
+          },
+        }))
+        // As the app ranks and settles (league-view.ts)
+        .sort((a, b) => compareStandings(a.standing, b.standing));
+      const places = settleTable(
+        ranked.map((r) => r.xp),
+        tierOf(rank).promotion_slots,
+        rank >= maxRank,
+      );
       for (const [index, row] of ranked.entries()) {
-        let result: "promoted" | "relegated" | "stayed" | null = null;
-        if (past) {
-          result = "stayed";
-          if (index < 3 && rank < maxRank) result = "promoted";
-          else if (index >= ranked.length - 2 && ranked.length > 5 && rank > 1) result = "relegated";
-        }
+        const place = places[index]!;
+        const result = past ? place.result : null;
+        const finalRank = past ? place.finalRank : null;
+        if (past && place.podium) bonus.set(row.id, (bonus.get(row.id) ?? 0) + tierOf(rank).xp_bonus);
         await manager.query(
           `INSERT INTO student_league (student_id, tier_id, week_start, weekly_xp, final_rank, result, result_seen_at, mosque_id)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
            ON CONFLICT (student_id, week_start) DO NOTHING`,
-          [row.id, tierId(rank), week, row.xp, past ? index + 1 : null, result, past ? new Date() : null, mosqueId],
+          // The last settled week's result waits to be seen by those with points, as in the app
+          [row.id, tierOf(rank).id, week, row.xp, finalRank, result, past && !(lastSettled && place.showResult) ? new Date() : null, mosqueId],
         );
         if (result === "promoted") rankOf.set(row.id, rank + 1);
-        if (result === "relegated") rankOf.set(row.id, rank - 1);
       }
     }
   }
+  return bonus;
 }
 
 /**

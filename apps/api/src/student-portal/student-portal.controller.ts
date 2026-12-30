@@ -191,7 +191,7 @@ export class StudentPortalController {
   @Get("league/last-week-result")
   @ApiOperation({
     summary: "Get last week league result",
-    description: "Returns the unseen promotion/relegation/stay result from the previous week.",
+    description: "Returns the unseen result of the previous week: moved up a league, or kept it.",
   })
   async getLastWeekLeagueResult(
     @CurrentUser() user: { id: string; studentId: string; mosqueId: string },

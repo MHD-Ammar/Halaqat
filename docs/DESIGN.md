@@ -108,8 +108,13 @@ red and never as a loss.
   level and the store, never for a ranking or for stability (ADR 0002).
 - No luck: no mystery boxes, no wheels, no random XP. A gift shows its content
   before it opens.
-- Cooperation first: the circle's goal before individual rankings; a ranking
-  never shows its bottom places.
+- Cooperation first: the circle's goal before individual rankings. The weekly
+  circle league is the only ranking: it shows the first three and the
+  student's own place, never the bottom places. It runs on the commitment's
+  week (Saturday to Friday) and its points come from recitations the teacher
+  heard, at most 100 a session day; more session days, then reciting first,
+  settle a tie. Up to half of those with points move up, from the podium;
+  nobody moves down.
 - No streak that breaks: a weekly commitment that starts fresh each Saturday,
   with rest days the teacher declares.
 - No reward for just opening the app.

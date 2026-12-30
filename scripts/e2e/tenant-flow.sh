@@ -461,6 +461,71 @@ check "staff can't use the student's review" "$(code -X POST $API/student-portal
 # Those pages came from no recitation, so the stability rebuild check later would differ
 $PSQL "delete from page_memory where student_id in ('$STW','$STB')" >/dev/null
 
+# --- The weekly league, the only ranking: the first three and the student's own place, never the bottom ---
+LG=$(curl -s $API/student-portal/leaderboard/league -H "$(H $SA)")
+check "the league shows at most three at the top, no whole table and nothing about moving down" "$(echo "$LG" | jq -r '"\(.top|length<=3)|\(has("students"))|\([.top[]|has("relegationZone")]|any)"')" "true|false|false"
+check "a student with points has their own place; without points, none" "$(echo "$LG" | jq -r 'if .me then (.me.id == "'"$STA"'" and .me.weeklyXp > 0) else true end')|$(curl -s $API/student-portal/leaderboard/league -H "$(H $SB)" | jq -r '.me')" "true|null"
+check "mosque A's league has no student of mosque B" "$(echo "$LG" | jq --arg b "$STB" '[.top[],.me|select(.id==$b)]|length')" 0
+check "mosque B's student gets mosque B's league, with its own row" "$(code $API/student-portal/leaderboard/league -H "$(H $SB)")|$($PSQL "select mosque_id from student_league where student_id='$STB' order by week_start desc limit 1")" "200|$MB"
+check "the circle and mosque boards are gone" "$(code $API/student-portal/leaderboard/circle -H "$(H $SA)")|$(code $API/student-portal/leaderboard/mosque -H "$(H $SA)")" "404|404"
+# League points come from recitations the teacher heard, at most the daily cap a session day (the week student has none yet)
+BR=$(curl -s -X POST $API/progress/recitations/bulk -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$STW\",\"sessionId\":\"$SID\",\"details\":[{\"pageNumber\":10,\"type\":\"REVIEW\",\"quality\":\"EXCELLENT\"},{\"pageNumber\":11,\"type\":\"REVIEW\",\"quality\":\"EXCELLENT\"},{\"pageNumber\":12,\"type\":\"REVIEW\",\"quality\":\"EXCELLENT\"}]}")
+BRXP=$(echo "$BR" | jq '[.recitations[].xpAwarded]|add')
+check "three excellent pages bring league points, up to the daily cap" "$BRXP|$(curl -s $API/student-portal/leaderboard/league -H "$(H $SW)" | jq .me.weeklyXp)" "150|100"
+check "more recitations on the same session day bring no more league points" "$(curl -s -o /dev/null -X POST $API/progress/recitations -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$STW\",\"sessionId\":\"$SID\",\"pageNumber\":13,\"type\":\"REVIEW\",\"quality\":\"EXCELLENT\"}"; curl -s $API/student-portal/leaderboard/league -H "$(H $SW)" | jq .me.weeklyXp)" 100
+# The weekly circle league (ADR 0001): a student of another circle with more points, in the same tier,
+# would top the table if it were the mosque's
+WKSTART=$($PSQL "select to_char(max(week_start),'YYYY-MM-DD') from student_league where student_id='$STW'")
+if [ "$WKSTART" = "$($PSQL "select to_char(current_date,'YYYY-MM-DD')")" ]; then
+  echo "SKIP  circle league check (the week started today)"
+else
+  OSIDS=$($PSQL "insert into session(id,date,status,circle_id,mosque_id)
+     select gen_random_uuid(), d::date, 'CLOSED', st.circle_id, '$MA' from student st, generate_series('$WKSTART'::date, current_date, '1 day') d where st.id='$OTH' returning id" | paste -sd, -)
+  OSQL="'$(echo "$OSIDS" | sed "s/,/','/g")'"
+  $PSQL "insert into recitation(type,quality,page_number,mistakes_count,student_id,session_id,xp_awarded,reward_seen,mosque_id)
+     select 'REVIEW','EXCELLENT',20,0,'$OTH',id,100,true,'$MA' from session where id in ($OSQL);
+   insert into student_league(student_id,tier_id,week_start,weekly_xp,mosque_id)
+     select '$OTH', tier_id, week_start, 0, '$MA' from student_league where student_id='$STW' and week_start='$WKSTART'
+     on conflict (student_id, week_start) do update set tier_id = excluded.tier_id" >/dev/null
+  CL=$(curl -s $API/student-portal/leaderboard/league -H "$(H $SW)")
+  check "the league is the circle's: a student of another circle with the most points isn't in it" "$(echo "$CL" | jq --arg o "$OTH" '[.top[]|select(.id==$o)]|length')|$(echo "$CL" | jq --argjson p "$(( 100 * $(echo "$OSIDS" | tr ',' '\n' | wc -l) ))" '$p >= (.top[0].weeklyXp // 0)')" "0|true"
+  # Those recitations came with no stability refresh, so the rebuild check later would differ
+  $PSQL "delete from recitation where session_id in ($OSQL)" >/dev/null
+fi
+# A past session of this week counts on its own day; one from a settled week brings nothing
+PAST=00000000-0000-4000-b000-000000000071
+OLD=00000000-0000-4000-b000-000000000072
+LWS=$($PSQL "select to_char(max(week_start),'YYYY-MM-DD') from student_league where student_id='$STW'")
+PASTDAY=$($PSQL "select to_char(greatest('$LWS'::date, current_date - 1),'YYYY-MM-DD')")
+$PSQL "insert into session(id,date,status,circle_id,mosque_id) values ('$PAST','$PASTDAY','CLOSED','$CA','$MA'), ('$OLD',('$LWS'::date - 3),'CLOSED','$CA','$MA')" >/dev/null
+check "a recitation in a session of an earlier week is saved and brings no points to this week" "$(code -X POST $API/progress/recitations -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$STW\",\"sessionId\":\"$OLD\",\"pageNumber\":14,\"type\":\"REVIEW\",\"quality\":\"GOOD\"}")|$(curl -s $API/student-portal/leaderboard/league -H "$(H $SW)" | jq .me.weeklyXp)" "201|100"
+if [ "$PASTDAY" != "$($PSQL "select to_char(date,'YYYY-MM-DD') from session where id='$SID'")" ]; then
+  check "an earlier session day of this week brings its own points" "$(code -X POST $API/progress/recitations -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$STW\",\"sessionId\":\"$PAST\",\"pageNumber\":15,\"type\":\"REVIEW\",\"quality\":\"GOOD\"}")|$(curl -s $API/student-portal/leaderboard/league -H "$(H $SW)" | jq .me.weeklyXp)" "201|$((100 + $($PSQL "select xp_awarded from recitation where session_id='$PAST'")))"
+else
+  echo "SKIP  an earlier session day of this week (the week started today)"
+fi
+# The week's settlement counts the points again from the record: a stored number that is off doesn't decide.
+# A week settles a day after it ends, so on a Saturday (the grace day) last week can't settle yet.
+if [ "$(TZ=Asia/Damascus date +%u)" = 6 ]; then
+  echo "SKIP  league settlement checks (today is the grace day)"
+else
+PREVWK=$($PSQL "select to_char('$LWS'::date - 7,'YYYY-MM-DD')")
+$PSQL "insert into student_league(student_id,tier_id,week_start,weekly_xp,mosque_id) values ('$STW',(select id from league_tier order by rank limit 1),'$PREVWK',999,'$MA')" >/dev/null
+# A student with no points that week, and one whose first recitation is typed in late for that week
+STZ1=00000000-0000-4000-a000-0000000000f1; STZ2=00000000-0000-4000-a000-0000000000f2
+$PSQL "insert into student(id,name,circle_id,mosque_id) values ('$STZ1','Quiet Student','$CA','$MA'), ('$STZ2','Late Student','$CA','$MA');
+ insert into student_league(student_id,tier_id,week_start,weekly_xp,mosque_id) values ('$STZ1',(select id from league_tier order by rank limit 1),'$PREVWK',0,'$MA')" >/dev/null
+check "a late recitation for an open earlier week joins its league" "$(code -X POST $API/progress/recitations -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$STZ2\",\"sessionId\":\"$OLD\",\"pageNumber\":16,\"type\":\"REVIEW\",\"quality\":\"GOOD\"}")|$($PSQL "select count(*) from student_league where student_id='$STZ2' and week_start='$PREVWK'")" "201|1"
+curl -s -o /dev/null -X POST $API/gamification/admin/leagues/process-weekly-reset -H "$(H $AA)"
+check "the settlement ranks on points counted again from the recitations" "$($PSQL "select weekly_xp||'|'||result from student_league where student_id='$STW' and week_start='$PREVWK'")" "$(( $($PSQL "select xp_awarded from recitation where session_id='$OLD' and student_id='$STW'") ))|promoted"
+check "the week the student already opened moves to the league they reached" "$($PSQL "select t.rank from student_league sl join league_tier t on t.id=sl.tier_id where sl.student_id='$STW' and sl.week_start='$LWS'")" 2
+check "league weeks start on the mosque's Saturday" "$($PSQL "select extract(dow from '$LWS'::date)")" 6
+check "a week without points keeps no place and shows no result" "$($PSQL "select coalesce(final_rank::text,'none')||'|'||(result_seen_at is not null) from student_league where student_id='$STZ1' and week_start='$PREVWK'")" "none|true"
+STZ3=00000000-0000-4000-a000-0000000000f3
+$PSQL "insert into student(id,name,circle_id,mosque_id) values ('$STZ3','New Student','$CA','$MA')" >/dev/null
+check "a settled week takes no one new" "$(code -X POST $API/progress/recitations -H "$(H $TA)" -H "$J" -d "{\"studentId\":\"$STZ3\",\"sessionId\":\"$OLD\",\"pageNumber\":17,\"type\":\"REVIEW\",\"quality\":\"GOOD\"}")|$($PSQL "select count(*) from student_league where student_id='$STZ3'")" "201|0"
+fi
+
 # --- Circle challenges: a goal for the whole circle (reference study, part 5) ---
 GOAL=c2222222-2222-4222-a222-222222222222
 check "teacher A sees the demo circle's goal with its progress" "$(curl -s $API/circles/$CA/challenges -H "$(H $TA)" | jq -r "[.challenges[]|select(.id==\"$GOAL\")][0] | \"\(.target)|\(.progress>=0)|\(.weeklyCap)\"")" "120|true|10"
@@ -609,7 +674,7 @@ check "the student's badge record is kept" "$($PSQL "select count(*) from studen
 $PSQL "update student_milestones set is_claimed=false where student_id='$STA' and milestone_id='$MSA'" >/dev/null
 SMA=$($PSQL "select id from student_milestones where student_id='$STA' and milestone_id='$MSA'")
 check "admin A deletes a milestone" "$(code -X DELETE $API/gamification/admin/milestones/$MSA -H "$(H $AA)")" 200
-check "the student's milestone record is kept" "$($PSQL "select count(*) from student_milestones where milestone_id='$MSA'")" 1
+check "the student's milestone record is kept" "$($PSQL "select count(*) from student_milestones where milestone_id='$MSA' and student_id='$STA'")" 1
 check "a deleted milestone cannot be claimed" "$(code -X POST $API/student-portal/milestones/$SMA/claim -H "$(H $SA)")" 404
 check "refused claim left it unclaimed" "$($PSQL "select is_claimed from student_milestones where id='$SMA'")" f
 check "admin B cannot delete A's prize" "$(code -X DELETE $API/gamification/admin/store-items/$ITA -H "$(H $AB)")" 404

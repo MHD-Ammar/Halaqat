@@ -9,7 +9,6 @@ import { Module } from "@nestjs/common";
 import { TypeOrmModule } from "@nestjs/typeorm";
 
 import { LeaderboardController } from "./leaderboard.controller";
-import { StudentPortalLeaderboardService } from "./leaderboard.service";
 import { StudentPortalController } from "./student-portal.controller";
 import { StudentPortalService } from "./student-portal.service";
 import { CircleChallengeModule } from "../circle-challenge/circle-challenge.module";
@@ -48,7 +47,7 @@ import { Student } from "../students/entities/student.entity";
     CircleChallengeModule,
   ],
   controllers: [StudentPortalController, LeaderboardController],
-  providers: [StudentPortalService, AchievementService, StudentPortalLeaderboardService],
+  providers: [StudentPortalService, AchievementService],
   exports: [StudentPortalService],
 })
 export class StudentPortalModule {}

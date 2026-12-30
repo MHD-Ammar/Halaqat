@@ -9,15 +9,16 @@ export class LeagueScheduler {
 
   constructor(private readonly leagueService: LeagueService) {}
 
-  @Cron("5 0 * * 0", { timeZone: "UTC" })
+  /** Every hour, since each mosque's week ends at midnight in its own time zone */
+  @Cron("5 * * * *", { timeZone: "UTC" })
   async handleWeeklyLeagueReset(): Promise<void> {
     try {
       const result = await this.leagueService.processWeeklyReset();
-      this.logger.log(
-        `Weekly league reset completed. weekStart=${result.weekStart}, nextWeekStart=${result.nextWeekStart}, processed=${result.processed}`,
-      );
+      if (result.settledWeeks > 0) {
+        this.logger.log(`League weeks settled: ${result.settledWeeks}, rows: ${result.processed}`);
+      }
     } catch (error) {
-      this.logger.error(`Weekly league reset failed: ${String(error)}`);
+      this.logger.error(`League settlement failed: ${String(error)}`);
     }
   }
 }

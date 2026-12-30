@@ -14,6 +14,8 @@ import { Student } from "../../students/entities/student.entity";
 
 @Entity("student_league")
 @Unique(["studentId", "weekStart"])
+// The settlement looks for weeks still open
+@Index(["mosqueId", "weekStart"], { where: "result IS NULL" })
 export class StudentLeague {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
@@ -33,12 +35,12 @@ export class StudentLeague {
   @JoinColumn({ name: "tier_id" })
   tier!: LeagueTier;
 
-  /** ISO date string for the week start (Sunday) */
+  /** ISO date string for the week start (the Saturday, in the mosque's time zone) */
   @Column({ name: "week_start", type: "date" })
   @Index()
   weekStart!: string;
 
-  /** XP earned THIS week only (for league ranking) */
+  /** The week's league points as settled; the live table counts them from the recitations (LeagueService.weekPoints) */
   @Column({ name: "weekly_xp", type: "int", default: 0 })
   weeklyXp!: number;
 
@@ -46,7 +48,7 @@ export class StudentLeague {
   @Column({ name: "final_rank", type: "int", nullable: true })
   finalRank!: number | null;
 
-  /** Promotion/demotion result: 'promoted', 'relegated', 'stayed' */
+  /** The week's result: 'promoted' or 'stayed' ('relegated' only in weeks before nobody moved down) */
   @Column({ type: "varchar", nullable: true })
   result!: "promoted" | "relegated" | "stayed" | null;
 

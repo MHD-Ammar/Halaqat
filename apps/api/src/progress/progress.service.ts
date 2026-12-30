@@ -8,13 +8,14 @@
  */
 
 import { RecitationQuality } from "@halaqat/types";
-import { Injectable } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 import { InjectDataSource, InjectRepository } from "@nestjs/typeorm";
 import { DataSource, EntityManager, Repository } from "typeorm";
 
 import { findInMosqueOrFail } from "../common/utils/tenant-scope";
 import { CurriculumService } from "../curriculum/curriculum.service";
 import { awardXp } from "../gamification/award-xp";
+import { LeagueService } from "../gamification/league.service";
 import { PointsService } from "../points/points.service";
 import { AssessMushafDto } from "./dto/assess-mushaf.dto";
 import { BulkRecitationDto } from "./dto/bulk-recitation.dto";
@@ -23,6 +24,7 @@ import { Recitation } from "./entities/recitation.entity";
 import { refreshPageMemory } from "../memory/page-memory-store";
 import { RecitationMistake } from "../mushaf/entities/recitation-mistake.entity";
 import { PointRule } from "../points/entities/point-rule.entity";
+import { Session } from "../sessions/entities/session.entity";
 import {
   assertCanReadRecitation,
   assertCanReadSession,
@@ -64,6 +66,8 @@ export interface BulkRecitationResult {
 
 @Injectable()
 export class ProgressService {
+  private readonly logger = new Logger(ProgressService.name);
+
   constructor(
     @InjectRepository(Recitation)
     private recitationRepository: Repository<Recitation>,
@@ -71,7 +75,25 @@ export class ProgressService {
     private dataSource: DataSource,
     private pointsService: PointsService,
     private curriculumService: CurriculumService,
+    private leagueService: LeagueService,
   ) {}
+
+  /**
+   * A student who recites takes part in the league of the session's week.
+   * Run after the recitation commits. A failure here never undoes the recitation.
+   */
+  private async joinLeagueWeek(studentId: string, mosqueId: string, sessionId: string): Promise<void> {
+    try {
+      const session = await this.dataSource
+        .createQueryBuilder(Session, "s")
+        .select("to_char(s.date, 'YYYY-MM-DD')", "day")
+        .where("s.id = :sessionId", { sessionId })
+        .getRawOne<{ day: string }>();
+      if (session) await this.leagueService.joinWeekOf(studentId, mosqueId, session.day);
+    } catch (error) {
+      this.logger.error(`Failed to join the student to the session week's league: ${String(error)}`);
+    }
+  }
 
   /**
    * Record a single page recitation and award points automatically.
@@ -83,9 +105,10 @@ export class ProgressService {
     mosqueId: string,
     caller: SessionCaller,
   ): Promise<Recitation> {
-    const recitationId = await this.dataSource.transaction(async (manager) => {
+    const saved = await this.dataSource.transaction(async (manager) => {
       // Student and session must both be in the caller's mosque.
       const student = await loadStudentForSession(manager, dto.studentId, dto.sessionId, mosqueId, caller, []);
+      await this.leagueService.holdWeekForRecitation(manager, student.mosqueId, dto.sessionId);
 
       const recitation = await manager.save(
         manager.create(Recitation, {
@@ -115,11 +138,12 @@ export class ProgressService {
       );
       if (recitation.xpAwarded > 0) await awardXp(manager, student.id, recitation.xpAwarded);
       await refreshPageMemory(manager, student.id, student.mosqueId, [recitation.pageNumber]);
-      return recitation.id;
+      return recitation;
     });
+    await this.joinLeagueWeek(dto.studentId, mosqueId, dto.sessionId);
 
     // Load full recitation with relations
-    return this.loadRecitation(recitationId, mosqueId);
+    return this.loadRecitation(saved.id, mosqueId);
   }
 
   /**
@@ -132,11 +156,13 @@ export class ProgressService {
     mosqueId: string,
     caller: SessionCaller,
   ): Promise<BulkRecitationResult> {
-    return this.dataSource.transaction(async (manager) => {
-      const result = await this.saveRecitationPages(manager, dto, mosqueId, caller);
-      await this.refreshMemoryOf(manager, result.recitations);
-      return result;
+    const result = await this.dataSource.transaction(async (manager) => {
+      const saved = await this.saveRecitationPages(manager, dto, mosqueId, caller);
+      await this.refreshMemoryOf(manager, saved.recitations);
+      return saved;
     });
+    await this.joinLeagueWeek(dto.studentId, mosqueId, dto.sessionId);
+    return result;
   }
 
   /**
@@ -155,7 +181,7 @@ export class ProgressService {
     mosqueId: string,
     caller: SessionCaller,
   ): Promise<BulkRecitationResult> {
-    return this.dataSource.transaction(async (manager) => {
+    const result = await this.dataSource.transaction(async (manager) => {
       const bulkResult = await this.saveRecitationPages(
         manager,
         {
@@ -209,6 +235,8 @@ export class ProgressService {
       await this.refreshMemoryOf(manager, bulkResult.recitations);
       return bulkResult;
     });
+    await this.joinLeagueWeek(dto.studentId, mosqueId, dto.sessionId);
+    return result;
   }
 
   /** Brings the stability of the recited pages up to date, in the same transaction. */
@@ -230,6 +258,7 @@ export class ProgressService {
     caller: SessionCaller,
   ): Promise<BulkRecitationResult> {
     const student = await loadStudentForSession(manager, dto.studentId, dto.sessionId, mosqueId, caller, []);
+    await this.leagueService.holdWeekForRecitation(manager, student.mosqueId, dto.sessionId);
 
     const toSave: Recitation[] = [];
     for (const detail of dto.details) {

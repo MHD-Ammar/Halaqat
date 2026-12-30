@@ -23,9 +23,6 @@ export class LeagueTier {
   @Column({ name: "promotion_slots", type: "int", default: 10 })
   promotionSlots!: number;
 
-  @Column({ name: "relegation_slots", type: "int", default: 5 })
-  relegationSlots!: number;
-
   @Column({ name: "xp_bonus", type: "int", default: 0 })
   xpBonus!: number;
 }
