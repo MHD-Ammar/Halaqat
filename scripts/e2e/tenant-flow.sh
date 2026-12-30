@@ -439,6 +439,28 @@ $PSQL "update attendance set status='PRESENT' where session_id='00000000-0000-40
  insert into circle_rest_day(circle_id,mosque_id,start_date,end_date) values ('$CA','$MA','$(day -37)','$(day -37)')" >/dev/null
 check "a session missed on a rest day isn't an absence" "$(curl -s $API/student-portal/week -H "$(H $SW)" | jq .comebacks)" 0
 
+# --- Review at home: once a day, small points, pages the student memorized, stability unchanged ---
+$PSQL "insert into page_memory(student_id,page,mosque_id,stability,difficulty,state,reps,lapses,last_review,learned) values
+ ('$STW',585,'$MA',10,5,2,1,0,now(),true), ('$STW',586,'$MA',10,5,2,1,0,now(),true), ('$STW',587,'$MA',10,5,2,1,0,now(),false)" >/dev/null
+check "nothing marked yet today" "$(curl -s $API/student-portal/home-review -H "$(H $SW)" | jq -r '"\(.pages)|\(.today)"')" "null|$TODAY"
+check "a page the student hasn't memorized is refused" "$(code -X POST $API/student-portal/home-review -H "$(H $SW)" -H "$J" -d '{"pages":[585,587]}')" 400
+check "no pages is refused" "$(code -X POST $API/student-portal/home-review -H "$(H $SW)" -H "$J" -d '{"pages":[]}')" 400
+check "the same page twice is refused" "$(code -X POST $API/student-portal/home-review -H "$(H $SW)" -H "$J" -d '{"pages":[585,585]}')" 400
+XP0=$($PSQL "select earned_xp from student where id='$STW'")
+HR=$(curl -s -X POST $API/student-portal/home-review -H "$(H $SW)" -H "$J" -d '{"pages":[586,585]}')
+check "the student marks today's review, pages in order, with small points" "$(echo "$HR" | jq -c '.pages')|$(( $($PSQL "select earned_xp from student where id='$STW'") - XP0 ))" "[585,586]|$(echo "$HR" | jq .xp)"
+check "the review is kept in mosque A" "$($PSQL "select mosque_id||'|'||to_char(day,'YYYY-MM-DD') from home_review where student_id='$STW'")" "$MA|$TODAY"
+check "a second review the same day is refused" "$(code -X POST $API/student-portal/home-review -H "$(H $SW)" -H "$J" -d '{"pages":[585]}')" 409
+check "points come once a day" "$(( $($PSQL "select earned_xp from student where id='$STW'") - XP0 ))" "$(echo "$HR" | jq .xp)"
+check "a review at home doesn't change stability" "$($PSQL "select string_agg(stability::text,',' order by page) from page_memory where student_id='$STW'")" "10,10,10"
+check "mosque B's student doesn't see A's review" "$(curl -s $API/student-portal/home-review -H "$(H $SB)" | jq -r .pages)" null
+# A memorized page kept under mosque A doesn't count for mosque B's student: only the mosque filter stops it
+$PSQL "insert into page_memory(student_id,page,mosque_id,stability,difficulty,state,reps,lapses,last_review,learned) values ('$STB',585,'$MA',10,5,2,1,0,now(),true)" >/dev/null
+check "a page kept under another mosque doesn't count" "$(code -X POST $API/student-portal/home-review -H "$(H $SB)" -H "$J" -d '{"pages":[585]}')" 400
+check "staff can't use the student's review" "$(code -X POST $API/student-portal/home-review -H "$(H $TA)" -H "$J" -d '{"pages":[585]}')" 403
+# Those pages came from no recitation, so the stability rebuild check later would differ
+$PSQL "delete from page_memory where student_id in ('$STW','$STB')" >/dev/null
+
 # --- Circle challenges: a goal for the whole circle (reference study, part 5) ---
 GOAL=c2222222-2222-4222-a222-222222222222
 check "teacher A sees the demo circle's goal with its progress" "$(curl -s $API/circles/$CA/challenges -H "$(H $TA)" | jq -r "[.challenges[]|select(.id==\"$GOAL\")][0] | \"\(.target)|\(.progress>=0)|\(.weeklyCap)\"")" "120|true|10"

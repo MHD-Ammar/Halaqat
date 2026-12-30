@@ -103,7 +103,9 @@ red and never as a loss.
 ## 8. Motivation (what we show students)
 
 - One earning source (XP from what the teacher witnessed), shown as a level
-  that never goes down and a store balance.
+  that never goes down and a store balance. What the student logs alone (the
+  review at home) gives small activity points once a day: they count for the
+  level and the store, never for a ranking or for stability (ADR 0002).
 - No luck: no mystery boxes, no wheels, no random XP. A gift shows its content
   before it opens.
 - Cooperation first: the circle's goal before individual rankings; a ranking

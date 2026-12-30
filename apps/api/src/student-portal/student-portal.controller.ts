@@ -34,6 +34,8 @@ import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { RolesGuard } from "../auth/guards/roles.guard";
 import { CircleChallengeService } from "../circle-challenge/circle-challenge.service";
 import { CommitmentService } from "../commitment/commitment.service";
+import { RecordHomeReviewDto } from "../commitment/dto/record-home-review.dto";
+import { HomeReviewService } from "../commitment/home-review.service";
 import { StoreService } from "../gamification/store.service";
 import { MemoryService } from "../memory/memory.service";
 import { NotificationService } from "../notifications/notification.service";
@@ -53,6 +55,7 @@ export class StudentPortalController {
     private readonly plansService: PlansService,
     private readonly memoryService: MemoryService,
     private readonly commitmentService: CommitmentService,
+    private readonly homeReviewService: HomeReviewService,
     private readonly circleChallengeService: CircleChallengeService,
   ) {}
 
@@ -255,6 +258,30 @@ export class StudentPortalController {
   @ApiOperation({ summary: "The student's weekly commitment and comebacks" })
   getWeek(@CurrentUser() user: { studentId: string; mosqueId: string }) {
     return this.commitmentService.weekOf(user.studentId, user.mosqueId);
+  }
+
+  /**
+   * GET /student-portal/home-review
+   *
+   * Today's review at home, if the student marked it.
+   */
+  @Get("home-review")
+  @ApiOperation({ summary: "The student's review at home today" })
+  getHomeReview(@CurrentUser() user: { studentId: string; mosqueId: string }) {
+    return this.homeReviewService.today(user.studentId, user.mosqueId);
+  }
+
+  /**
+   * POST /student-portal/home-review
+   *
+   * "I reviewed today": pages the student memorized, once a day, for small
+   * activity points. How well each page is held doesn't change (only the
+   * teacher decides that).
+   */
+  @Post("home-review")
+  @ApiOperation({ summary: "Mark today's review at home" })
+  recordHomeReview(@CurrentUser() user: { studentId: string; mosqueId: string }, @Body() dto: RecordHomeReviewDto) {
+    return this.homeReviewService.record(user.studentId, user.mosqueId, dto.pages);
   }
 
   /**

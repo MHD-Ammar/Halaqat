@@ -41,6 +41,21 @@ test("a student signs in and sees their next lesson and review at home", async (
   // Let the juz sheet finish closing so it isn't in the next picture
   await expect(page.getByText(ar.MemoryMap.juzTitle.replace("{juz}", "30"))).toBeHidden();
 
+  // Review at home, inside today's card: pick pages (today's due review starts picked), once a day
+  await page.getByRole("button", { name: ar.HomeReview.open }).click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByText(ar.HomeReview.title)).toBeVisible();
+  await sheet.getByRole("button", { name: ar.HomeReview.juz.replace("{juz}", "30"), exact: true }).click();
+  // Pin the chip by its page number: the "not picked yet" match moves on once it's picked
+  const pageNumber = (await sheet.locator('button[aria-pressed="false"]').first().textContent()) ?? "";
+  const chip = sheet.getByRole("button", { name: pageNumber, exact: true }).last();
+  await chip.click();
+  await expect(chip).toHaveAttribute("aria-pressed", "true");
+  await shot(page, "45-student-home-review");
+  await sheet.getByRole("button", { name: /^سجّل/ }).click();
+  await expect(page.getByText(/^راجعت اليوم .* في البيت$/)).toBeVisible();
+  await shot(page, "46-student-home-review-done");
+
   // The third card: the goal the whole circle works toward
   const goal = page.getByText(ar.CircleGoal.myTitle);
   await goal.scrollIntoViewIfNeeded();

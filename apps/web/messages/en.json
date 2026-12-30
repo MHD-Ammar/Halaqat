@@ -1578,6 +1578,21 @@
     "comebacks": "Comebacks",
     "comebacksHint": "Each time you come back after an absence counts for you"
   },
+  "HomeReview": {
+    "open": "I reviewed at home today",
+    "title": "What did you review today?",
+    "description": "Pick the pages you reviewed and get {xp, plural, one {# point} other {# points}}, once a day. How well you hold them changes when your teacher hears you.",
+    "dueTitle": "From your wird today",
+    "otherTitle": "Other pages you memorized",
+    "juz": "Juz {juz}",
+    "pickFirst": "Pick the pages first",
+    "save": "{count, plural, one {Save 1 page} other {Save # pages}}",
+    "saved": "Well done, your review is saved and you got {xp, plural, one {# point} other {# points}}",
+    "saveFailed": "Couldn't save the review",
+    "tooMany": "You can pick up to {max, plural, one {# page} other {# pages}} a day",
+    "done": "{count, plural, one {You reviewed 1 page at home today} other {You reviewed # pages at home today}}",
+    "loadError": "Couldn't load the review at home"
+  },
   "InstallApp": {
     "title": "Install Halaqat on your phone so it opens like an app",
     "install": "Install the app",
