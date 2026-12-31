@@ -1,4 +1,4 @@
-import { LEVEL_GIFT_MAX_XP, LEVEL_GIFT_MESSAGES, MILESTONE_FORM_MESSAGES, RECALL_AIM, REWARD_FIELD_LIMITS as LIMITS, STORE_FORM_MESSAGES } from "@halaqat/types";
+import { LEVEL_GIFT_MAX_XP, LEVEL_GIFT_MESSAGES, MILESTONE_FORM_MESSAGES, RECALL_AIM, REWARD_FIELD_LIMITS as LIMITS, SAVE_KEY_MESSAGES, STORE_FORM_MESSAGES } from "@halaqat/types";
 
 import { ERROR_CODES, ErrorCode } from "./error-codes";
 
@@ -87,6 +87,10 @@ export const KNOWN_MESSAGES_AR: Readonly<Record<string, string>> = {
   [LEVEL_GIFT_MESSAGES.xp]: `النقاط الإضافية تحتاج عدداً صحيحاً من 1 إلى ${LEVEL_GIFT_MAX_XP}`,
   [LEVEL_GIFT_MESSAGES.title]: "اللقب يحتاج نصه",
   [LEVEL_GIFT_MESSAGES.type]: "اختر ما تعطيه الهدية: نقاط أو إطاراً أو لقباً",
+  [SAVE_KEY_MESSAGES.invalid]: "مفتاح الحفظ غير صالح",
+  [SAVE_KEY_MESSAGES.reused]: "استُعمل مفتاح الحفظ هذا لحفظ آخر",
+  [SAVE_KEY_MESSAGES.inProgress]: "هذا الحفظ ما زال في طريقه",
+  [SAVE_KEY_MESSAGES.unsettled]: "انتهى هذا الحفظ دون جواب؛ تحقّق هل تمّ",
   [STORE_FORM_MESSAGES.name]: `الغرض يحتاج اسماً بالإنجليزية من ${LIMITS.itemNameMin} إلى ${LIMITS.text} حرفاً`,
   [STORE_FORM_MESSAGES.nameAr]: `الغرض يحتاج اسماً بالعربية من ${LIMITS.itemNameMin} إلى ${LIMITS.text} حرفاً`,
   [STORE_FORM_MESSAGES.icon]: `الغرض يحتاج أيقونة لا تزيد على ${LIMITS.icon} حرفاً`,

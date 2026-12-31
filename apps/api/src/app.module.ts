@@ -18,6 +18,7 @@ import { CircleChallengeModule } from "./circle-challenge/circle-challenge.modul
 import { CirclesModule } from "./circles/circles.module";
 import { CommitmentModule } from "./commitment/commitment.module";
 import { RequestIdMiddleware } from "./common/middleware/request-id.middleware";
+import { SaveOnceModule } from "./common/save-once/save-once.module";
 import { envValidationSchema, typeOrmConfig } from "./config";
 import { CurriculumModule } from "./curriculum/curriculum.module";
 import { ExamsModule } from "./exams/exams.module";
@@ -76,6 +77,7 @@ import { UsersModule } from "./users/users.module";
     GamificationModule,
     NotificationsModule,
     MushafModule,
+    SaveOnceModule,
   ],
   controllers: [AppController],
   providers: [AppService],

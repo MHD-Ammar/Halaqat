@@ -41,7 +41,8 @@ import { useAvatarFrames } from "@/hooks/use-avatar-frames";
 import { useToast } from "@/hooks/use-toast";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { limitValues } from "@/lib/form-limits";
-import { offlineNow, rowNow, saveFailure, useSaveDialog } from "@/lib/form-save";
+import { newSaveKey } from "@/lib/form-requests";
+import { changedSinceSent, followRow, offlineNow, rowNow, saveFailure, useSaveDialog, type PendingSave } from "@/lib/form-save";
 import { numberBoxValue, numberFromBox, numberIssue } from "@/lib/number-box";
 import { localizedText, characterCount } from "@/lib/utils";
 
@@ -109,7 +110,34 @@ export function MilestonesTab() {
       rewardValue: "",
     },
   });
-  const { isDialogOpen, showDialog, closeDialog } = useSaveDialog(form);
+  const { isDialogOpen, showDialog, closeDialog, sendSave, resendPending } = useSaveDialog<MilestoneFormValues, MilestoneReward>(form, {
+    noAnswer: () => toast({ title: t("toast.noAnswer"), variant: "destructive" }),
+    failed: async (error, failure) => {
+      if (failure === "gone" && editingMilestone) {
+        closeDialog();
+        toast({ title: t("toast.deletedElsewhere"), variant: "destructive" });
+        return;
+      }
+      toast({ title: t("toast.operationFailed"), description: getApiErrorMessage(error, tErr, { frames: frameNames.list }), variant: "destructive" });
+    },
+    // An edit goes again only while no other admin has changed what it sends (checked against the
+    // row the save came from, whatever the form shows now)
+    mayResend: async (save) => {
+      if (!save.edited) return "resend";
+      const now = await rowNow(rereadMilestones, save.edited.id);
+      if (now.kind === "readFailed") {
+        toast({ title: t("toast.operationFailed"), description: getApiErrorMessage(now.error, tErr), variant: "destructive" });
+        return "stop";
+      }
+      if (now.kind === "gone") {
+        closeDialog();
+        toast({ title: t("toast.deletedElsewhere"), variant: "destructive" });
+        return "stop";
+      }
+      return changedSinceSent(save.changes, save.edited.opened, pick(now.latest)) ? "drop" : "resend";
+    },
+    uncertain: (why) => toast({ title: t(`toast.earlier_${why}`), variant: "destructive" }),
+  });
 
   const handleOpenCreate = () => {
     typedFor.current = {};
@@ -170,6 +198,35 @@ export function MilestonesTab() {
   const onSubmit = async (typed: MilestoneFormValues) => {
     // (as the server saves it: an XP value in Western digits, so comparing with the server's row is fair)
     const values = xpInWesternDigits(typed.rewardType, { ...typed });
+    // A save whose answer didn't come goes first, sent again as it was (an edit only while no other
+    // admin has changed what it sends): done if nothing was changed since, or else the row it saved
+    // is edited from here (as that save left it, so a change made after it is still seen as one)
+    const resent = await resendPending(values);
+    if (resent.kind === "failed") return;
+    if (resent.kind === "done") {
+      closeDialog();
+      toast({ title: t(resent.isNew ? "toast.created" : "toast.updated") });
+      return;
+    }
+    if (resent.kind === "changedSince") {
+      // Fields left as sent follow the row as it is now, so a change made elsewhere since isn't undone,
+      // and start from it; the rest start from the row as the save left it
+      const now = await rowNow(rereadMilestones, resent.row.id);
+      if (now.kind === "gone") {
+        closeDialog();
+        toast({ title: t("toast.deletedElsewhere"), variant: "destructive" });
+        return;
+      }
+      // (the row couldn't be read: fields follow the row as the save left it, and the form says so)
+      const latest = now.kind === "found" ? now.latest : resent.row;
+      const moved = followRow(form, resent.sent, pick(latest), {
+        groups: [["rewardType", "rewardValue"]],
+        asSent: (typedNow) => xpInWesternDigits(typedNow.rewardType, { ...typedNow }),
+      });
+      setEditingMilestone({ ...resent.row, ...Object.fromEntries(moved.map((field) => [field, latest[field]])) });
+      toast({ title: t("toast.savedEarlier"), description: now.kind === "readFailed" ? getApiErrorMessage(now.error, tErr) : undefined });
+      return;
+    }
     // An edit checks the gift as the server has it now, and sends only what
     // changed, a value always with the kind it was written for
     let changed = Object.keys(values) as (keyof MilestoneFormValues)[];
@@ -210,32 +267,20 @@ export function MilestonesTab() {
       problems.forEach((message, field) => form.setError(field, { message }));
       return;
     }
-    const sentOffline = offlineNow();
-    try {
-      if (editingMilestone) {
-        const dto = Object.fromEntries(changed.map((field) => [field, values[field]])) as Partial<MilestoneFormValues>;
-        await updateMilestone.mutateAsync({ id: editingMilestone.id, dto });
-        toast({ title: t("toast.updated") });
-      } else {
-        await createMilestone.mutateAsync(values);
-        toast({ title: t("toast.created") });
-      }
-      closeDialog();
-    } catch (error) {
-      const failure = saveFailure(error, sentOffline);
-      if (failure === "gone" && editingMilestone) {
-        closeDialog();
-        toast({ title: t("toast.deletedElsewhere"), variant: "destructive" });
-        return;
-      }
-      // Not confirmed: it may have been saved, so the list is read again and the form keeps what
-      // was typed (the admin checks the list before saving again; an edit checks the row itself)
-      if (failure === "unknown") {
-        toast({ title: t("toast.noAnswer"), variant: "destructive" });
-        return;
-      }
-      toast({ title: t("toast.operationFailed"), description: getApiErrorMessage(error, tErr, { frames: frameNames.list }), variant: "destructive" });
-    }
+    const saveKey = newSaveKey();
+    const dto = Object.fromEntries(changed.map((field) => [field, values[field]])) as Partial<MilestoneFormValues>;
+    const editing = editingMilestone;
+    const save: PendingSave<MilestoneFormValues, MilestoneReward> = {
+      sent: values,
+      changes: editing ? dto : values,
+      isNew: !editing,
+      edited: editing ? { id: editing.id, opened: pick(editing) } : undefined,
+      sentAt: Date.now(),
+      send: editing ? () => updateMilestone.mutateAsync({ id: editing.id, dto, saveKey }) : () => createMilestone.mutateAsync({ dto: values, saveKey }),
+    };
+    if (!(await sendSave(save))) return;
+    toast({ title: t(editing ? "toast.updated" : "toast.created") });
+    closeDialog();
   };
 
   const handleDelete = async () => {

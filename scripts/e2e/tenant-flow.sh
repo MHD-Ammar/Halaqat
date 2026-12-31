@@ -137,6 +137,27 @@ check "a store item's value sent without its kind is refused" "$(code -X PUT $AP
 check "a gift's value sent without its kind is refused" "$(code -X PUT $API/gamification/admin/milestones/$OLDG -H "authorization: Bearer $AA" -H "$J" -d '{"rewardValue":"200"}')" 400
 check "a gift's kind sent alone is refused, even when it is the same kind" "$(code -X PUT $API/gamification/admin/milestones/$OLDG -H "authorization: Bearer $AA" -H "$J" -d '{"rewardType":"BONUS_XP"}')" 400
 check "a store item's reward can't be only spaces" "$(code -X PUT $API/gamification/admin/store-items/$SI -H "authorization: Bearer $AA" -H "$J" -d '{"type":"REAL_WORLD","rewardValue":"  "}')" 400
+# A save sent twice with one save key is made once; the key is the account's own
+KEY="e2e-$(date +%s%N)-save-once"; SAVE='{"name":"Once","nameAr":"مرة","type":"REAL_WORLD","xpCost":10,"rewardValue":"pen","icon":"✏️"}'
+ONE=$(curl -s -X POST $API/gamification/admin/store-items -H "authorization: Bearer $AA" -H "$J" -H "Idempotency-Key: $KEY" -d "$SAVE" | jq -r .id)
+TWO=$(curl -s -X POST $API/gamification/admin/store-items -H "authorization: Bearer $AA" -H "$J" -H "Idempotency-Key: $KEY" -d "$SAVE" | jq -r .id)
+check "a store item sent twice with one save key is made once" "$([ "$ONE" = "$TWO" ] && echo same)|$($PSQL "select count(*) from store_item where mosque_id='$MA' and name='Once' and deleted_at is null")" "same|1"
+check "an answer given back from the earlier save says so" "$(curl -s -D - -o /dev/null -X POST $API/gamification/admin/store-items -H "authorization: Bearer $AA" -H "$J" -H "Idempotency-Key: $KEY" -d "$SAVE" | tr -d '\r' | grep -i '^idempotency-replayed:' | cut -d' ' -f2)" "true"
+check "a save key used for another save is refused" "$(curl -s -X POST $API/gamification/admin/store-items -H "authorization: Bearer $AA" -H "$J" -H "Idempotency-Key: $KEY" -d '{"name":"Twice","nameAr":"مرتان","type":"REAL_WORLD","xpCost":10,"rewardValue":"pen","icon":"✏️"}' | jq -r '"\(.statusCode)|\(.messageAr)"')" "422|استُعمل مفتاح الحفظ هذا لحفظ آخر."
+OTHER=$(curl -s -X POST $API/gamification/admin/store-items -H "authorization: Bearer $AB" -H "$J" -H "Idempotency-Key: $KEY" -d "$SAVE" | jq -r '"\(.id)|\(.mosqueId)"')
+check "another mosque's save with the same key is its own, never this mosque's answer" "$([ "${OTHER%%|*}" != "$ONE" ] && echo own)|${OTHER##*|}" "own|$MB"
+$PSQL "update \"user\" set mosque_id='$MB' where email='admin@halaqat.test'" >/dev/null
+MOVED=$(curl -s -X POST $API/gamification/admin/store-items -H "authorization: Bearer $AA" -H "$J" -H "Idempotency-Key: $KEY" -d "$SAVE" | jq -r .statusCode)
+$PSQL "update \"user\" set mosque_id='$MA' where email='admin@halaqat.test'" >/dev/null
+check "an account moved to another mosque never gets its old mosque's answer for a key" "$MOVED" "422"
+RKEY="e2e-$(date +%s%N)-refused"
+check "a refused save lets its key go, so the corrected save can use it" "$(code -X POST $API/gamification/admin/store-items -H "authorization: Bearer $AA" -H "$J" -H "Idempotency-Key: $RKEY" -d '{"name":"Pp","nameAr":"قلم"}')|$(code -X POST $API/gamification/admin/store-items -H "authorization: Bearer $AA" -H "$J" -H "Idempotency-Key: $RKEY" -d "$SAVE")" "400|201"
+check "a route that keeps no save keys ignores the header" "$(code -X PUT $API/gamification/admin/store-items/$SI/active -H "authorization: Bearer $AA" -H "$J" -H "Idempotency-Key: bad key" -d '{"isActive":false}')" 200
+check "a save key that isn't a random id is refused" "$(code -X POST $API/gamification/admin/store-items -H "authorization: Bearer $AA" -H "$J" -H "Idempotency-Key: bad key" -d "$SAVE")" 400
+GKEY="e2e-$(date +%s%N)-gift-once"
+G1=$(curl -s -X PUT $API/gamification/admin/milestones/$OLDG -H "authorization: Bearer $AA" -H "$J" -H "Idempotency-Key: $GKEY" -d '{"title":"Once gift"}' | jq -r .title)
+check "a gift edit sent twice with one key gives the same answer" "$G1|$(curl -s -X PUT $API/gamification/admin/milestones/$OLDG -H "authorization: Bearer $AA" -H "$J" -H "Idempotency-Key: $GKEY" -d '{"title":"Once gift"}' | jq -r .title)" "Once gift|Once gift"
+$PSQL "update store_item set deleted_at=now() where name='Once' and mosque_id in ('$MA','$MB')" >/dev/null
 # (a refused create that got through anyway leaves no item for the later store checks)
 $PSQL "update store_item set deleted_at=now() where mosque_id='$MA' and (name in ('Tt','Fr','Pp') or id='$SI')" >/dev/null
 check "a gift's kind changed without its new value is refused" "$(code -X PUT $API/gamification/admin/milestones/$OLDG -H "authorization: Bearer $AA" -H "$J" -d '{"rewardType":"TITLE"}')" 400

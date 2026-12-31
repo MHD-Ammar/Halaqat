@@ -221,8 +221,13 @@
         "updatedElsewhere": "This gift was changed elsewhere, so the form closed without saving anything.",
         "deletedElsewhere": "This gift was deleted elsewhere, so nothing was saved.",
         "alreadyDeleted": "This gift was already deleted elsewhere.",
-        "noAnswer": "The server couldn't confirm the save, so it isn't known whether it was saved. What you typed is kept; check the list before saving again.",
-        "unknownOutcome": "The server couldn't confirm it, so it isn't known whether it went through. The list is read again so you can see."
+        "noAnswer": "The server couldn't confirm the save, so it isn't known whether it was saved. What you typed is kept; saving again sends the same save, which is only ever made once.",
+        "unknownOutcome": "The server couldn't confirm it, so it isn't known whether it went through. The list is read again so you can see.",
+        "savedEarlier": "The earlier save went through. Save again to apply what you changed after it.",
+        "earlier_dropped": "The earlier save wasn't confirmed, and another admin changed what it sent, so your changes are checked against how it is now.",
+        "earlier_unsettled": "It isn't known whether the earlier save went through. Check the list before saving again.",
+        "earlier_left": "The last save wasn't confirmed before the form was closed. Check the list before saving it again.",
+        "earlier_unsettledNow": "It isn't known whether this save went through. Check the list before saving again."
       },
       "levelTitleTaken": "This is already a level title; choose another name",
       "needsFixing": "Needs fixing",
@@ -410,9 +415,14 @@
         "updatedElsewhere": "This item was changed elsewhere, so the form closed without saving anything.",
         "stockMovedMeanwhile": "The stock changed (purchases or a restock) and is now {stock}. Nothing was saved: what you typed is kept, so check the stock and save again.",
         "alreadyDeleted": "This item was already deleted elsewhere.",
-        "noAnswer": "The server couldn't confirm the save, so it isn't known whether it was saved. What you typed is kept; check the list before saving again.",
+        "noAnswer": "The server couldn't confirm the save, so it isn't known whether it was saved. What you typed is kept; saving again sends the same save, which is only ever made once.",
         "stockNow": "The stock is now {stock}.",
-        "unknownOutcome": "The server couldn't confirm it, so it isn't known whether it went through. The list is read again so you can see."
+        "unknownOutcome": "The server couldn't confirm it, so it isn't known whether it went through. The list is read again so you can see.",
+        "savedEarlier": "The earlier save went through. Save again to apply what you changed after it.",
+        "earlier_dropped": "The earlier save wasn't confirmed, and another admin changed what it sent, so your changes are checked against how it is now.",
+        "earlier_unsettled": "It isn't known whether the earlier save went through. Check the list before saving again.",
+        "earlier_left": "The last save wasn't confirmed before the form was closed. Check the list before saving it again.",
+        "earlier_unsettledNow": "It isn't known whether this save went through. Check the list before saving again."
       },
       "levelTitleTaken": "This is already a level title; choose another name",
       "frameInvalid": "Pick one of the frames: {frames}.",

@@ -54,3 +54,4 @@ export { AVATAR_FRAMES, INT_COLUMN_MAX, LEVEL_GIFT_MAX_XP, LEVEL_GIFT_MESSAGES, 
 export type { LevelGiftProblem } from "./LevelGifts";
 export { VALIDATION_FAILED, failedCheckMessages } from "./ApiErrors";
 export { editStanding, type EditStanding, type FieldValue, changedFields, sameFieldValue } from "./EditStanding";
+export { SAVE_KEY_HEADER, SAVE_KEY_KEPT_MS, SAVE_KEY_MESSAGES, SAVE_KEY_PATTERN, SAVE_ENDED_HEADER, SAVE_REPLAYED_HEADER } from "./SaveKeys";

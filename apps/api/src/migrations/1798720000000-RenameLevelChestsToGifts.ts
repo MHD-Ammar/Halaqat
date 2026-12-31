@@ -36,6 +36,8 @@ export class RenameLevelChestsToGifts1798720000000 implements MigrationInterface
     }
   }
 
+  // (going back renames every platform row that holds a new name: the new names are new with this
+  // migration, so none held one before it)
   public async down(queryRunner: QueryRunner): Promise<void> {
     for (const [id, level, from, to, english] of NAMES) {
       await queryRunner.query(

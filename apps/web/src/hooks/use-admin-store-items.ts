@@ -2,7 +2,7 @@ import { StoreItemType } from "@halaqat/types";
 import { useQuery, useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/lib/api";
-import { FORM_REQUEST_TIMEOUT, readNow, SEND_EVEN_OFFLINE } from "@/lib/form-requests";
+import { FORM_REQUEST_TIMEOUT, readNow, SEND_EVEN_OFFLINE, isReplayedRow, savedRow, withSaveKey } from "@/lib/form-requests";
 
 export interface StoreItem {
   id: string;
@@ -47,9 +47,8 @@ export function useCreateStoreItem() {
   const queryClient = useQueryClient();
   return useMutation({
     ...SEND_EVEN_OFFLINE,
-    mutationFn: async (dto: Partial<StoreItem>) => {
-      const { data } = await api.post<StoreItem>("/gamification/admin/store-items", dto);
-      return data;
+    mutationFn: async ({ dto, saveKey }: { dto: Partial<StoreItem>; saveKey: string }) => {
+      return savedRow(await api.post<StoreItem>("/gamification/admin/store-items", dto, withSaveKey(saveKey)));
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: adminStoreKeys.all });
@@ -61,12 +60,13 @@ export function useUpdateStoreItem() {
   const queryClient = useQueryClient();
   return useMutation({
     ...SEND_EVEN_OFFLINE,
-    mutationFn: async ({ id, dto }: { id: string; dto: StoreItemChange }) => {
-      const { data } = await api.put<StoreItem>(`/gamification/admin/store-items/${id}`, dto);
-      return data;
+    mutationFn: async ({ id, dto, saveKey }: { id: string; dto: StoreItemChange; saveKey: string }) => {
+      return savedRow(await api.put<StoreItem>(`/gamification/admin/store-items/${id}`, dto, withSaveKey(saveKey)));
     },
     // The saved row goes in the list at once, so a form opened again right away starts from it
     onSuccess: (item) => {
+      // (an answer given back from an earlier save may be old: the read that follows brings the row)
+      if (isReplayedRow(item)) return;
       queryClient.setQueryData<StoreItem[]>(adminStoreKeys.all, (items) => items?.map((one) => (one.id === item.id ? item : one)));
     },
     // (read again either way: an item deleted elsewhere leaves the list)

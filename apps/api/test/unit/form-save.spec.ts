@@ -1,4 +1,4 @@
-import { rowNow, saveFailure } from "../../../web/src/lib/form-save";
+import { answeredAbout, changedSinceSent, followRow, rowNow, saveFailure, tooOldToResend } from "../../../web/src/lib/form-save";
 
 const apiBody = (statusCode: number) => ({ statusCode, code: "X", message: "x", messageAr: "x" });
 const answered = (status: number, data?: unknown) => ({ isAxiosError: true, response: { status, data } });
@@ -20,6 +20,21 @@ describe("saveFailure", () => {
     expect(saveFailure(answered(400, "<html>"), false)).toBe("notSaved");
   });
 
+  it("tells a resend's unsettled first send apart", () => {
+    expect(saveFailure(answered(409, { ...apiBody(409), message: "This save ended without an answer; check whether it was made" }), false)).toBe("unsettled");
+    expect(saveFailure(answered(409, { ...apiBody(409), message: "This save is still on its way" }), false)).toBe("unknown");
+    // (on an Arabic screen the client puts the Arabic message first and keeps the English one beside it)
+    expect(saveFailure(answered(409, { ...apiBody(409), message: "هذا الحفظ ما زال في طريقه", messageEn: "This save is still on its way" }), false)).toBe("unknown");
+  });
+
+  it("knows a resend was answered about itself only past the API's door", () => {
+    expect(answeredAbout(answered(400, apiBody(400)))).toBe(true);
+    expect(answeredAbout(answered(503, apiBody(503)))).toBe(false);
+    expect(answeredAbout(answered(429, apiBody(429)))).toBe(false);
+    expect(answeredAbout(answered(502, "<html>"))).toBe(false);
+    expect(answeredAbout({ isAxiosError: true, code: "ERR_NETWORK" })).toBe(false);
+  });
+
   it("knows whether a request with no answer could have left", () => {
     expect(saveFailure({ isAxiosError: true, code: "ERR_NETWORK" }, false)).toBe("unknown");
     expect(saveFailure({ isAxiosError: true, code: "ERR_NETWORK" }, true)).toBe("notSaved");
@@ -35,5 +50,52 @@ describe("rowNow", () => {
     expect(await rowNow(async () => ({ data: rows, isError: false, error: null }), "b")).toEqual({ kind: "gone" });
     const error = new Error("offline");
     expect(await rowNow(async () => ({ data: undefined, isError: true, error }), "a")).toEqual({ kind: "readFailed", error });
+  });
+});
+
+describe("changedSinceSent", () => {
+  const opened = { title: "A", level: 5 };
+
+  it("sees another admin's change to a field the edit sends, and nothing else", () => {
+    // (untouched, or holding what was sent: the edit may go again as it was)
+    expect(changedSinceSent({ title: "B" }, opened, { title: "A", level: 5 })).toBe(false);
+    expect(changedSinceSent({ title: "B" }, opened, { title: "B", level: 5 })).toBe(false);
+    // (another field changed elsewhere isn't this edit's to judge)
+    expect(changedSinceSent({ title: "B" }, opened, { title: "A", level: 6 })).toBe(false);
+    expect(changedSinceSent({ title: "B" }, opened, { title: "C", level: 5 })).toBe(true);
+  });
+});
+
+describe("tooOldToResend", () => {
+  it("stops sending a waiting save again well before the server forgets its key", () => {
+    const sentAt = Date.UTC(2027, 0, 1);
+    expect(tooOldToResend({ sentAt }, sentAt + 22 * 60 * 60 * 1000)).toBe(false);
+    expect(tooOldToResend({ sentAt }, sentAt + 23 * 60 * 60 * 1000 + 1)).toBe(true);
+  });
+});
+
+describe("followRow", () => {
+  const formWith = (values: Record<string, unknown>) => {
+    const set: Record<string, unknown> = {};
+    const form = { getValues: () => values, setValue: (field: string, value: unknown) => (set[field] = value) } as unknown as Parameters<typeof followRow>[0];
+    return { form, set };
+  };
+
+  it("moves only the fields left as sent to the row as it is now", () => {
+    const { form, set } = formWith({ title: "B", icon: "⭐", stock: 10 });
+    followRow(form, { title: "B", icon: "🎁", stock: 10 }, { title: "B", icon: "🎁", stock: 7 });
+    expect(set).toEqual({ title: "B", stock: 7 });
+  });
+
+  it("moves a kind and its value together, only when both were left as sent", () => {
+    const { form, set } = formWith({ type: "BONUS_XP", value: "200" });
+    followRow(form, { type: "BONUS_XP", value: "100" }, { type: "TITLE", value: "Hero" }, { groups: [["type", "value"]] });
+    expect(set).toEqual({});
+  });
+
+  it("reads the form as a save sends it", () => {
+    const { form, set } = formWith({ value: "٢٠٠" });
+    followRow(form, { value: "200" }, { value: "300" }, { asSent: (values) => ({ ...values, value: "200" }) });
+    expect(set).toEqual({ value: "300" });
   });
 });

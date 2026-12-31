@@ -8,6 +8,7 @@
 import "./common/utils/utc-clock";
 import { readFileSync } from "fs";
 
+import { SAVE_ENDED_HEADER, SAVE_REPLAYED_HEADER } from "@halaqat/types";
 import { Logger, ValidationPipe } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { NestExpressApplication } from "@nestjs/platform-express";
@@ -51,6 +52,9 @@ async function bootstrap(): Promise<void> {
   app.enableCors({
     origin: corsOrigins(process.env),
     credentials: true,
+    // (the app reads whether a save's answer was given back from the same save made earlier, and
+    // whether a failed save's claim ended unanswered)
+    exposedHeaders: [SAVE_REPLAYED_HEADER, SAVE_ENDED_HEADER],
   });
 
   // Behind a reverse proxy, read the client address from it so the login limit counts per user

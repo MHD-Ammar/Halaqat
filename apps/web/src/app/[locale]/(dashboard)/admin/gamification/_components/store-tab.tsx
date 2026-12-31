@@ -38,7 +38,8 @@ import { useAvatarFrames } from "@/hooks/use-avatar-frames";
 import { useToast } from "@/hooks/use-toast";
 import { extractApiMessage, getApiErrorMessage } from "@/lib/api-error";
 import { limitValues } from "@/lib/form-limits";
-import { offlineNow, rowNow, saveFailure, useSaveDialog } from "@/lib/form-save";
+import { newSaveKey } from "@/lib/form-requests";
+import { changedSinceSent, followRow, offlineNow, rowNow, saveFailure, useSaveDialog, type PendingSave } from "@/lib/form-save";
 import { numberBoxValue, numberFromBox, wholeNumber } from "@/lib/number-box";
 import { characterCount, localizedText } from "@/lib/utils";
 
@@ -75,6 +76,8 @@ const CHECKS: { [K in "name" | "nameAr" | "icon" | "rewardValue"]: (value: strin
 
 /** An item's fields without its stock, which students' purchases change */
 const withoutStock = ({ stock: _stock, ...rest }: StoreItemFormValues) => rest;
+/** What an edit sends, less its stock (and the stock it was read at) */
+const withoutStockChanges = ({ stock: _stock, stockWas: _stockWas, ...rest }: PendingSave<StoreItemFormValues, StoreItem>["changes"]) => rest;
 
 /** An item's fields as the form holds them */
 // (an XP value in Western digits, as a save would store it, so an older one stored otherwise isn't taken for a change)
@@ -136,7 +139,50 @@ export function StoreTab() {
       stock: null,
     },
   });
-  const { isDialogOpen, showDialog, closeDialog } = useSaveDialog(form);
+  const { isDialogOpen, showDialog, closeDialog, sendSave, resendPending } = useSaveDialog<StoreItemFormValues, StoreItem>(form, {
+    noAnswer: () => toast({ title: t("toast.noAnswer"), variant: "destructive" }),
+    failed: async (error, failure) => {
+      if (failure === "gone" && editingItem) {
+        closeDialog();
+        toast({ title: t("toast.deletedElsewhere"), variant: "destructive" });
+        return;
+      }
+      // A purchase landed while saving a new stock: nothing was saved; the stock now is shown, what was typed stays
+      if (editingItem && extractApiMessage(error, true) === STORE_FORM_MESSAGES.stockMoved) {
+        const now = await rowNow(rereadItems, editingItem.id);
+        if (now.kind === "gone") {
+          closeDialog();
+          toast({ title: t("toast.deletedElsewhere"), variant: "destructive" });
+          return;
+        }
+        if (now.kind === "found") {
+          // Only the stock moves on: any other change made meanwhile is still found by the next save's check
+          setEditingItem({ ...editingItem, stock: now.latest.stock });
+          toast({ title: t("toast.stockMovedMeanwhile", { stock: now.latest.stock ?? t("form.unlimited") }) });
+          return;
+        }
+      }
+      toast({ title: t("toast.operationFailed"), description: getApiErrorMessage(error, tErr, { frames: frameNames.list }), variant: "destructive" });
+    },
+    // An edit goes again only while no other admin has changed what it sends (checked against the
+    // row the save came from, whatever the form shows now)
+    mayResend: async (save) => {
+      if (!save.edited) return "resend";
+      const now = await rowNow(rereadItems, save.edited.id);
+      if (now.kind === "readFailed") {
+        toast({ title: t("toast.operationFailed"), description: getApiErrorMessage(now.error, tErr), variant: "destructive" });
+        return "stop";
+      }
+      if (now.kind === "gone") {
+        closeDialog();
+        toast({ title: t("toast.deletedElsewhere"), variant: "destructive" });
+        return "stop";
+      }
+      // (the stock aside: purchases move it all the time, and the server checks a new stock itself)
+      return changedSinceSent(withoutStockChanges(save.changes), save.edited.opened, pickItem(now.latest)) ? "drop" : "resend";
+    },
+    uncertain: (why) => toast({ title: t(`toast.earlier_${why}`), variant: "destructive" }),
+  });
 
   const handleOpenCreate = () => {
     setEditingItem(null);
@@ -206,6 +252,35 @@ export function StoreTab() {
   const onSubmit = async (typed: StoreItemFormValues) => {
     // (as the server saves it: an XP value in Western digits, so comparing with the server's row is fair)
     const values = xpInWesternDigits(typed.type, { ...typed });
+    // A save whose answer didn't come goes first, sent again as it was (an edit only while no other
+    // admin has changed what it sends): done if nothing was changed since, or else the row it saved
+    // is edited from here (as that save left it, so a change made after it is still seen as one)
+    const resent = await resendPending(values);
+    if (resent.kind === "failed") return;
+    if (resent.kind === "done") {
+      closeDialog();
+      toast({ title: t(resent.isNew ? "toast.created" : "toast.updated") });
+      return;
+    }
+    if (resent.kind === "changedSince") {
+      // Fields left as sent follow the row as it is now, so a change made elsewhere since isn't undone,
+      // and start from it; the rest start from the row as the save left it
+      const now = await rowNow(rereadItems, resent.row.id);
+      if (now.kind === "gone") {
+        closeDialog();
+        toast({ title: t("toast.deletedElsewhere"), variant: "destructive" });
+        return;
+      }
+      // (the row couldn't be read: fields follow the row as the save left it, and the form says so)
+      const latest = now.kind === "found" ? now.latest : resent.row;
+      const moved = followRow(form, resent.sent, pickItem(latest), {
+        groups: [["type", "rewardValue"]],
+        asSent: (typedNow) => xpInWesternDigits(typedNow.type, { ...typedNow }),
+      });
+      setEditingItem({ ...resent.row, ...Object.fromEntries(moved.map((field) => [field, latest[field]])) });
+      toast({ title: t("toast.savedEarlier"), description: now.kind === "readFailed" ? getApiErrorMessage(now.error, tErr) : undefined });
+      return;
+    }
     // An edit checks the item as the server has it now and sends only what
     // this admin changed (a value always with its kind), so it doesn't undo a
     // change another admin saved
@@ -263,49 +338,22 @@ export function StoreTab() {
       problems.forEach((message, field) => form.setError(field, { message }));
       return;
     }
-    const sentOffline = offlineNow();
-    try {
-      if (editingItem) {
-        const dto = Object.fromEntries(changed.map((field) => [field, values[field]])) as StoreItemChange;
-        // A new stock is saved only from the number read just now, so a purchase meanwhile isn't undone
-        if (changed.includes("stock")) dto.stockWas = stockWas;
-        await updateItem.mutateAsync({ id: editingItem.id, dto });
-        toast({ title: t("toast.updated") });
-      } else {
-        await createItem.mutateAsync(values);
-        toast({ title: t("toast.created") });
-      }
-      closeDialog();
-    } catch (error) {
-      const failure = saveFailure(error, sentOffline);
-      if (failure === "gone" && editingItem) {
-        closeDialog();
-        toast({ title: t("toast.deletedElsewhere"), variant: "destructive" });
-        return;
-      }
-      // Not confirmed: it may have been saved, so the list is read again and the form keeps what
-      // was typed (the admin checks the list before saving again; an edit checks the row itself)
-      if (failure === "unknown") {
-        toast({ title: t("toast.noAnswer"), variant: "destructive" });
-        return;
-      }
-      // A purchase landed while saving a new stock: nothing was saved; the stock now is shown, what was typed stays
-      if (editingItem && extractApiMessage(error, true) === STORE_FORM_MESSAGES.stockMoved) {
-        const now = await rowNow(rereadItems, editingItem.id);
-        if (now.kind === "gone") {
-          closeDialog();
-          toast({ title: t("toast.deletedElsewhere"), variant: "destructive" });
-          return;
-        }
-        if (now.kind === "found") {
-          // Only the stock moves on: any other change made meanwhile is still found by the next save's check
-          setEditingItem({ ...editingItem, stock: now.latest.stock });
-          toast({ title: t("toast.stockMovedMeanwhile", { stock: now.latest.stock ?? t("form.unlimited") }) });
-          return;
-        }
-      }
-      toast({ title: t("toast.operationFailed"), description: getApiErrorMessage(error, tErr, { frames: frameNames.list }), variant: "destructive" });
-    }
+    const saveKey = newSaveKey();
+    const dto = Object.fromEntries(changed.map((field) => [field, values[field]])) as StoreItemChange;
+    // A new stock is saved only from the number read just now, so a purchase meanwhile isn't undone
+    if (changed.includes("stock")) dto.stockWas = stockWas;
+    const editing = editingItem;
+    const save: PendingSave<StoreItemFormValues, StoreItem> = {
+      sent: values,
+      changes: editing ? dto : values,
+      isNew: !editing,
+      edited: editing ? { id: editing.id, opened: pickItem(editing) } : undefined,
+      sentAt: Date.now(),
+      send: editing ? () => updateItem.mutateAsync({ id: editing.id, dto, saveKey }) : () => createItem.mutateAsync({ dto: values, saveKey }),
+    };
+    if (!(await sendSave(save))) return;
+    toast({ title: t(editing ? "toast.updated" : "toast.created") });
+    closeDialog();
   };
 
   const handleDelete = async () => {

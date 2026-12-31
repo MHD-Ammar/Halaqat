@@ -88,16 +88,22 @@ red and never as a loss.
   `ConfirmationDialog` with the thing's name in the text.
 - Lists: a Skeleton while loading, an empty state that says what to do first,
   and an error state with a retry. Never a blank area.
-- The gift and store forms stay open while they save, and a save waits for
-  its answer with no time limit, so it can't be made twice. Offline, an edit
-  stops at its re-read and a new one at its save, and the form keeps what was
-  typed. If a sent save gets no answer, or any answer that isn't the API's own
-  (such as a gateway's), the form says the save isn't confirmed and keeps
-  what was typed, and the list is read again to check. A delete or
-  switch says it isn't confirmed and reads the list. A device online but
-  unable to reach the server counts as no answer. If a connection hangs,
-  reloading the page is the way out. Only the re-read just before a save
-  gives up (after 20 s).
+- The gift and store forms stay open while they save, and a save waits for its
+  answer with no time limit. Each save carries a save key: if its answer
+  doesn't come (no answer, or one that isn't the API's own, such as a
+  gateway's), the form says the save isn't confirmed and keeps what was typed,
+  and the next save sends that same save again with its key, so the server
+  makes it once and answers as it did. An edit another admin changed meanwhile
+  isn't sent again; it goes through the usual check. Closing the form with a
+  save unconfirmed says to check the list before adding it again, and sends
+  nothing. A save that ended on the server without an answer, or one waiting
+  longer than the server keeps keys, is never sent again: the form says to
+  check the list. Only routes marked @SaveOnce() keep keys, never one whose
+  answer holds a secret. Offline, an edit stops at its re-read and a new one
+  at its save, and a new save isn't kept to send again (one already waiting
+  stays waiting). A delete or switch says it isn't confirmed and reads the
+  list. If a connection hangs, reloading the page is the way out. Only the re-
+  read just before a save gives up (after 20 s).
 - Phone sheets (`Sheet side="bottom"`) for per-student actions in the circle;
   dialogs for forms on desktop.
 - One feature, one folder: `components/<feature>/` (for example `plans/`,

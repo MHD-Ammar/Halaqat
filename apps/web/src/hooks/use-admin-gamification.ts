@@ -2,7 +2,7 @@ import { QuestCategory, QuestFrequency } from "@halaqat/types";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/lib/api";
-import { FORM_REQUEST_TIMEOUT, readNow, SEND_EVEN_OFFLINE } from "@/lib/form-requests";
+import { FORM_REQUEST_TIMEOUT, readNow, SEND_EVEN_OFFLINE, isReplayedRow, savedRow, withSaveKey } from "@/lib/form-requests";
 
 // --- Types ---
 
@@ -259,9 +259,8 @@ export function useCreateMilestone() {
   const queryClient = useQueryClient();
   return useMutation({
     ...SEND_EVEN_OFFLINE,
-    mutationFn: async (dto: Partial<MilestoneReward>) => {
-      const { data } = await api.post<MilestoneReward>("/gamification/admin/milestones", dto);
-      return data;
+    mutationFn: async ({ dto, saveKey }: { dto: Partial<MilestoneReward>; saveKey: string }) => {
+      return savedRow(await api.post<MilestoneReward>("/gamification/admin/milestones", dto, withSaveKey(saveKey)));
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: adminGamificationKeys.milestones() });
@@ -273,12 +272,13 @@ export function useUpdateMilestone() {
   const queryClient = useQueryClient();
   return useMutation({
     ...SEND_EVEN_OFFLINE,
-    mutationFn: async ({ id, dto }: { id: string; dto: Partial<MilestoneReward> }) => {
-      const { data } = await api.put<MilestoneReward>(`/gamification/admin/milestones/${id}`, dto);
-      return data;
+    mutationFn: async ({ id, dto, saveKey }: { id: string; dto: Partial<MilestoneReward>; saveKey: string }) => {
+      return savedRow(await api.put<MilestoneReward>(`/gamification/admin/milestones/${id}`, dto, withSaveKey(saveKey)));
     },
     // The saved row goes in the list at once, so a form opened again right away starts from it
     onSuccess: (gift) => {
+      // (an answer given back from an earlier save may be old: the read that follows brings the row)
+      if (isReplayedRow(gift)) return;
       queryClient.setQueryData<MilestoneReward[]>(adminGamificationKeys.milestones(), (gifts) => gifts?.map((one) => (one.id === gift.id ? gift : one)));
     },
     // (read again either way: a gift deleted elsewhere leaves the list)

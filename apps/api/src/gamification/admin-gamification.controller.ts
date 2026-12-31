@@ -22,6 +22,7 @@ import { CurrentMosqueId } from "../auth/decorators/current-mosque-id.decorator"
 import { Roles } from "../auth/decorators/roles.decorator";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { RolesGuard } from "../auth/guards/roles.guard";
+import { SaveOnce } from "../common/save-once/save-once.decorator";
 import { Quest } from "../quests/entities/quest.entity";
 
 @ApiTags("Admin Gamification")
@@ -77,6 +78,7 @@ export class AdminGamificationController {
   }
 
   @Post("milestones")
+  @SaveOnce()
   @ApiOperation({ summary: "Create a new milestone (Admin)" })
   async createMilestone(
     @CurrentMosqueId() mosqueId: string,
@@ -86,6 +88,7 @@ export class AdminGamificationController {
   }
 
   @Put("milestones/:id")
+  @SaveOnce()
   @ApiOperation({ summary: "Update a milestone (Admin)" })
   async updateMilestone(
     @Param("id") id: string,
@@ -156,6 +159,7 @@ export class AdminGamificationController {
   }
 
   @Post("store-items")
+  @SaveOnce()
   @ApiOperation({ summary: "Create a new store item (Admin)" })
   async createStoreItem(
     @CurrentMosqueId() mosqueId: string,
@@ -165,6 +169,7 @@ export class AdminGamificationController {
   }
 
   @Put("store-items/:id")
+  @SaveOnce()
   @ApiOperation({ summary: "Update a store item (Admin)" })
   async updateStoreItem(
     @Param("id") id: string,
