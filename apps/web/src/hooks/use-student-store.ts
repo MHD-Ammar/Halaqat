@@ -2,6 +2,8 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
+import { refreshAfterXp } from "@/hooks/refresh-after-xp";
+import { type Achievement } from "@/hooks/use-student-achievements";
 import { api } from "@/lib/api";
 
 export type StoreItemType =
@@ -37,8 +39,19 @@ export interface StoreItemWithStatus extends StoreItem {
 
 export interface PurchaseItemResponse {
   success: boolean;
-  message: string;
-  newXpBalance: number;
+  /** The store balance after the purchase */
+  newTotalXp: number;
+  itemName: string;
+  itemType: string;
+  /** The XP an XP boost gave (0 for anything else) */
+  xpGained: number;
+  /** An XP boost can lift the level */
+  levelUp: boolean;
+  newLevel: number;
+  newEarnedXp: number;
+  unlockedMilestones: unknown[];
+  /** The badges an XP boost reached */
+  newAchievements: Achievement[];
 }
 
 export function useStoreItems() {
@@ -63,12 +76,10 @@ export function usePurchaseItem() {
       return response.data;
     },
     onSuccess: () => {
-      // Invalidate store items to update limit/affordability statuses
-      queryClient.invalidateQueries({ queryKey: ["student-store-items"] });
+      // The balance, a frame or title, and a level an XP boost lifts
+      refreshAfterXp(queryClient);
       // The purchase history shows the new purchase straight away
       queryClient.invalidateQueries({ queryKey: ["student-store-purchases"] });
-      // Invalidate dashboard to update XP
-      queryClient.invalidateQueries({ queryKey: ["student-portal-dashboard"] });
       queryClient.invalidateQueries({ queryKey: ["student-portal"] });
     },
   });

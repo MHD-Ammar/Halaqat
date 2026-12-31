@@ -3,7 +3,7 @@
 export type SoundName =
   | "questComplete"
   | "levelUp"
-  | "chestOpen"
+  | "giftClaim"
   | "achievementUnlock"
   | "progress"
   | "leagueResult"
@@ -104,7 +104,7 @@ class SoundManager {
         oscillator.stop(ctx.currentTime + 0.6);
         break;
 
-      case "chestOpen":
+      case "giftClaim":
         oscillator.type = "triangle";
         oscillator.frequency.setValueAtTime(400, ctx.currentTime);
         oscillator.frequency.exponentialRampToValueAtTime(1200, ctx.currentTime + 0.3);

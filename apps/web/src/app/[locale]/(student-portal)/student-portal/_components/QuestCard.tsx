@@ -5,18 +5,39 @@ import { Check, Circle, Loader2, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState, useEffect, useMemo } from "react";
 
+import { type EarnedRewards } from "@/components/gamification/reward-windows";
+import { type Achievement } from "@/hooks/use-student-achievements";
 import { type QuestWithCompletion, useLogQuestProgress } from "@/hooks/use-student-quests";
+import { useToast } from "@/hooks/use-toast";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { soundManager } from "@/lib/sounds";
+
+/** What a finished quest gave: its XP, a new level, new badges */
+export interface QuestRewards extends EarnedRewards {
+  earnedXp: number;
+}
+
+/**
+ * How a one-step quest's completion went: finished with a window that plays
+ * its own sound (a new level, badges), finished, failed, or not sent because
+ * another completion is still on its way
+ */
+export type QuestCompletion = "celebrated" | "done" | "failed" | "busy";
 
 interface QuestCardProps {
   quest: QuestWithCompletion;
-  onComplete: (questId: string) => Promise<void>;
+  onComplete: (questId: string) => Promise<QuestCompletion>;
   isSubmitting: boolean;
+  /** The last step of a quest finished it: the page shows what it gave, and says whether a window will show */
+  onRewards: (rewards: QuestRewards) => boolean;
 }
 
-export function QuestCard({ quest, onComplete, isSubmitting }: QuestCardProps) {
+export function QuestCard({ quest, onComplete, isSubmitting, onRewards }: QuestCardProps) {
   const tQuestCategory = useTranslations("QuestCategory");
   const t = useTranslations("StudentPortal");
+  const tCommon = useTranslations("Common");
+  const tErr = useTranslations("ApiErrors");
+  const { toast } = useToast();
   const [isPending, setIsPending] = useState(false);
   const [justCompleted, setJustCompleted] = useState(false);
   const { mutateAsync: logProgress, isPending: isLoggingProgress } = useLogQuestProgress();
@@ -36,14 +57,29 @@ export function QuestCard({ quest, onComplete, isSubmitting }: QuestCardProps) {
     try {
       const result = await logProgress({ questId: quest.id, amount });
       if (result.justCompleted) {
-        void soundManager.play("questComplete");
+        const levelUp = result.levelUp && result.newLevel !== undefined;
+        const celebrated = onRewards({
+          earnedXp: result.earnedXp ?? 0,
+          levelUp: levelUp
+            ? {
+                newLevel: result.newLevel!,
+                earnedXp: result.earnedXp ?? 0,
+                newEarnedXp: result.newEarnedXp ?? 0,
+                unlockedMilestones: result.unlockedMilestones ?? [],
+              }
+            : undefined,
+          newAchievements: (result.newAchievements as Achievement[] | undefined) ?? [],
+        });
+        // A window (a new level, badges) plays its own sound
+        if (!celebrated) void soundManager.play("questComplete");
         setJustCompleted(true);
         setTimeout(() => setJustCompleted(false), 2000);
       } else {
         void soundManager.play("progress"); 
       }
-    } catch {
+    } catch (error) {
       void soundManager.play("error");
+      toast({ variant: "destructive", title: tCommon("error"), description: getApiErrorMessage(error, tErr) });
     } finally {
       setIsPending(false);
     }
@@ -59,8 +95,16 @@ export function QuestCard({ quest, onComplete, isSubmitting }: QuestCardProps) {
 
     setIsPending(true);
     try {
-      await onComplete(quest.id);
-      void soundManager.play("questComplete");
+      const completion = await onComplete(quest.id);
+      // Another completion is on its way: it brings its own answer
+      if (completion === "busy") return;
+      // The page said why it failed
+      if (completion === "failed") {
+        void soundManager.play("error");
+        return;
+      }
+      // A window (a new level, badges) plays its own sound
+      if (completion === "done") void soundManager.play("questComplete");
       setJustCompleted(true);
       setTimeout(() => setJustCompleted(false), 2000);
     } catch {

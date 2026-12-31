@@ -61,7 +61,41 @@
     "tooManyRequests": "محاولات كثيرة. انتظر قليلاً ثم حاول مجدداً.",
     "serverError": "خطأ في الخادم. حاول لاحقاً.",
     "forbiddenStudent": "لا يمكنك الوصول إلى ملف طالب آخر.",
-    "forbiddenCircleMove": "لا يمكنك نقل الطالب إلى حلقة لا تملكها."
+    "forbiddenCircleMove": "لا يمكنك نقل الطالب إلى حلقة لا تملكها.",
+    "rewardXpInvalid": "النقاط الإضافية تحتاج عدداً صحيحاً من 1 إلى {max}.",
+    "rewardFrameInvalid": "الإطار يحتاج أحد إطارات التطبيق: {frames}.",
+    "rewardTitleInvalid": "اللقب يحتاج نصه.",
+    "giftTypeInvalid": "اختر ما تعطيه الهدية: نقاط أو إطاراً أو لقباً.",
+    "rewardMisconfigured": "هذه المكافأة لم تُضبط كما يجب، تواصل مع إدارة المسجد.",
+    "giftAlreadyClaimed": "استُلمت هذه الهدية من قبل.",
+    "giftNotFound": "هذه الهدية غير موجودة أو لم تبلغ مستواها بعد.",
+    "rewardUnavailable": "هذه المكافأة لم تعد متاحة.",
+    "notEnoughXp": "نقاط الخبرة غير كافية.",
+    "levelTooLow": "مستواك أقل من المطلوب لهذا الغرض.",
+    "purchaseLimitReached": "وصلت للحد الأقصى من شراء هذا الغرض.",
+    "outOfStock": "نفدت الكمية.",
+    "itemUnavailable": "هذا الغرض غير متاح حالياً.",
+    "questNotActive": "المهمة غير مفعّلة.",
+    "questAlreadyDone": "أنجزت هذه المهمة مسبقاً لهذه الفترة.",
+    "rewardFrameInvalidNoList": "الإطار يحتاج أحد إطارات التطبيق.",
+    "rewardValueWithKind": "اكتب قيمة المكافأة الجديدة مع نوعها الجديد.",
+    "giftLevelInvalid": "مستوى الهدية عدد صحيح من 1 إلى {level}.",
+    "giftNameInvalid": "الهدية تحتاج اسماً من 1 إلى {text} حرفاً.",
+    "giftValueTooLong": "ما تعطيه الهدية نص لا يزيد على {text} حرفاً.",
+    "giftValueMissing": "الهدية تحتاج ما تعطيه.",
+    "rewardKindWithValue": "أرسل نوع المكافأة مع قيمتها.",
+    "storeNameInvalid": "الغرض يحتاج اسماً بالإنجليزية من {min} إلى {text} حرفاً.",
+    "storeIconInvalid": "الغرض يحتاج أيقونة لا تزيد على {icon} حرفاً.",
+    "storeNumberInvalid": "السعر والكمية والحد والمستوى أعداد صحيحة ضمن ما يقبله التطبيق (من 0 فأكثر، وأدنى مستوى هو 1).",
+    "storeActiveMissing": "حدّد هل الغرض معروض للبيع.",
+    "storeKindInvalid": "اختر نوع الغرض.",
+    "storeValueInvalid": "ما يعطيه الغرض نص من 1 إلى {text} حرفاً.",
+    "storeDescriptionInvalid": "الوصف يكون نصاً.",
+    "storeNameArInvalid": "الغرض يحتاج اسماً بالعربية من {min} إلى {text} حرفاً.",
+    "storeStockMoved": "تغيّرت الكمية أثناء الحفظ (شراء أو تزويد)؛ راجع الرقم ثم احفظ من جديد.",
+    "storeStockWithRead": "الكمية الجديدة تُرسل مع الكمية التي قُرئت قبلها.",
+    "network": "تعذّر الوصول إلى الخادم؛ تأكّد من الاتصال ثم حاول من جديد.",
+    "timeout": "لم يصل جواب من الخادم في الوقت المحدد؛ حاول من جديد."
   },
   "Nav": {
     "overview": "نظرة عامة",
@@ -159,11 +193,12 @@
         "titlePlaceholder": "مثال: رائد برونزي",
         "rewardType": "نوع الجائزة",
         "selectType": "اختر النوع",
-        "rewardValue": "قيمة الجائزة / رابط",
-        "valuePlaceholder": "مثال: 500 أو image_url.png",
+        "rewardValue": "ما تعطيه الهدية",
+        "valuePlaceholder": "مثال: 500، أو gold لإطار، أو نص اللقب",
         "cancel": "إلغاء",
         "create": "إنشاء",
-        "save": "حفظ التغييرات"
+        "save": "حفظ التغييرات",
+        "framePlaceholder": "اختر الإطار"
       },
       "columns": {
         "level": "المستوى",
@@ -181,9 +216,24 @@
         "updated": "تم تحديث المحطة بنجاح",
         "deleted": "تم حذف المحطة بنجاح",
         "operationFailed": "فشلت العملية",
-        "deleteFailed": "فشل الحذف"
+        "deleteFailed": "فشل الحذف",
+        "changedMeanwhile": "عُدّلت هذه الهدية في مكان آخر للتو؛ يعرضها النموذج الآن كما هي مع تعديلاتك، وحيث عُدّل الحقل نفسه هناك يعرض التعديل الآخر، فاكتب تعديلك فيه من جديد إن أردته، ثم احفظ.",
+        "updatedElsewhere": "عُدّلت هذه الهدية في مكان آخر، فأُغلق النموذج دون حفظ شيء.",
+        "deletedElsewhere": "حُذفت هذه الهدية في مكان آخر، فلم يُحفظ شيء.",
+        "alreadyDeleted": "حُذفت هذه الهدية في مكان آخر من قبل.",
+        "noAnswer": "لم يؤكد الخادم الحفظ، فلا يُعرف هل حُفظ. بقي ما كتبته؛ راجع القائمة قبل أن تحفظ مرة أخرى.",
+        "unknownOutcome": "لم يؤكد الخادم ذلك، فلا يُعرف هل تمّ. تُقرأ القائمة من جديد لتراه."
       },
-      "levelTitleTaken": "هذا الاسم مستخدم كلقب مستوى، اختر اسماً آخر"
+      "levelTitleTaken": "هذا الاسم مستخدم كلقب مستوى، اختر اسماً آخر",
+      "needsFixing": "يحتاج تصحيحاً",
+      "types": {
+        "BONUS_XP": "نقاط إضافية",
+        "AVATAR_FRAME": "إطار للصورة",
+        "TITLE": "لقب"
+      },
+      "xpInvalid": "اكتب عدداً صحيحاً من 1 إلى {max}.",
+      "frameInvalid": "اختر أحد الإطارات: {frames}.",
+      "titleInvalid": "اكتب نص اللقب."
     },
     "achievements": {
       "title": "الأوسمة",
@@ -320,11 +370,12 @@
         "activeDesc": "الطلاب يمكنهم رؤية المنتجات النشطة فقط.",
         "placeholderNameEn": "مثال: Gold Frame",
         "placeholderNameAr": "مثال: إطار ذهبي",
-        "placeholderRewardValue": "مثال: gold (اسم الإطار) أو نص اللقب",
+        "placeholderRewardValue": "مثال: gold لإطار، أو 100 للنقاط، أو نص اللقب",
         "unlimited": "غير محدود",
         "cancel": "إلغاء",
         "create": "إنشاء",
-        "save": "حفظ التغييرات"
+        "save": "حفظ التغييرات",
+        "framePlaceholder": "اختر الإطار"
       },
       "columns": {
         "icon": "الرمز",
@@ -353,9 +404,24 @@
         "updated": "تم تحديث المنتج بنجاح",
         "deleted": "تم حذف المنتج بنجاح",
         "operationFailed": "فشلت العملية",
-        "deleteFailed": "فشل الحذف"
+        "deleteFailed": "فشل الحذف",
+        "deletedElsewhere": "حُذف هذا الغرض في مكان آخر، فلم يُحفظ شيء.",
+        "changedMeanwhile": "عُدّل هذا الغرض في مكان آخر للتو؛ يعرضه النموذج الآن كما هو مع تعديلاتك، وحيث عُدّل الحقل نفسه هناك يعرض التعديل الآخر، فاكتب تعديلك فيه من جديد إن أردته، ثم احفظ.",
+        "updatedElsewhere": "عُدّل هذا الغرض في مكان آخر، فأُغلق النموذج دون حفظ شيء.",
+        "stockMovedMeanwhile": "تغيّرت الكمية المتوفرة (شراء أو تزويد)، وهي الآن {stock}. لم يُحفظ شيء: بقي ما كتبته، فراجع الكمية ثم احفظ من جديد.",
+        "alreadyDeleted": "حُذف هذا الغرض في مكان آخر من قبل.",
+        "noAnswer": "لم يؤكد الخادم الحفظ، فلا يُعرف هل حُفظ. بقي ما كتبته؛ راجع القائمة قبل أن تحفظ مرة أخرى.",
+        "stockNow": "الكمية المتوفرة الآن {stock}.",
+        "unknownOutcome": "لم يؤكد الخادم ذلك، فلا يُعرف هل تمّ. تُقرأ القائمة من جديد لتراه."
       },
-      "levelTitleTaken": "هذا الاسم مستخدم كلقب مستوى، اختر اسماً آخر"
+      "levelTitleTaken": "هذا الاسم مستخدم كلقب مستوى، اختر اسماً آخر",
+      "frameInvalid": "اختر أحد الإطارات: {frames}.",
+      "xpInvalid": "اكتب عدداً صحيحاً من 1 إلى {max}.",
+      "titleInvalid": "اكتب نص اللقب.",
+      "needsFixing": "يحتاج تصحيحاً، ولا يراه الطلاب",
+      "rowActions": {
+        "onSale": "{name} معروض للبيع"
+      }
     }
   },
   "Auth": {
@@ -697,15 +763,20 @@
     "xpProgress": "تقدم نقاط الخبرة",
     "keepItUp": "استمر في العمل الرائع!",
     "startTodayQuests": "إنطلق إلى مهام اليوم 🚀",
-    "rewardChests": "صناديق الجوائز",
-    "opened": "تم الفتح",
-    "chest": "صندوق الجوائز",
-    "opening": "جاري الفتح...",
-    "openChest": "افتح الصندوق 🎁",
-    "unlockedAtLevel": "يفتح في المستوى {level}",
+    "levelGifts": "هدايا المستوى",
+    "giftClaimed": "استلمتها",
+    "levelGift": "هدية المستوى",
+    "claimingGift": "جارٍ الاستلام...",
+    "claimGift": "استلم هديتك",
+    "giftForLevel": "هدية المستوى <n>{level}</n>",
     "congratulations": "مبروك!",
-    "claimedRewardMessage": "لقد نجحت في فتح {title}!",
-    "reward": "المكافأة",
+    "giftReceived": "استلمت {title}.",
+    "claimGiftFailed": "لم تُستلم الهدية",
+    "giftsLoadError": "تعذّر عرض هدايا المستوى",
+    "noGiftsYet": "تصلك أول هدية حين تبلغ مستواها، وتجدها هنا.",
+    "giftXp": "{count, plural, one {<n>+{xp}</n> نقطة خبرة} two {<n>+{xp}</n> نقطتا خبرة} few {<n>+{xp}</n> نقاط خبرة} many {<n>+{xp}</n> نقطة خبرة} other {<n>+{xp}</n> نقطة خبرة}}",
+    "giftTitle": "لقب «{title}»",
+    "giftFrame": "إطار جديد لصورتك: {frame}",
     "maxLevelReached": "المستوى الأعلى!",
     "closeToNextLevel": "أنت قريب جداً!",
     "levelProgress": "تقدم المستوى",
@@ -726,11 +797,11 @@
     "soundOff": "الصوت مكتوم",
     "today": "اليوم",
     "awesome": "رائع",
-    "surprise": "مفاجأة سارة! 🌟",
+    "recitationRecorded": "سُجّل تسميعك 🌟",
     "recitationEvaluation": "أستاذك قيّم تسميعك لـ {surah} بـ",
     "yourRecitation": "تسميعك",
-    "extraXp": "نقطة خبرة إضافية",
-    "claimPoints": "رائع! استلم النقاط",
+    "extraXp": "{count, plural, one {نقطة خبرة إضافية} two {نقطتا خبرة إضافيتان} few {نقاط خبرة إضافية} many {نقطة خبرة إضافية} other {نقطة خبرة إضافية}}",
+    "rewardSeen": "أحسنت",
     "noRecentRecitations": "لا توجد تسميعات حديثة حتى الآن",
     "recitationHistory": "سجل التسميع",
     "latestEvaluations": "أحدث تقييماتك في الحلقة من المعلم",
@@ -765,8 +836,8 @@
       "questCompletedNoTitle": "{name} أكمل مهمة {item}!",
       "achievementCompleted": "{name} ({title}) حصل على وسام {item}!",
       "achievementCompletedNoTitle": "{name} حصل على وسام {item}!",
-      "milestoneCompleted": "{name} ({title}) فتح مكافأة {item}!",
-      "milestoneCompletedNoTitle": "{name} فتح مكافأة {item}!",
+      "milestoneCompleted": "هدية جديدة لـ{name} ({title}): {item}",
+      "milestoneCompletedNoTitle": "هدية جديدة لـ{name}: {item}",
       "levelUpCompleted": "{name} وصل للمستوى {item}!",
       "levelUpCompletedNoTitle": "{name} وصل للمستوى {item}!",
       "leaguePromotionCompleted": "{name} صعد إلى دوري {item}!",
@@ -800,7 +871,7 @@
     "myAchievementsDesc": "مستواك ورصيدك وأوسمتك في مكان واحد.",
     "badgesTitle": "الأوسمة",
     "myProfile": "ملفي",
-    "rewardChestsDesc": "كلما ارتفع مستواك فتحت صندوقاً جديداً، وترى ما فيه قبل أن تفتحه.",
+    "levelGiftsDesc": "تصلك هدية عند بعض المستويات، وترى ما فيها قبل أن تستلمها.",
     "leagueLoadError": "تعذّر تحميل الدوري",
     "promotionNote": "{count, plural, one {الأول يصعد إلى الدوري التالي آخر الأسبوع} two {الأوّلان يصعدان إلى الدوري التالي آخر الأسبوع} few {أول # طلاب يصعدون إلى الدوري التالي آخر الأسبوع} many {أول # طالباً يصعدون إلى الدوري التالي آخر الأسبوع} other {أول # طالب يصعدون إلى الدوري التالي آخر الأسبوع}}",
     "yourPlace": "مكانك في الدوري",
@@ -810,7 +881,8 @@
     "leaguePoints": "{count, plural, zero {لا نقاط} one {نقطة واحدة} two {نقطتان} few {# نقاط} many {# نقطة} other {# نقطة}}",
     "leagueWeekPoints": "نقاط الدوري",
     "badgeNew": "جديد",
-    "comebackCountsAfterClose": "يُحسب الرجوع بعد أن يسجّل المعلم حضور تلك الجلسة أو تسميعك فيها."
+    "comebackCountsAfterClose": "يُحسب الرجوع بعد أن يسجّل المعلم حضور تلك الجلسة أو تسميعك فيها.",
+    "giftNotReady": "تحتاج هذه الهدية ضبطاً من إدارة المسجد قبل أن تستلمها."
   },
   "Exams": {
     "title": "الاختبارات",
@@ -1109,11 +1181,12 @@
     "levelUp": "ترقية جديدة! 🎉",
     "youReachedLevel": "لقد وصلت إلى المستوى",
     "xp": "نقاط الخبرة",
-    "earnedToday": "المكتسبة اليوم",
     "totalXp": "إجمالي نقاط الخبرة",
     "newAchievement": "فتحت إنجازاً جديداً!",
     "great": "رائع!",
-    "newChestUnlocked": "فتحت صندوقاً جديداً!"
+    "newGiftUnlocked": "لك هدية مستوى جديدة تنتظرك!",
+    "reachedLevel": "وصلت إلى المستوى <n>{level}</n>",
+    "xpGained": "ما كسبته الآن"
   },
   "QuestCategory": {
     "PRAYER": "الصلوات",
@@ -1245,7 +1318,9 @@
     "confirmCancellationBtn": "تأكيد الإلغاء",
     "confirmFulfillmentText": "هل سلّمت الجائزة للطالب؟ سيُغلق الطلب.",
     "confirmCancellationText": "هل تلغي الطلب؟ تعود النقاط إلى رصيد الطالب تلقائياً.",
-    "notesPlaceholder": "أضف ملاحظة هنا..."
+    "notesPlaceholder": "أضف ملاحظة هنا...",
+    "rowEdit": "تعديل {name}",
+    "rowDelete": "حذف {name}"
   },
   "PageHistorySheet": {
     "title": "سجل تسميع صفحة {pageNumber}",
@@ -1258,13 +1333,22 @@
   "Validation": {
     "invalid": "القيمة غير صحيحة",
     "required": "هذا الحقل مطلوب",
-    "minZero": "يجب أن تكون القيمة ٠ أو أكثر",
-    "minOne": "يجب أن تكون القيمة ١ أو أكثر",
-    "passwordMin": "كلمة المرور ٦ أحرف على الأقل",
+    "minZero": "يجب أن تكون القيمة 0 أو أكثر",
+    "minOne": "يجب أن تكون القيمة 1 أو أكثر",
+    "passwordMin": "كلمة المرور 6 أحرف على الأقل",
     "minOneRow": "أضف صفاً واحداً على الأقل",
     "minOneColumn": "أضف عموداً واحداً على الأقل",
     "minOneOption": "أضف خياراً واحداً على الأقل",
-    "categoryRequired": "اختر الفئة لهذا النوع من الشروط"
+    "categoryRequired": "اختر الفئة لهذا النوع من الشروط",
+    "wholeNumber": "اكتب عدداً صحيحاً",
+    "levelMax": "أعلى مستوى يمكن كتابته {level}",
+    "tooLong": "النص أطول مما يُقبل ({text} حرفاً)",
+    "changedElsewhere": "عُدّل هذا الحقل في مكان آخر للتو، ويعرض الآن ذلك التعديل",
+    "iconTooLong": "الأيقونة لا تزيد على {icon} حرفاً",
+    "nameLength": "الاسم من {min} إلى {text} حرفاً",
+    "numberTooBig": "هذا العدد أكبر مما يُقبل",
+    "multiplierMax": "أعلى مضاعِف هو 99.9",
+    "oneDecimal": "استعمل رقماً عشرياً واحداً على الأكثر"
   },
   "QuestFrequency": {
     "DAILY": "يومي",
@@ -1768,5 +1852,10 @@
     "added": "أُضيف الطالب",
     "addedDescription": "أُضيف {name} إلى هذه الحلقة.",
     "addFailed": "لم يُضف الطالب"
+  },
+  "AvatarFrames": {
+    "gold": "ذهبي",
+    "emerald": "زمردي",
+    "rainbow": "ألوان قوس قزح"
   }
 }

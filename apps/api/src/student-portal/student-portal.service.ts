@@ -6,18 +6,18 @@
  * - Atomic database transactions for data integrity
  */
 
-import { QuestCategory, QuestFrequency } from "@halaqat/types";
+import { LEVEL_GIFT_MESSAGES, levelGiftProblem, levelGiftXp, QuestCategory, QuestFrequency } from "@halaqat/types";
 import {
   BadRequestException,
   ConflictException,
   Injectable,
-  Logger,
   NotFoundException,
   UnprocessableEntityException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { DataSource, EntityManager, In, Repository, MoreThan, Not } from "typeorm";
 
+import { HomeReviewService } from "../commitment/home-review.service";
 import { XP_LEVEL_CURVE } from "../common/constants/leveling-curve";
 import { addDays, dayInTimeZone, dayStartIn, mosqueTimeZone, weekStartOf } from "../common/utils/mosque-day";
 import { AchievementService } from "../gamification/achievement.service";
@@ -54,8 +54,6 @@ export interface QuestWithCompletion {
 
 @Injectable()
 export class StudentPortalService {
-  private readonly logger = new Logger(StudentPortalService.name);
-
   constructor(
     @InjectRepository(Student)
     private studentRepo: Repository<Student>,
@@ -77,6 +75,7 @@ export class StudentPortalService {
     private readonly achievementService: AchievementService,
     private readonly leagueService: LeagueService,
     private readonly eventService: SeasonalEventService,
+    private readonly homeReviewService: HomeReviewService,
   ) {}
 
   /**
@@ -700,7 +699,7 @@ export class StudentPortalService {
       relations: ["milestone"],
       order: { milestone: { targetLevel: "ASC" } },
     });
-    // Hide boxes whose reward the admin deleted (soft-deleted rows load as null)
+    // Hide gifts the admin deleted (soft-deleted rows load as null)
     return milestones.filter((sm) => sm.milestone);
   }
 
@@ -711,8 +710,15 @@ export class StudentPortalService {
     return this.achievementService.getStudentAchievements(studentId);
   }
 
+  /** Marks today's review at home, then gives the badges its points reached */
+  async recordHomeReview(studentId: string, mosqueId: string, pages: number[]) {
+    const recorded = await this.homeReviewService.record(studentId, mosqueId, pages);
+    return { ...recorded, newAchievements: await this.achievementService.badgesAfterXp(studentId) };
+  }
+
   /**
-   * Claim a milestone reward (The Loot Box Claiming Logic).
+   * Claims a level gift: its content was shown before the claim (no luck), and
+   * it is given once.
    */
   async claimMilestone(studentId: string, milestoneId: string) {
     return this.dataSource.transaction(async (manager) => {
@@ -744,26 +750,25 @@ export class StudentPortalService {
         throw new NotFoundException("This reward is no longer available");
       }
 
+      // A gift the student's card shows as not ready isn't given either: the
+      // claim rolls back, so it can be claimed once the admin fixes it
+      if (levelGiftProblem(milestone.rewardType, milestone.rewardValue)) {
+        throw new UnprocessableEntityException(LEVEL_GIFT_MESSAGES.misconfigured);
+      }
+      // What is given, as it is given (an older value may have spaces around it)
+      const value = milestone.rewardValue.trim();
       let xpResult: AwardXpResult | undefined;
       switch (milestone.rewardType) {
-        case RewardType.BONUS_XP: {
-          const bonusXp = parseInt(milestone.rewardValue, 10);
-          if (isNaN(bonusXp)) {
-            // Throwing rolls back the claim so it can be claimed once fixed
-            throw new UnprocessableEntityException("This reward is misconfigured; ask your mosque admin");
-          }
-          xpResult = await awardXp(manager, studentId, bonusXp);
+        case RewardType.BONUS_XP:
+          // levelGiftProblem has checked it
+          xpResult = await awardXp(manager, studentId, levelGiftXp(value)!);
           break;
-        }
         case RewardType.TITLE:
-          await manager.update(Student, studentId, { activeTitle: milestone.rewardValue });
+          await manager.update(Student, studentId, { activeTitle: value });
           break;
         case RewardType.AVATAR_FRAME:
-          await manager.update(Student, studentId, { activeAvatarFrame: milestone.rewardValue });
+          await manager.update(Student, studentId, { activeAvatarFrame: value });
           break;
-        default:
-          this.logger.warn(`Unknown reward type: ${milestone.rewardType} for milestone ${milestoneId}`);
-          throw new UnprocessableEntityException("This reward is misconfigured; ask your mosque admin");
       }
 
       const newAchievements = xpResult
@@ -775,18 +780,20 @@ export class StudentPortalService {
         xpResult ??
         (await manager.findOneOrFail(Student, {
           where: { id: studentId },
-          select: ["id", "totalXp", "currentLevel"],
+          select: ["id", "totalXp", "earnedXp", "currentLevel"],
         }));
 
       return {
         success: true,
         rewardDetails: {
           type: milestone.rewardType,
-          value: milestone.rewardValue,
+          value,
           applied: true,
         },
         newTotalXp: current.totalXp,
+        newEarnedXp: current.earnedXp,
         newLevel: current.currentLevel,
+        levelUp: xpResult?.levelUp ?? false,
         unlockedMilestones: xpResult?.unlockedMilestones ?? [],
         newAchievements,
       };
@@ -930,7 +937,8 @@ export class StudentPortalService {
           emoji: m.milestone?.rewardType === RewardType.AVATAR_FRAME ? "🖼️" : "🎁",
           studentName: m.student?.name || "طالب",
           studentTitle: m.student?.activeTitle || null,
-          itemName: m.milestone?.title || "مكافأة",
+          itemName: m.milestone?.title ?? "",
+          itemNameEn: m.milestone?.titleEn ?? undefined,
         })),
       ...recentLeagues.flatMap((l) => {
         // Tiers are never deleted (a row's tier is a foreign key), so this only guards

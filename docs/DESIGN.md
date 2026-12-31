@@ -47,6 +47,12 @@ tokens live in `apps/web/src/app/globals.css` (light and dark) and
 | `muted` / `muted-foreground` | Secondary text, empty states, quiet backgrounds |
 | `accent` | Soft highlighted backgrounds |
 
+A level gift waiting to be claimed is a waiting request, so it is marked in
+`attention` (its icon and frame; its text stays `foreground` so it reads on the
+tinted card). A celebration (a new level, a recitation's reward) is in
+`primary`. Text in `attention` goes only on a plain card, never on an
+`attention` tint.
+
 Weakness is shown in `attention` with a kind word ("يناديك للمراجعة"), never in
 red and never as a loss.
 
@@ -82,6 +88,16 @@ red and never as a loss.
   `ConfirmationDialog` with the thing's name in the text.
 - Lists: a Skeleton while loading, an empty state that says what to do first,
   and an error state with a retry. Never a blank area.
+- The gift and store forms stay open while they save, and a save waits for
+  its answer with no time limit, so it can't be made twice. Offline, an edit
+  stops at its re-read and a new one at its save, and the form keeps what was
+  typed. If a sent save gets no answer, or any answer that isn't the API's own
+  (such as a gateway's), the form says the save isn't confirmed and keeps
+  what was typed, and the list is read again to check. A delete or
+  switch says it isn't confirmed and reads the list. A device online but
+  unable to reach the server counts as no answer. If a connection hangs,
+  reloading the page is the way out. Only the re-read just before a save
+  gives up (after 20 s).
 - Phone sheets (`Sheet side="bottom"`) for per-student actions in the circle;
   dialogs for forms on desktop.
 - One feature, one folder: `components/<feature>/` (for example `plans/`,
@@ -106,8 +122,9 @@ red and never as a loss.
   that never goes down and a store balance. What the student logs alone (the
   review at home) gives small activity points once a day: they count for the
   level and the store, never for a ranking or for stability (ADR 0002).
-- No luck: no mystery boxes, no wheels, no random XP. A gift shows its content
-  before it opens.
+- No luck: no mystery boxes, no wheels, no random XP. A level gift says what
+  it holds (extra XP, a title or a frame) before the student claims it, and
+  it is called a gift, never a box.
 - Cooperation first: the circle's goal before individual rankings. The weekly
   circle league is the only ranking: it shows the first three and the
   student's own place, never the bottom places. It runs on the commitment's

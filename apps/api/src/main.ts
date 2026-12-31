@@ -17,7 +17,7 @@ import helmet from "helmet";
 
 import { AppModule } from "./app.module";
 import { ERROR_CODES } from "./common/errors/error-codes";
-import { KNOWN_MESSAGES_AR, PROXY_NOT_SET_UP } from "./common/errors/error-messages";
+import { arabicMessage, PROXY_NOT_SET_UP } from "./common/errors/error-messages";
 import { GlobalExceptionFilter } from "./common/filters";
 import { databaseDetail, stackWithCauses } from "./common/utils/error-log";
 import {
@@ -103,7 +103,7 @@ async function bootstrap(): Promise<void> {
         statusCode: 503,
         code: ERROR_CODES.INTERNAL_ERROR,
         message: PROXY_NOT_SET_UP,
-        messageAr: KNOWN_MESSAGES_AR[PROXY_NOT_SET_UP],
+        messageAr: arabicMessage(PROXY_NOT_SET_UP, ERROR_CODES.INTERNAL_ERROR),
       });
     });
   }

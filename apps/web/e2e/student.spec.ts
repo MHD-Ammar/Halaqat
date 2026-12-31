@@ -46,19 +46,27 @@ test("a student signs in and sees their next lesson and review at home", async (
   await expect(page.getByText(ar.MemoryMap.juzTitle.replace("{juz}", "30"))).toBeHidden();
 
   // Review at home, inside today's card: pick pages (today's due review starts picked), once a day
-  await page.getByRole("button", { name: ar.HomeReview.open }).click();
-  const sheet = page.getByRole("dialog");
-  await expect(sheet.getByText(ar.HomeReview.title)).toBeVisible();
-  await sheet.getByRole("button", { name: ar.HomeReview.juz.replace("{juz}", "30"), exact: true }).click();
-  // Pin the chip by its page number: the "not picked yet" match moves on once it's picked
-  const pageNumber = (await sheet.locator('button[aria-pressed="false"]').first().textContent()) ?? "";
-  const chip = sheet.getByRole("button", { name: pageNumber, exact: true }).last();
-  await chip.click();
-  await expect(chip).toHaveAttribute("aria-pressed", "true");
-  await shot(page, "45-student-home-review");
-  await sheet.getByRole("button", { name: /^سجّل/ }).click();
-  await expect(page.getByText(/^راجعت اليوم .* في البيت$/)).toBeVisible();
-  await shot(page, "46-student-home-review-done");
+  // (a retry may find today's review already recorded by the first try)
+  const reviewedToday = page.getByText(/^راجعت اليوم .* في البيت$/);
+  // (waits for the card to show either state before choosing)
+  await expect(reviewedToday.or(page.getByRole("button", { name: ar.HomeReview.open }))).toBeVisible();
+  if (test.info().retry > 0 && (await reviewedToday.isVisible())) {
+    await expect(reviewedToday).toBeVisible();
+  } else {
+    await page.getByRole("button", { name: ar.HomeReview.open }).click();
+    const sheet = page.getByRole("dialog");
+    await expect(sheet.getByText(ar.HomeReview.title)).toBeVisible();
+    await sheet.getByRole("button", { name: ar.HomeReview.juz.replace("{juz}", "30"), exact: true }).click();
+    // Pin the chip by its page number: the "not picked yet" match moves on once it's picked
+    const pageNumber = (await sheet.locator('button[aria-pressed="false"]').first().textContent()) ?? "";
+    const chip = sheet.getByRole("button", { name: pageNumber, exact: true }).last();
+    await chip.click();
+    await expect(chip).toHaveAttribute("aria-pressed", "true");
+    await shot(page, "45-student-home-review");
+    await sheet.getByRole("button", { name: /^سجّل/ }).click();
+    await expect(page.getByText(/^راجعت اليوم .* في البيت$/)).toBeVisible();
+    await shot(page, "46-student-home-review-done");
+  }
 
   // The third card: the goal the whole circle works toward
   const goal = page.getByText(ar.CircleGoal.myTitle);
@@ -78,5 +86,27 @@ test("a student signs in and sees their next lesson and review at home", async (
   await expect(page.getByText(ar.StudentPortal.storeBalance).first()).toBeVisible();
   await expect(page.getByText(ar.Week.comebacks)).toBeVisible();
   await shot(page, "42-student-achievements");
+
+  // A level gift says what it holds before the student claims it (no surprise box)
+  const gifts = page.getByRole("heading", { name: ar.StudentPortal.levelGifts });
+  await gifts.scrollIntoViewIfNeeded();
+  const gift = page.getByTestId("level-gift").filter({ has: page.getByRole("button", { name: ar.StudentPortal.claimGift }) }).first();
+  const claim = gift.getByRole("button", { name: ar.StudentPortal.claimGift });
+  // (a retry may find the demo gift already claimed by the first try: its card still shows)
+  // (waits for the gifts to show before choosing)
+  const claimed = page.getByTestId("level-gift").getByText(ar.StudentPortal.giftClaimed).first();
+  await expect(claim.or(claimed).first()).toBeVisible();
+  if (test.info().retry > 0 && !(await claim.isVisible())) {
+    await expect(claimed).toBeVisible();
+  } else {
+    await expect(claim).toBeVisible();
+    // The demo gifts are extra XP: the card says how much before the claim
+    await expect(gift.getByText(/^\+\d+$/)).toBeVisible();
+    await expect(gift.getByText(/خبرة/)).toBeVisible();
+    await shot(page, "42b-student-level-gift");
+    await claim.click();
+    await expect(page.getByRole("dialog").getByText(ar.StudentPortal.congratulations)).toBeVisible();
+    await shot(page, "42c-student-level-gift-claimed");
+  }
   expect(problems).toEqual([]);
 });

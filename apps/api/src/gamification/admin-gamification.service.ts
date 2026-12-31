@@ -1,7 +1,8 @@
-import { SELLABLE_STORE_ITEM_TYPES, StoreItemType, clashesWithLevelTitle } from "@halaqat/types";
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { SELLABLE_STORE_ITEM_TYPES, STORE_FORM_MESSAGES, StoreItemType, xpInWesternDigits } from "@halaqat/types";
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { IsNull, Repository } from "typeorm";
+import { FindOptionsWhere, IsNull, ObjectLiteral, Repository } from "typeorm";
+import type { QueryDeepPartialEntity } from "typeorm/query-builder/QueryPartialEntity";
 
 import { refundToBalance } from "./award-xp";
 import { Achievement, AchievementCriteriaType } from "./entities/achievement.entity";
@@ -10,18 +11,32 @@ import { MilestoneReward, RewardType } from "./entities/milestone-reward.entity"
 import { SeasonalEvent } from "./entities/seasonal-event.entity";
 import { StoreItem } from "./entities/store-item.entity";
 import { StorePurchase } from "./entities/store-purchase.entity";
+import { assertGiftValue, assertNotLevelTitle, assertStoreValue, assertValueWithKind, trimmed } from "./reward-rules";
 import { Circle } from "../circles/entities/circle.entity";
 import { writableFields } from "../common/utils/writable-fields";
 import { Quest } from "../quests/entities/quest.entity";
 
 /**
- * A title reward (store item or milestone) must not reuse a level title: the
- * next level-up would treat it as a level title and replace it.
+ * Writes only the given fields of a mosque's row that is still there (a row
+ * deleted meanwhile is a 404), so changes saved meanwhile by someone else stay.
+ * Answers whether it wrote: false only when `stillHolds` no longer matches.
  */
-function assertNotLevelTitle(type: string | undefined, rewardValue: string | undefined) {
-  if ((type === StoreItemType.TITLE || type === RewardType.TITLE) && clashesWithLevelTitle(rewardValue)) {
-    throw new BadRequestException("This title is already a level title; choose another name");
-  }
+async function writeOnly<T extends ObjectLiteral & { id: string; mosqueId: string | null; deletedAt: Date | null }>(
+  repo: Repository<T>,
+  id: string,
+  mosqueId: string,
+  changes: QueryDeepPartialEntity<T>,
+  label: string,
+  /** More the row must still hold for the write (a value read before): false when it doesn't */
+  stillHolds?: FindOptionsWhere<T>,
+): Promise<boolean> {
+  if (Object.keys(changes).length === 0) return true;
+  const where = { id, mosqueId, deletedAt: IsNull() } as unknown as FindOptionsWhere<T>;
+  const result = await repo.update({ ...where, ...stillHolds }, changes);
+  if (result.affected !== 0) return true;
+  // (the row may be gone, a 404, or hold another value now)
+  if (!stillHolds || !(await repo.exists({ where }))) throw new NotFoundException(`${label} with ID ${id} not found`);
+  return false;
 }
 
 /** No new streak badge: the daily streak is gone (ADR 0002), so nobody could earn it. */
@@ -100,26 +115,37 @@ export class AdminGamificationService {
   }
 
   async createMilestone(mosqueId: string, data: Partial<MilestoneReward>) {
-    const milestone = this.milestoneRepo.create({ ...writableFields(data), mosqueId });
+    const milestone = trimmed(this.milestoneRepo.create({ ...writableFields(data), mosqueId }));
+    // A gift sent with no type is an extra-XP gift (the column's default), checked as saved
+    milestone.rewardType ??= RewardType.BONUS_XP;
     assertNotLevelTitle(milestone.rewardType, milestone.rewardValue);
-    return this.milestoneRepo.save(milestone);
+    assertGiftValue(milestone.rewardType, milestone.rewardValue);
+    return this.milestoneRepo.save(xpInWesternDigits(milestone.rewardType, milestone));
   }
 
   async updateMilestone(id: string, mosqueId: string, data: Partial<MilestoneReward>) {
     // Admins can only edit their own mosque's milestones, not platform defaults.
     const milestone = await this.milestoneRepo.findOne({ where: { id, mosqueId } });
     if (!milestone) throw new NotFoundException(`Milestone with ID ${id} not found`);
-    const before = `${milestone.rewardType}|${milestone.rewardValue}`;
-    Object.assign(milestone, writableFields(data));
+    // Compared trimmed, as it is saved: an older gift renamed alone is unchanged
+    const before = `${milestone.rewardType}|${milestone.rewardValue.trim()}`;
+    assertValueWithKind(data.rewardType, data.rewardValue);
+    const changes = trimmed(writableFields(data));
+    const after = { ...milestone, ...changes };
     // Only a changed reward is checked, so an older reward stays editable
-    if (`${milestone.rewardType}|${milestone.rewardValue}` !== before) {
-      assertNotLevelTitle(milestone.rewardType, milestone.rewardValue);
+    if (`${after.rewardType}|${after.rewardValue.trim()}` !== before) {
+      assertNotLevelTitle(after.rewardType, after.rewardValue);
+      assertGiftValue(after.rewardType, after.rewardValue);
     }
-    return this.milestoneRepo.save(milestone);
+    xpInWesternDigits(after.rewardType, changes);
+    // Only the sent fields are written, so another admin's change meanwhile stays
+    await writeOnly(this.milestoneRepo, id, mosqueId, changes, "Milestone");
+    return this.milestoneRepo.findOneOrFail({ where: { id, mosqueId } });
   }
 
   async deleteMilestone(id: string, mosqueId: string) {
-    const result = await this.milestoneRepo.softDelete({ id, mosqueId });
+    // (a gift already deleted is a 404, and keeps the time it was first deleted)
+    const result = await this.milestoneRepo.softDelete({ id, mosqueId, deletedAt: IsNull() });
     if (result.affected === 0) {
       throw new NotFoundException(`Milestone with ID ${id} not found`);
     }
@@ -168,33 +194,48 @@ export class AdminGamificationService {
   }
 
   async createStoreItem(mosqueId: string, data: Partial<StoreItem>) {
-    const item = this.storeItemRepo.create({ ...writableFields(data), mosqueId });
+    const item = trimmed(this.storeItemRepo.create({ ...writableFields(data), mosqueId }));
     assertNotLevelTitle(item.type, item.rewardValue);
-    return this.storeItemRepo.save(item);
+    assertStoreValue(item.type, item.rewardValue);
+    return this.storeItemRepo.save(xpInWesternDigits(item.type, item));
   }
 
-  async updateStoreItem(id: string, mosqueId: string, data: Partial<StoreItem>) {
+  async updateStoreItem(id: string, mosqueId: string, { stockWas, ...data }: Partial<StoreItem> & { stockWas?: number | null }) {
     const item = await this.storeItemRepo.findOne({ where: { id, mosqueId } });
     if (!item) throw new NotFoundException(`Store item with ID ${id} not found`);
-    const before = `${item.type}|${item.rewardValue}`;
-    Object.assign(item, writableFields(data));
-    // Only a changed reward is checked, so an older item stays editable
-    if (`${item.type}|${item.rewardValue}` !== before) assertNotLevelTitle(item.type, item.rewardValue);
-    return this.storeItemRepo.save(item);
+    const before = `${item.type}|${(item.rewardValue ?? "").trim()}`;
+    assertValueWithKind(data.type, data.rewardValue);
+    // A new stock says what it was read at, so it can't write over a purchase made meanwhile
+    if (data.stock !== undefined && stockWas === undefined) throw new BadRequestException(STORE_FORM_MESSAGES.stockWithRead);
+    const changes = trimmed(writableFields(data));
+    const after = { ...item, ...changes };
+    // Only a changed reward is checked (compared trimmed, as it is saved), so an older item stays editable
+    if (`${after.type}|${(after.rewardValue ?? "").trim()}` !== before) {
+      assertNotLevelTitle(after.type, after.rewardValue);
+      assertStoreValue(after.type, after.rewardValue);
+    }
+    xpInWesternDigits(after.type, changes);
+    // Only the sent fields are written, so a purchase meanwhile keeps its stock;
+    // a new stock is written only while the item holds the stock the admin read
+    const stockRead = changes.stock !== undefined ? { stock: stockWas === null || stockWas === undefined ? IsNull() : stockWas } : undefined;
+    const written = await writeOnly(this.storeItemRepo, id, mosqueId, changes, "Store item", stockRead);
+    if (!written) throw new ConflictException(STORE_FORM_MESSAGES.stockMoved);
+    return this.storeItemRepo.findOneOrFail({ where: { id, mosqueId } });
   }
 
   async deleteStoreItem(id: string, mosqueId: string) {
-    const result = await this.storeItemRepo.softDelete({ id, mosqueId });
+    // (an item already deleted is a 404, and keeps the time it was first deleted)
+    const result = await this.storeItemRepo.softDelete({ id, mosqueId, deletedAt: IsNull() });
     if (result.affected === 0) {
       throw new NotFoundException(`Store item with ID ${id} not found`);
     }
   }
 
-  async toggleStoreItem(id: string, mosqueId: string) {
-    const item = await this.storeItemRepo.findOne({ where: { id, mosqueId } });
-    if (!item) throw new NotFoundException(`Store item with ID ${id} not found`);
-    item.isActive = !item.isActive;
-    return this.storeItemRepo.save(item);
+  /** Puts an item on sale or takes it off, as the admin's switch says (not a flip of what the server holds) */
+  async setStoreItemActive(id: string, mosqueId: string, isActive: boolean) {
+    // (only this field is written, so a purchase meanwhile keeps its stock)
+    await writeOnly(this.storeItemRepo, id, mosqueId, { isActive }, "Store item");
+    return this.storeItemRepo.findOneOrFail({ where: { id, mosqueId } });
   }
 
   // --- Seasonal Events ---

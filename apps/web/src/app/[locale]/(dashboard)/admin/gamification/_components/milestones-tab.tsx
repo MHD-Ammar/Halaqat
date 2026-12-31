@@ -1,13 +1,14 @@
 "use client";
 
-import { clashesWithLevelTitle } from "@halaqat/types";
+import { clashesWithLevelTitle, LEVEL_GIFT_MAX_XP, levelGiftProblem, editStanding, REWARD_FIELD_LIMITS as LIMITS, changedFields, xpInWesternDigits } from "@halaqat/types";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus } from "lucide-react";
-import { useTranslations } from "next-intl";
-import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useLocale, useTranslations } from "next-intl";
+import { useRef, useState } from "react";
+import { useForm, type FieldErrors } from "react-hook-form";
 import * as z from "zod";
 
+import { RewardValueInput } from "@/components/gamification/reward-value-input";
 import { DataTable } from "@/components/shared/data-table";
 import { GenericDialog } from "@/components/shared/generic-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -35,33 +36,66 @@ import {
   useUpdateMilestone,
   useDeleteMilestone,
   type MilestoneReward,
-  type RewardType,
-} from "@/hooks/use-admin-gamification";
+  type RewardType, useRereadMilestones } from "@/hooks/use-admin-gamification";
+import { useAvatarFrames } from "@/hooks/use-avatar-frames";
 import { useToast } from "@/hooks/use-toast";
+import { getApiErrorMessage } from "@/lib/api-error";
+import { limitValues } from "@/lib/form-limits";
+import { offlineNow, rowNow, saveFailure, useSaveDialog } from "@/lib/form-save";
+import { numberBoxValue, numberFromBox, numberIssue } from "@/lib/number-box";
+import { localizedText, characterCount } from "@/lib/utils";
 
 import { ConfigRowActions } from "./config-row-actions";
+import { rewardProblemKey } from "./reward-problem";
 
 const REWARD_TYPES: RewardType[] = ["BONUS_XP", "AVATAR_FRAME", "TITLE"];
 
 const milestoneSchema = z.object({
-  targetLevel: z.number().min(1, "minOne"),
-  title: z.string().min(2, "required"),
+  targetLevel: z.number({ error: (issue) => numberIssue(issue, "minOne", "levelMax") }),
+  title: z.string(),
   rewardType: z.enum(["BONUS_XP", "AVATAR_FRAME", "TITLE"] as const),
-  rewardValue: z.string().min(1, "required"),
+  rewardValue: z.string(),
 });
 
 type MilestoneFormValues = z.infer<typeof milestoneSchema>;
 
+/** A gift's fields as the form holds them */
+// (an XP value in Western digits, as a save would store it, so an older one stored otherwise isn't taken for a change)
+const pick = (gift: MilestoneReward): MilestoneFormValues =>
+  xpInWesternDigits(gift.rewardType, {
+    targetLevel: gift.targetLevel,
+    title: gift.title,
+    rewardType: gift.rewardType as MilestoneFormValues["rewardType"],
+    rewardValue: gift.rewardValue,
+  });
+
+
+/**
+ * The checks the API holds a field to when it is set or changed; an older
+ * gift's field left as it was keeps its value (it isn't sent or checked)
+ */
+const CHECKS: { [K in "targetLevel" | "title" | "rewardValue"]: (value: MilestoneFormValues[K]) => string | null } = {
+  targetLevel: (level) => (!Number.isInteger(level) ? "wholeNumber" : level < 1 ? "minOne" : level > LIMITS.giftLevel ? "levelMax" : null),
+  title: (title) => (title.trim() === "" ? "required" : characterCount(title.trim()) > LIMITS.text ? "tooLong" : null),
+  rewardValue: (value) => (value.trim() === "" ? "required" : characterCount(value.trim()) > LIMITS.text ? "tooLong" : null),
+};
+
 export function MilestonesTab() {
   const t = useTranslations("GamificationHub.milestones");
+  const tErr = useTranslations("ApiErrors");
+  const tValidation = useTranslations("Validation");
+  const locale = useLocale();
+  const frameNames = useAvatarFrames();
   const { data: milestones = [], isLoading } = useAdminMilestones();
+  const rereadMilestones = useRereadMilestones();
   const createMilestone = useCreateMilestone();
   const updateMilestone = useUpdateMilestone();
   const deleteMilestone = useDeleteMilestone();
   const { toast } = useToast();
 
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingMilestone, setEditingMilestone] = useState<MilestoneReward | null>(null);
+  // The value typed for each kind in the open form, so a kind changed by mistake and back keeps it
+  const typedFor = useRef<Partial<Record<string, string>>>({});
 
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [milestoneToDelete, setMilestoneToDelete] = useState<string | null>(null);
@@ -75,8 +109,10 @@ export function MilestonesTab() {
       rewardValue: "",
     },
   });
+  const { isDialogOpen, showDialog, closeDialog } = useSaveDialog(form);
 
   const handleOpenCreate = () => {
+    typedFor.current = {};
     setEditingMilestone(null);
     form.reset({
       targetLevel: 2,
@@ -84,49 +120,149 @@ export function MilestonesTab() {
       rewardType: "BONUS_XP",
       rewardValue: "",
     });
-    setIsDialogOpen(true);
+    showDialog(true);
   };
 
   const handleOpenEdit = (milestone: MilestoneReward) => {
+    typedFor.current = {};
     setEditingMilestone(milestone);
-    form.reset({
-      targetLevel: milestone.targetLevel,
-      title: milestone.title,
-      rewardType: milestone.rewardType,
-      rewardValue: milestone.rewardValue,
-    });
-    setIsDialogOpen(true);
+    form.reset(pick(milestone));
+    showDialog(true);
   };
 
-  const onSubmit = async (values: MilestoneFormValues) => {
-    // A level-up would replace a title that reuses a level title's name
-    if (values.rewardType === "TITLE" && clashesWithLevelTitle(values.rewardValue)) {
-      form.setError("rewardValue", { message: t("levelTitleTaken") });
+  /**
+   * Every field's problem at once (the reward's, then each changed field's),
+   * so one save says all there is to fix
+   */
+  const fieldProblems = (values: MilestoneFormValues, changed: (keyof MilestoneFormValues)[]) => {
+  // A level-up would replace a title that reuses a level title's name
+  // Like the server, an older gift keeps its reward when only its name changes
+  const unchanged =
+    editingMilestone !== null &&
+    editingMilestone.rewardType === values.rewardType &&
+    editingMilestone.rewardValue.trim() === values.rewardValue.trim();
+  // Every field's problem is shown at once, so one save says all there is to fix
+  const problems = new Map<keyof MilestoneFormValues, string>();
+  if (!unchanged && values.rewardType === "TITLE" && clashesWithLevelTitle(values.rewardValue)) {
+    problems.set("rewardValue", t("levelTitleTaken"));
+  }
+  // A gift says what it holds, so its value must be one the app can show and give
+  const valueError = unchanged ? null : rewardProblemKey(levelGiftProblem(values.rewardType, values.rewardValue));
+  if (valueError && !problems.has("rewardValue")) problems.set("rewardValue", t(valueError, { max: String(LEVEL_GIFT_MAX_XP), frames: frameNames.list }));
+  for (const field of ["targetLevel", "title", "rewardValue"] as const) {
+    const problem = changed.includes(field) ? (CHECKS[field] as (value: unknown) => string | null)(values[field]) : null;
+    if (problem && !problems.has(field)) problems.set(field, tValidation(problem, limitValues));
+  }
+    return problems;
+  };
+
+  /** The fields changed since the form opened (every field of a new one) */
+  const changedSinceOpen = (values: MilestoneFormValues) => (editingMilestone ? changedFields(values, pick(editingMilestone)) : (Object.keys(values) as (keyof MilestoneFormValues)[]));
+
+  /** A save the schema stops (a number field) still shows the other fields' problems */
+  const onInvalid = (errors: FieldErrors<MilestoneFormValues>) => {
+    const values = form.getValues();
+    fieldProblems(values, changedSinceOpen(values)).forEach((message, field) => {
+      if (!errors[field]) form.setError(field, { message });
+    });
+  };
+
+  const onSubmit = async (typed: MilestoneFormValues) => {
+    // (as the server saves it: an XP value in Western digits, so comparing with the server's row is fair)
+    const values = xpInWesternDigits(typed.rewardType, { ...typed });
+    // An edit checks the gift as the server has it now, and sends only what
+    // changed, a value always with the kind it was written for
+    let changed = Object.keys(values) as (keyof MilestoneFormValues)[];
+    if (editingMilestone) {
+      const now = await rowNow(rereadMilestones, editingMilestone.id);
+      // (the server couldn't be read: nothing is saved, and the form stays as it is)
+      if (now.kind === "readFailed") {
+        toast({ title: t("toast.operationFailed"), description: getApiErrorMessage(now.error, tErr), variant: "destructive" });
+        return;
+      }
+      if (now.kind === "gone") {
+        closeDialog();
+        toast({ title: t("toast.deletedElsewhere"), variant: "destructive" });
+        return;
+      }
+      const standing = editStanding(values, pick(editingMilestone), pick(now.latest), [["rewardType", "rewardValue"]]);
+      // Changed elsewhere and nothing of this admin's to keep: the row as it is now
+      if (standing.state === "changedElsewhere" && standing.changed.length === 0) {
+        closeDialog();
+        toast({ title: t("toast.updatedElsewhere") });
+        return;
+      }
+      if (standing.state === "changedElsewhere") {
+        setEditingMilestone(now.latest);
+        form.reset(standing.merged);
+        standing.conflicts.forEach((field) => form.setError(field, { message: "changedElsewhere" }));
+        toast({ title: t("toast.changedMeanwhile") });
+        return;
+      }
+      changed = standing.changed;
+      if (changed.length === 0) {
+        closeDialog();
+        return;
+      }
+    }
+    const problems = fieldProblems(values, changed);
+    if (problems.size > 0) {
+      problems.forEach((message, field) => form.setError(field, { message }));
       return;
     }
+    const sentOffline = offlineNow();
     try {
       if (editingMilestone) {
-        await updateMilestone.mutateAsync({ id: editingMilestone.id, dto: values });
+        const dto = Object.fromEntries(changed.map((field) => [field, values[field]])) as Partial<MilestoneFormValues>;
+        await updateMilestone.mutateAsync({ id: editingMilestone.id, dto });
         toast({ title: t("toast.updated") });
       } else {
         await createMilestone.mutateAsync(values);
         toast({ title: t("toast.created") });
       }
-      setIsDialogOpen(false);
-    } catch {
-      toast({ title: t("toast.operationFailed"), variant: "destructive" });
+      closeDialog();
+    } catch (error) {
+      const failure = saveFailure(error, sentOffline);
+      if (failure === "gone" && editingMilestone) {
+        closeDialog();
+        toast({ title: t("toast.deletedElsewhere"), variant: "destructive" });
+        return;
+      }
+      // Not confirmed: it may have been saved, so the list is read again and the form keeps what
+      // was typed (the admin checks the list before saving again; an edit checks the row itself)
+      if (failure === "unknown") {
+        toast({ title: t("toast.noAnswer"), variant: "destructive" });
+        return;
+      }
+      toast({ title: t("toast.operationFailed"), description: getApiErrorMessage(error, tErr, { frames: frameNames.list }), variant: "destructive" });
     }
   };
 
   const handleDelete = async () => {
     if (!milestoneToDelete) return;
+    // (the confirmation closes on confirm, so a delete coming back leaves any other one opened meanwhile alone)
+    const id = milestoneToDelete;
+    const settle = () => setMilestoneToDelete((current) => (current === id ? null : current));
+    const sentOffline = offlineNow();
     try {
-      await deleteMilestone.mutateAsync(milestoneToDelete);
+      await deleteMilestone.mutateAsync(id);
       toast({ title: t("toast.deleted") });
-      setDeleteDialogOpen(false);
-      setMilestoneToDelete(null);
-    } catch {
-      toast({ title: t("toast.deleteFailed"), variant: "destructive" });
+      settle();
+    } catch (error) {
+      const failure = saveFailure(error, sentOffline);
+      // (already gone: deleted elsewhere)
+      if (failure === "gone") {
+        settle();
+        toast({ title: t("toast.alreadyDeleted") });
+        return;
+      }
+      // (not confirmed: the list, read again, shows whether it went)
+      if (failure === "unknown") {
+        settle();
+        toast({ title: t("toast.unknownOutcome"), variant: "destructive" });
+        return;
+      }
+      toast({ title: t("toast.deleteFailed"), description: getApiErrorMessage(error, tErr), variant: "destructive" });
     }
   };
 
@@ -141,18 +277,29 @@ export function MilestonesTab() {
     },
     {
       header: t("columns.title"),
-      accessorFn: (row: MilestoneReward) => row.title,
+      accessorFn: (row: MilestoneReward) => localizedText(locale, row.titleEn, row.title),
       className: "font-medium",
     },
     {
       header: t("columns.rewardType"),
       cell: (row: MilestoneReward) => (
-        <Badge variant="outline">{row.rewardType.replace("_", " ")}</Badge>
+        <Badge variant="outline">{t(`types.${row.rewardType}`)}</Badge>
       ),
     },
     {
       header: t("columns.value"),
-      accessorFn: (row: MilestoneReward) => row.rewardValue,
+      cell: (row: MilestoneReward) => (
+        <span className="flex items-center gap-2">
+          {/* A frame by its name, a number left to right, a title in the page's direction */}
+          {row.rewardType === "AVATAR_FRAME" ? (
+            <span>{frameNames.name(row.rewardValue)}</span>
+          ) : (
+            <span dir={row.rewardType === "TITLE" ? undefined : "ltr"}>{row.rewardValue}</span>
+          )}
+          {/* Set up before the rule: students see it as not ready until it's fixed */}
+          {levelGiftProblem(row.rewardType, row.rewardValue) && <Badge variant="destructive">{t("needsFixing")}</Badge>}
+        </span>
+      ),
     },
     {
       header: t("columns.actions"),
@@ -160,6 +307,7 @@ export function MilestonesTab() {
       cell: (row: MilestoneReward) => (
         <ConfigRowActions
           mosqueId={row.mosqueId}
+          name={localizedText(locale, row.titleEn, row.title)}
           onEdit={() => handleOpenEdit(row)}
           onDelete={() => {
             setMilestoneToDelete(row.id);
@@ -191,11 +339,11 @@ export function MilestonesTab() {
 
       <GenericDialog
         open={isDialogOpen}
-        onOpenChange={setIsDialogOpen}
+        onOpenChange={showDialog}
         title={editingMilestone ? t("editTitle") : t("createTitle")}
       >
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+          <form onSubmit={form.handleSubmit(onSubmit, onInvalid)} className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <FormField
                 control={form.control}
@@ -207,7 +355,8 @@ export function MilestonesTab() {
                       <Input 
                         type="number" 
                         {...field} 
-                        onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : 0)} 
+                        value={numberBoxValue(field.value)}
+                        onChange={(e) => field.onChange(numberFromBox(e.target))} 
                       />
                     </FormControl>
                     <FormMessage />
@@ -236,15 +385,29 @@ export function MilestonesTab() {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>{t("form.rewardType")}</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    {/* A new kind takes a new value: the old one (a frame, a number) means something else now */}
+                    <Select
+                      onValueChange={(kind) => {
+                        // What was typed for the kind left is kept for a way back
+                        typedFor.current[field.value] = form.getValues("rewardValue");
+                        field.onChange(kind);
+                        // Back to a kind: what was typed for it, or its saved value
+                        form.setValue(
+                          "rewardValue",
+                          typedFor.current[kind] ?? (editingMilestone && editingMilestone.rewardType === kind ? editingMilestone.rewardValue : ""),
+                        );
+                        form.clearErrors("rewardValue");
+                      }}
+                      value={field.value}
+                    >
                       <FormControl>
                         <SelectTrigger>
                           <SelectValue placeholder={t("form.selectType")} />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {REWARD_TYPES.map((t) => (
-                          <SelectItem key={t} value={t}>{t.replace("_", " ")}</SelectItem>
+                        {REWARD_TYPES.map((type) => (
+                          <SelectItem key={type} value={type}>{t(`types.${type}`)}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
@@ -259,7 +422,16 @@ export function MilestonesTab() {
                   <FormItem>
                     <FormLabel>{t("form.rewardValue")}</FormLabel>
                     <FormControl>
-                      <Input placeholder={t("form.valuePlaceholder")} {...field} />
+                      <RewardValueInput
+                        isFrame={form.watch("rewardType") === "AVATAR_FRAME"}
+                        ref={field.ref}
+                        name={field.name}
+                        value={field.value ?? ""}
+                        onChange={field.onChange}
+                        onBlur={field.onBlur}
+                        placeholder={t("form.valuePlaceholder")}
+                        framePlaceholder={t("form.framePlaceholder")}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -268,10 +440,10 @@ export function MilestonesTab() {
             </div>
 
             <div className="flex justify-end gap-2 pt-4">
-              <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
+              <Button type="button" variant="outline" onClick={() => showDialog(false)} disabled={form.formState.isSubmitting}>
                 {t("form.cancel")}
               </Button>
-              <Button type="submit" disabled={createMilestone.isPending || updateMilestone.isPending}>
+              <Button type="submit" disabled={form.formState.isSubmitting || createMilestone.isPending || updateMilestone.isPending}>
                 {editingMilestone ? t("form.save") : t("form.create")}
               </Button>
             </div>

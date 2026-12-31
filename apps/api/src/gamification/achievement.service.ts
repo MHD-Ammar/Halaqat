@@ -307,6 +307,23 @@ export class AchievementService implements BeforeApplicationShutdown {
     return 0;
   }
 
+  /**
+   * The badges an XP gain outside a quest reached (a review at home, an XP
+   * boost), checked after that gain is saved: a failed check is logged and
+   * gives none, so the gain itself still answers as saved. The
+   * real-achievement badges wait for a teacher's record, as after a quest.
+   */
+  async badgesAfterXp(studentId: string): Promise<Achievement[]> {
+    try {
+      return await this.achievementRepo.manager.transaction((manager) => this.evaluateAchievements(studentId, manager));
+    } catch (error) {
+      if (!this.closedUnder(error)) {
+        this.logger.error(`Checking badges after XP failed for ${studentId}${databaseDetail(error)}`, stackWithCauses(error));
+      }
+      return [];
+    }
+  }
+
   async getStudentAchievements(studentId: string) {
     // A real achievement may have come since (a juz held, a week kept): unlock it
     // first, sharing what it reads with the progress below

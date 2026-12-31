@@ -13,6 +13,7 @@ import { homeReviewPagesProblem } from "./home-review-rules";
 import { mosqueToday } from "../common/utils/mosque-day";
 import { isUniqueViolation } from "../common/utils/unique-violation";
 import { awardXp } from "../gamification/award-xp";
+import { StudentMilestone } from "../gamification/entities/student-milestone.entity";
 import { PageMemory } from "../memory/entities/page-memory.entity";
 
 export interface HomeReviewToday {
@@ -29,6 +30,8 @@ export interface HomeReviewRecorded extends HomeReviewToday {
   /** The level and everything earned after the points, for the level-up window */
   currentLevel: number;
   earnedXp: number;
+  /** The level gifts these points reached, for the window to say a gift waits */
+  unlockedMilestones: StudentMilestone[];
 }
 
 @Injectable()
@@ -71,6 +74,7 @@ export class HomeReviewService {
         levelUp: award.levelUp,
         currentLevel: award.currentLevel,
         earnedXp: award.earnedXp,
+        unlockedMilestones: award.unlockedMilestones,
       };
     } catch (error) {
       if (isUniqueViolation(error, "home_review")) throw new ConflictException("You already marked today's review");

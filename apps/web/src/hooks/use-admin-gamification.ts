@@ -2,6 +2,7 @@ import { QuestCategory, QuestFrequency } from "@halaqat/types";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/lib/api";
+import { FORM_REQUEST_TIMEOUT, readNow, SEND_EVEN_OFFLINE } from "@/lib/form-requests";
 
 // --- Types ---
 
@@ -37,6 +38,8 @@ export interface MilestoneReward {
   id: string;
   targetLevel: number;
   title: string;
+  /** The English name, where the gift has one (the platform's do) */
+  titleEn?: string | null;
   rewardType: RewardType;
   rewardValue: string;
   mosqueId: string | null;
@@ -237,25 +240,31 @@ export function useDeleteQuest() {
 // Milestones Hooks
 // ============================================================================
 
+const readMilestones = async (timeout?: number) => {
+  const { data } = await api.get<MilestoneReward[]>("/gamification/admin/milestones", { timeout });
+  return data;
+};
+
 export function useAdminMilestones() {
-  return useQuery({
-    queryKey: adminGamificationKeys.milestones(),
-    queryFn: async () => {
-      const { data } = await api.get<MilestoneReward[]>("/gamification/admin/milestones");
-      return data;
-    },
-  });
+  return useQuery({ queryKey: adminGamificationKeys.milestones(), queryFn: () => readMilestones() });
+}
+
+/** Reads the gifts again right now, for the form about to save */
+export function useRereadMilestones() {
+  const queryClient = useQueryClient();
+  return () => readNow(queryClient, adminGamificationKeys.milestones(), () => readMilestones(FORM_REQUEST_TIMEOUT));
 }
 
 export function useCreateMilestone() {
   const queryClient = useQueryClient();
   return useMutation({
+    ...SEND_EVEN_OFFLINE,
     mutationFn: async (dto: Partial<MilestoneReward>) => {
       const { data } = await api.post<MilestoneReward>("/gamification/admin/milestones", dto);
       return data;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: adminGamificationKeys.milestones() });
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: adminGamificationKeys.milestones() });
     },
   });
 }
@@ -263,12 +272,18 @@ export function useCreateMilestone() {
 export function useUpdateMilestone() {
   const queryClient = useQueryClient();
   return useMutation({
+    ...SEND_EVEN_OFFLINE,
     mutationFn: async ({ id, dto }: { id: string; dto: Partial<MilestoneReward> }) => {
       const { data } = await api.put<MilestoneReward>(`/gamification/admin/milestones/${id}`, dto);
       return data;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: adminGamificationKeys.milestones() });
+    // The saved row goes in the list at once, so a form opened again right away starts from it
+    onSuccess: (gift) => {
+      queryClient.setQueryData<MilestoneReward[]>(adminGamificationKeys.milestones(), (gifts) => gifts?.map((one) => (one.id === gift.id ? gift : one)));
+    },
+    // (read again either way: a gift deleted elsewhere leaves the list)
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: adminGamificationKeys.milestones() });
     },
   });
 }
@@ -276,11 +291,13 @@ export function useUpdateMilestone() {
 export function useDeleteMilestone() {
   const queryClient = useQueryClient();
   return useMutation({
+    ...SEND_EVEN_OFFLINE,
     mutationFn: async (id: string) => {
       await api.delete(`/gamification/admin/milestones/${id}`);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: adminGamificationKeys.milestones() });
+    // (read again either way: a gift already deleted elsewhere leaves the list)
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: adminGamificationKeys.milestones() });
     },
   });
 }

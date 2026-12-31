@@ -1,6 +1,11 @@
+import { REWARD_FIELD_LIMITS as LIMITS } from "@halaqat/types";
 import { expect, test } from "@playwright/test";
 
-import { ar, en, DEMO_STUDENT_ID, RUN, shot, staffLogin, watchForErrors } from "./helpers";
+
+import { API, apiToken, ar, en, DEMO_STUDENT_ID, RUN, shot, staffLogin, watchForErrors } from "./helpers";
+
+/** A store item the seed adds to the demo mosque, on sale (found by its name) */
+const SEEDED_ITEM_NAME = "لقب العالم";
 
 test.describe("admin", () => {
   test("imports a class list pasted from Excel and gets login cards", async ({ page }) => {
@@ -47,6 +52,83 @@ test.describe("admin", () => {
     await page.getByRole("button", { name: ar.Common.save }).click();
     await expect(page.getByText(ar.Plan.saved).first()).toBeVisible();
     expect(problems).toEqual([]);
+  });
+
+  test.describe("the gift and store forms", () => {
+    const giftName = `هدية المتصفح ${RUN}`;
+
+    // Puts the demo data back even after a timeout, so a retry or a later run starts the same
+    test.afterEach(async ({ request }) => {
+      // (one more try at signing in, so a passing hiccup doesn't leave the data changed)
+      const token = await apiToken(request, "admin@halaqat.test").catch(() => apiToken(request, "admin@halaqat.test"));
+      const auth = { headers: { authorization: `Bearer ${token}` } };
+      // (every step runs; each is checked softly, so one failure doesn't leave the rest)
+      const items: unknown = await (await request.get(`${API}/gamification/admin/store-items`, auth)).json().catch(() => null);
+      const seeded = Array.isArray(items) ? (items as { id: string; nameAr: string }[]).find((one) => one.nameAr === SEEDED_ITEM_NAME) : undefined;
+      expect.soft(seeded, "the seeded item is found for the cleanup").toBeTruthy();
+      if (seeded) {
+        const back = await request.put(`${API}/gamification/admin/store-items/${seeded.id}/active`, { ...auth, data: { isActive: true } });
+        expect.soft(back.ok(), "the seeded item is back on sale").toBeTruthy();
+      }
+      const list = await request.get(`${API}/gamification/admin/milestones`, auth);
+      const gifts: unknown = list.ok() ? await list.json() : null;
+      expect.soft(Array.isArray(gifts), "the gifts are read as a list for the cleanup").toBeTruthy();
+      const added = Array.isArray(gifts) ? (gifts as { id: string; title: string }[]).filter((one) => one.title === giftName) : [];
+      for (const one of added) {
+        expect.soft((await request.delete(`${API}/gamification/admin/milestones/${one.id}`, auth)).ok(), "the added gift is removed").toBeTruthy();
+      }
+    });
+
+    test("sets up a level gift and a store item, and the forms name their limits", async ({ page }) => {
+      const problems = watchForErrors(page);
+      const g = ar.GamificationHub;
+      await staffLogin(page, "admin@halaqat.test");
+      await page.goto("/ar/admin/gamification");
+      // A gift past the highest level says the limit; a frame gift picks a frame by name
+      await page.getByRole("tab", { name: g.tabs.milestones }).click();
+      await page.getByRole("button", { name: g.milestones.createBtn }).click();
+      const gift = page.getByRole("dialog");
+      await gift.getByLabel(g.milestones.form.targetLevel).fill(String(LIMITS.giftLevel + 1));
+      await gift.getByLabel(g.milestones.form.title).fill(giftName);
+      await gift.getByLabel(g.milestones.form.rewardType).click();
+      await page.getByRole("option", { name: g.milestones.types.AVATAR_FRAME }).click();
+      await gift.getByLabel(g.milestones.form.rewardValue).click();
+      await page.getByRole("option", { name: ar.AvatarFrames.gold }).click();
+      await gift.getByRole("button", { name: g.milestones.form.create }).click();
+      await expect(gift.getByText(ar.Validation.levelMax.replace("{level}", String(LIMITS.giftLevel)))).toBeVisible();
+      await shot(page, "16-admin-gift-form-limit");
+      await gift.getByLabel(g.milestones.form.targetLevel).fill(String(Math.min(95, LIMITS.giftLevel)));
+      await gift.getByRole("button", { name: g.milestones.form.create }).click();
+      await expect(page.getByText(g.milestones.toast.created).first()).toBeVisible();
+      await expect(page.getByRole("cell", { name: giftName }).first()).toBeVisible();
+      await shot(page, "16b-admin-gift-added");
+      // A store name too short says how long a name is
+      await page.getByRole("tab", { name: g.tabs.store }).click();
+      await page.getByRole("button", { name: g.store.createBtn }).click();
+      const item = page.getByRole("dialog");
+      await item.getByLabel(g.store.form.nameAr).fill("ق".repeat(LIMITS.itemNameMin - 1));
+      await item.getByLabel(g.store.form.nameEn).fill("Pen");
+      await item.getByRole("button", { name: g.store.form.create }).click();
+      const nameLength = ar.Validation.nameLength.replace("{min}", String(LIMITS.itemNameMin)).replace("{text}", String(LIMITS.text));
+      await expect(item.getByText(nameLength)).toBeVisible();
+      await shot(page, "17-admin-store-form-limit");
+      await item.getByRole("button", { name: g.store.form.cancel }).click();
+      await expect(item).toBeHidden();
+      // The on-sale switch of a seeded item sets what it shows (each change waits for the server)
+      const onSale = page.getByRole("switch", { name: g.store.rowActions.onSale.replace("{name}", SEEDED_ITEM_NAME) });
+      // (any answer is taken, so a refusal fails here with its reason rather than a timeout)
+      const tap = async () => {
+        const [response] = await Promise.all([page.waitForResponse((answer) => /\/store-items\/[^/]+\/active$/.test(answer.url()) && answer.request().method() === "PUT"), onSale.click()]);
+        expect(response.ok(), await response.text()).toBeTruthy();
+      };
+      await expect(onSale).toBeChecked();
+      await tap();
+      await expect(onSale).not.toBeChecked();
+      await shot(page, "17b-admin-store-switch");
+      await tap();
+      await expect(onSale).toBeChecked();
+      expect(problems).toEqual([]);
+    });
   });
 
   test("approves the mosque that signed up from the web", async ({ page }) => {

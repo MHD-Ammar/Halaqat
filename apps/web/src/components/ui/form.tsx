@@ -14,6 +14,7 @@ import {
 } from "react-hook-form"
 
 import { Label } from "@/components/ui/label"
+import { limitValues } from "@/lib/form-limits"
 import { cn } from "@/lib/utils"
 
 const Form = FormProvider
@@ -153,7 +154,8 @@ function useValidationMessage() {
   const tv = useTranslations("Validation")
   return (message: string | undefined) => {
     if (!message) return tv("invalid")
-    return tv.has(message) ? tv(message) : message
+    // (a message that names a limit gets it from the shared rule)
+    return tv.has(message) ? tv(message, limitValues) : message
   }
 }
 

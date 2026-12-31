@@ -15,6 +15,7 @@
 
 import { STATUS_CODES } from "http";
 
+import { failedCheckMessages } from "@halaqat/types";
 import {
   ArgumentsHost,
   Catch,
@@ -75,6 +76,7 @@ function queryOf(exception: QueryFailedError): string {
 
 const INTERNAL_MESSAGE = "An unexpected error occurred";
 
+
 @Catch()
 export class GlobalExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(GlobalExceptionFilter.name);
@@ -88,7 +90,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     const mapped = this.map(exception);
     const body: ErrorResponse = {
       ...mapped,
-      messageAr: arabicMessage(mapped.message, mapped.code),
+      messageAr: arabicMessage(mapped.message, mapped.code, failedCheckMessages(mapped.code, mapped.details)),
       requestId,
       timestamp: new Date().toISOString(),
       path: request.url,
@@ -161,8 +163,10 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       if (Array.isArray(obj.message)) {
         // class-validator messages from the ValidationPipe
         code = ERROR_CODES.VALIDATION_FAILED;
-        details = details ?? obj.message;
-        message = (obj.message as unknown[]).join(", ");
+        // (once each: one field's checks may share a message, and the joined text is what gets its Arabic line)
+        const checks = [...new Set(obj.message as unknown[])];
+        details = details ?? checks;
+        message = checks.join(", ");
       } else if (typeof obj.message === "string") {
         message = obj.message;
       }

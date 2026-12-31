@@ -5,6 +5,8 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { refreshAfterXp } from "@/hooks/refresh-after-xp";
+import { type Achievement } from "@/hooks/use-student-achievements";
 import { api } from "@/lib/api";
 
 export interface HomeReviewToday {
@@ -21,6 +23,10 @@ export interface HomeReviewRecorded extends HomeReviewToday {
   /** The level and everything earned after the points */
   currentLevel: number;
   earnedXp: number;
+  /** The level gifts these points reached */
+  unlockedMilestones: unknown[];
+  /** The badges these points reached */
+  newAchievements: Achievement[];
 }
 
 const HOME_REVIEW_KEY = ["student-portal", "home-review"];
@@ -42,9 +48,8 @@ export function useRecordHomeReview() {
       (await api.post<HomeReviewRecorded>("/student-portal/home-review", { pages })).data,
     onSuccess: (data) => {
       queryClient.setQueryData<HomeReviewToday>(HOME_REVIEW_KEY, { today: data.today, pages: data.pages, xp: data.xp });
-      // The points show in the level and the balance
-      queryClient.invalidateQueries({ queryKey: ["user", "profile"] });
-      queryClient.invalidateQueries({ queryKey: ["student-portal-dashboard"] });
+      // The points show in the level and the balance, and can bring gifts and badges
+      refreshAfterXp(queryClient);
     },
     // Marked already (another device, or an old screen): show what is saved
     onError: () => queryClient.invalidateQueries({ queryKey: HOME_REVIEW_KEY }),

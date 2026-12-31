@@ -1,6 +1,7 @@
-import { RECALL_AIM } from "@halaqat/types";
+import { LEVEL_GIFT_MAX_XP, LEVEL_GIFT_MESSAGES, MILESTONE_FORM_MESSAGES, RECALL_AIM, REWARD_FIELD_LIMITS as LIMITS, STORE_FORM_MESSAGES } from "@halaqat/types";
 
 import { ERROR_CODES, ErrorCode } from "./error-codes";
+
 
 /** Arabic message for each code, used when a message has no exact translation. */
 export const ERROR_MESSAGES_AR: Record<ErrorCode, string> = {
@@ -79,10 +80,32 @@ export const KNOWN_MESSAGES_AR: Readonly<Record<string, string>> = {
   "This account is not linked to a mosque": "هذا الحساب غير مرتبط بجامع",
   "Student is not in this session's circle": "الطالب ليس من طلاب حلقة هذه الجلسة",
   "System rules cannot be deleted": "لا يمكن حذف قواعد النظام",
-  "Password must be at least 6 characters": "كلمة المرور يجب أن تكون ٦ أحرف على الأقل",
+  "Password must be at least 6 characters": "كلمة المرور يجب أن تكون 6 أحرف على الأقل",
   "No circle assigned to you": "لا توجد حلقة مسندة إليك",
-  "Milestone not found or not unlocked yet": "هذه المرحلة غير موجودة أو لم تُفتح بعد",
-  "Milestone already claimed": "استلمت مكافأة هذه المرحلة مسبقاً",
+  "Milestone not found or not unlocked yet": "هذه الهدية غير موجودة أو لم تبلغ مستواها بعد",
+  "Milestone already claimed": "استُلمت هذه الهدية من قبل",
+  [LEVEL_GIFT_MESSAGES.xp]: `النقاط الإضافية تحتاج عدداً صحيحاً من 1 إلى ${LEVEL_GIFT_MAX_XP}`,
+  [LEVEL_GIFT_MESSAGES.title]: "اللقب يحتاج نصه",
+  [LEVEL_GIFT_MESSAGES.type]: "اختر ما تعطيه الهدية: نقاط أو إطاراً أو لقباً",
+  [STORE_FORM_MESSAGES.name]: `الغرض يحتاج اسماً بالإنجليزية من ${LIMITS.itemNameMin} إلى ${LIMITS.text} حرفاً`,
+  [STORE_FORM_MESSAGES.nameAr]: `الغرض يحتاج اسماً بالعربية من ${LIMITS.itemNameMin} إلى ${LIMITS.text} حرفاً`,
+  [STORE_FORM_MESSAGES.icon]: `الغرض يحتاج أيقونة لا تزيد على ${LIMITS.icon} حرفاً`,
+  [STORE_FORM_MESSAGES.number]: "السعر والكمية والحد والمستوى أعداد صحيحة ضمن ما يقبله التطبيق (من 0 فأكثر، وأدنى مستوى هو 1)",
+  [STORE_FORM_MESSAGES.active]: "حدّد هل الغرض معروض للبيع",
+  [STORE_FORM_MESSAGES.kind]: "اختر نوع الغرض",
+  [STORE_FORM_MESSAGES.value]: `ما يعطيه الغرض نص من 1 إلى ${LIMITS.text} حرفاً`,
+  [STORE_FORM_MESSAGES.description]: "الوصف يكون نصاً",
+  [STORE_FORM_MESSAGES.stockWithRead]: "الكمية الجديدة تُرسل مع الكمية التي قُرئت قبلها",
+  [STORE_FORM_MESSAGES.stockMoved]: "تغيّرت الكمية أثناء الحفظ (شراء أو تزويد)؛ راجع الرقم ثم احفظ من جديد",
+  [MILESTONE_FORM_MESSAGES.level]: `مستوى الهدية عدد صحيح من 1 إلى ${LIMITS.giftLevel}`,
+  [MILESTONE_FORM_MESSAGES.title]: `الهدية تحتاج اسماً من 1 إلى ${LIMITS.text} حرفاً`,
+  [MILESTONE_FORM_MESSAGES.value]: `ما تعطيه الهدية نص لا يزيد على ${LIMITS.text} حرفاً`,
+  [MILESTONE_FORM_MESSAGES.valueMissing]: "الهدية تحتاج ما تعطيه",
+  [LEVEL_GIFT_MESSAGES.valueWithKind]: "اكتب قيمة المكافأة الجديدة مع نوعها الجديد",
+  [LEVEL_GIFT_MESSAGES.kindWithValue]: "أرسل نوع المكافأة مع قيمتها",
+  // (the screens name the frames; the app shows its own list with this message)
+  [LEVEL_GIFT_MESSAGES.frame]: "الإطار يحتاج أحد إطارات التطبيق",
+  [LEVEL_GIFT_MESSAGES.misconfigured]: "هذه المكافأة لم تُضبط كما يجب، تواصل مع إدارة المسجد",
   "Exam has already been completed": "تم إنهاء هذا الاختبار مسبقاً",
   "An exam needs at least one question from the part being tested": "يحتاج الاختبار إلى سؤال واحد على الأقل من الجزء المختبَر",
   "Questions on the part being tested must be from that part": "أسئلة الجزء المختبَر يجب أن تكون منه",
@@ -93,7 +116,7 @@ export const KNOWN_MESSAGES_AR: Readonly<Record<string, string>> = {
   "A mistake must be on one of the question's pages": "يجب أن يكون الخطأ في إحدى صفحات السؤال",
   "Mistakes on words need the question's pages": "أخطاء الكلمات تحتاج صفحات السؤال",
   "Mistakes marked in an exam stay with the exam": "الأخطاء المسجّلة في اختبار تبقى مع الاختبار",
-  "juz must be between 1 and 30": "رقم الجزء يجب أن يكون بين ١ و٣٠",
+  "juz must be between 1 and 30": "رقم الجزء يجب أن يكون بين 1 و30",
   "A mistake's word doesn't match its surah, ayah and position": "موضع الكلمة لا يطابق السورة والآية والترتيب",
   "A word can have one mistake in an exam": "للكلمة خطأ واحد في الاختبار",
   "Email already registered": "البريد الإلكتروني مسجّل مسبقاً",
@@ -142,6 +165,22 @@ export const KNOWN_MESSAGES_AR: Readonly<Record<string, string>> = {
   "endDate must be a date like 2027-01-09": "اختر تاريخ آخر يوم راحة",
 };
 
-export function arabicMessage(message: string, code: ErrorCode): string {
-  return KNOWN_MESSAGES_AR[message] ?? ERROR_MESSAGES_AR[code];
+/** An Arabic line as a sentence, ending with a full stop, as the app's own lines do */
+export function asSentence(line: string): string {
+  return /[.!؟?]$/.test(line) ? line : `${line}.`;
+}
+
+/**
+ * The Arabic message for an error, always as whole sentences: the message's
+ * own line when known; when several checks failed, each known check's line
+ * and the kind's sentence once for those that have none; else the kind's sentence.
+ */
+export function arabicMessage(message: string, code: ErrorCode, parts?: readonly string[]): string {
+  const whole = KNOWN_MESSAGES_AR[message];
+  if (whole) return asSentence(whole);
+  const lines = (parts ?? []).map((part) => KNOWN_MESSAGES_AR[part]);
+  const known = lines.filter((line): line is string => Boolean(line));
+  if (known.length === 0) return asSentence(ERROR_MESSAGES_AR[code]);
+  const sentences = known.length === lines.length ? known : [...known, ERROR_MESSAGES_AR[code]];
+  return sentences.map(asSentence).join(" ");
 }

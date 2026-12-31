@@ -19,8 +19,8 @@ import { Link } from "@/i18n/routing";
 
 import { CircleLiveFeed } from "./CircleLiveFeed";
 import { EventBanner } from "./EventBanner";
+import { LevelGifts } from "./LevelGifts";
 import { RecentRecitations } from "./RecentRecitations";
-import { RewardChests } from "./RewardChests";
 import { StudentAvatarCard } from "./StudentAvatarCard";
 import { XpProgressBar } from "./XpProgressBar";
 
@@ -78,7 +78,7 @@ export function MyProgress() {
       </div>
 
       <CircleBadges />
-      <RewardChests />
+      <LevelGifts />
       <RecentRecitations recitations={dashboard.recentRecitations} />
       <CircleLiveFeed />
     </div>

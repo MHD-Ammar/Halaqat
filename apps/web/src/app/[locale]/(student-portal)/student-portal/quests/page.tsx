@@ -4,66 +4,66 @@ import { motion } from "framer-motion";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { AchievementUnlockedModal } from "@/components/achievement-unlocked-modal";
-import { LevelUpModal } from "@/components/level-up-modal";
+import { useRewardWindows } from "@/components/gamification/reward-windows";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { type Achievement } from "@/hooks/use-student-achievements";
 import { QuestWithCompletion, useCompleteQuest, useStudentQuests } from "@/hooks/use-student-quests";
 import { useToast } from "@/hooks/use-toast";
+import { getApiErrorMessage } from "@/lib/api-error";
 
-import { QuestCard } from "../_components/QuestCard";
+import { QuestCard, type QuestCompletion, type QuestRewards } from "../_components/QuestCard";
 
 export default function QuestsPage() {
   const t = useTranslations();
+  const tErr = useTranslations("ApiErrors");
   const { toast } = useToast();
   const { data: groupedQuests, isLoading: isQuestsLoading } = useStudentQuests();
   const completeQuestMutation = useCompleteQuest();
 
 
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showLevelUp, setShowLevelUp] = useState(false);
-  const [levelUpData, setLevelUpData] = useState({
-    newLevel: 0,
-    earnedXp: 0,
-    newEarnedXp: 0,
-  });
-  const [showAchievements, setShowAchievements] = useState(false);
-  const [unlockedAchievements, setUnlockedAchievements] = useState<Achievement[]>([]);
+  const rewardWindows = useRewardWindows();
 
-  const handleCompleteQuest = async (questId: string) => {
-    if (isSubmitting || completeQuestMutation.isPending) return;
+  /**
+   * Shows what a finished quest gave: the XP in a toast, then the new level
+   * and the new badges in windows that wait their turn. Says whether a window
+   * will show.
+   */
+  const showRewards = (rewards: QuestRewards): boolean => {
+    toast({
+      title: t("Quests.submissionSuccess"),
+      description: t("Quests.earnedXpDescription", { xp: rewards.earnedXp }),
+    });
+    return rewardWindows.show(rewards);
+  };
+
+  const handleCompleteQuest = async (questId: string): Promise<QuestCompletion> => {
+    if (isSubmitting || completeQuestMutation.isPending) return "busy";
     setIsSubmitting(true);
 
     try {
       const result = await completeQuestMutation.mutateAsync(questId);
-
-      toast({
-        title: t("Quests.submissionSuccess"),
-        description: t("Quests.earnedXpDescription", { xp: result.earnedXp }),
+      const celebrated = showRewards({
+        earnedXp: result.earnedXp,
+        levelUp: result.levelUp
+          ? {
+              newLevel: result.newLevel,
+              earnedXp: result.earnedXp,
+              newEarnedXp: result.newEarnedXp,
+              unlockedMilestones: result.unlockedMilestones ?? [],
+            }
+          : undefined,
+        newAchievements: (result.newAchievements as Achievement[] | undefined) ?? [],
       });
-
-      if (result.levelUp) {
-        setLevelUpData({
-          newLevel: result.newLevel,
-          earnedXp: result.earnedXp,
-          newEarnedXp: result.newEarnedXp,
-        });
-        setShowLevelUp(true);
-      }
-
-      if (result.newAchievements && result.newAchievements.length > 0) {
-        setUnlockedAchievements(result.newAchievements as Achievement[]);
-        setShowAchievements(true);
-      }
+      return celebrated ? "celebrated" : "done";
     } catch (error: unknown) {
-      const axiosError = error as { response?: { data?: { message?: string } } };
-      const message = axiosError?.response?.data?.message || t("Common.error");
       toast({
         title: t("Common.error"),
-        description: message,
+        description: getApiErrorMessage(error, tErr),
         variant: "destructive",
       });
+      return "failed";
     } finally {
       setIsSubmitting(false);
     }
@@ -131,6 +131,7 @@ export default function QuestsPage() {
             <QuestList 
               quests={tabData.daily} 
               onComplete={handleCompleteQuest} 
+              onRewards={showRewards}
               isSubmitting={isSubmitting || completeQuestMutation.isPending} 
             />
           </TabsContent>
@@ -139,6 +140,7 @@ export default function QuestsPage() {
             <QuestList 
                quests={tabData.halqah} 
                onComplete={handleCompleteQuest} 
+               onRewards={showRewards}
                isSubmitting={isSubmitting || completeQuestMutation.isPending} 
              />
           </TabsContent>
@@ -147,26 +149,12 @@ export default function QuestsPage() {
             <QuestList 
                quests={tabData.extra} 
                onComplete={handleCompleteQuest} 
+               onRewards={showRewards}
                isSubmitting={isSubmitting || completeQuestMutation.isPending} 
              />
           </TabsContent>
         </Tabs>
 
-        {/* Level Up Modal */}
-        <LevelUpModal
-          isOpen={showLevelUp}
-          newLevel={levelUpData.newLevel}
-          earnedXp={levelUpData.earnedXp}
-          newEarnedXp={levelUpData.newEarnedXp}
-          onClose={() => setShowLevelUp(false)}
-        />
-
-        {/* Achievement Unlocked Modal */}
-        <AchievementUnlockedModal
-          isOpen={showAchievements}
-          achievements={unlockedAchievements}
-          onClose={() => setShowAchievements(false)}
-        />
       </motion.div>
     </div>
   );
@@ -177,10 +165,12 @@ function QuestList({
   quests, 
   onComplete, 
   isSubmitting,
+  onRewards,
 }: { 
   quests: QuestWithCompletion[], 
-  onComplete: (id: string) => Promise<void>,
+  onComplete: (id: string) => Promise<QuestCompletion>,
   isSubmitting: boolean,
+  onRewards: (rewards: QuestRewards) => boolean,
 }) {
   const t = useTranslations();
   
@@ -231,6 +221,7 @@ function QuestList({
             quest={quest} 
             onComplete={onComplete} 
             isSubmitting={isSubmitting} 
+            onRewards={onRewards}
           />
         </motion.div>
       ))}

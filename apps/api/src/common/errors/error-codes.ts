@@ -1,3 +1,4 @@
+import { VALIDATION_FAILED } from "@halaqat/types";
 import { HttpStatus } from "@nestjs/common";
 
 /**
@@ -6,7 +7,8 @@ import { HttpStatus } from "@nestjs/common";
  */
 export const ERROR_CODES = {
   BAD_REQUEST: "BAD_REQUEST",
-  VALIDATION_FAILED: "VALIDATION_FAILED",
+  // (shared with the app, which reads a failed request check's parts by it)
+  VALIDATION_FAILED,
   INVALID_ID: "INVALID_ID",
   REFERENCE_NOT_FOUND: "REFERENCE_NOT_FOUND",
   UNAUTHORIZED: "UNAUTHORIZED",

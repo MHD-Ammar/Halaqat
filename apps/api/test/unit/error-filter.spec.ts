@@ -1,7 +1,8 @@
+import { failedCheckMessages, MILESTONE_FORM_MESSAGES } from "@halaqat/types";
 import { BadRequestException, ForbiddenException, HttpException, HttpStatus, NotFoundException } from "@nestjs/common";
 import { QueryFailedError } from "typeorm";
 
-import { arabicMessage, ERROR_CODES, errorCodeForStatus } from "@/common/errors";
+import { arabicMessage, asSentence, ERROR_CODES, errorCodeForStatus } from "@/common/errors";
 import { GlobalExceptionFilter } from "@/common/filters";
 
 function run(exception: unknown) {
@@ -22,10 +23,10 @@ function run(exception: unknown) {
 
 describe("arabicMessage", () => {
   it("translates a known service message", () => {
-    expect(arabicMessage("Student not found", ERROR_CODES.NOT_FOUND)).toBe("الطالب غير موجود");
+    expect(arabicMessage("Student not found", ERROR_CODES.NOT_FOUND)).toBe("الطالب غير موجود.");
   });
   it("falls back to the message for the code", () => {
-    expect(arabicMessage("Something new", ERROR_CODES.FORBIDDEN)).toBe("ليس لديك صلاحية لهذا الإجراء");
+    expect(arabicMessage("Something new", ERROR_CODES.FORBIDDEN)).toBe("ليس لديك صلاحية لهذا الإجراء.");
   });
   it("maps statuses to codes", () => {
     expect(errorCodeForStatus(404)).toBe(ERROR_CODES.NOT_FOUND);
@@ -42,7 +43,7 @@ describe("GlobalExceptionFilter", () => {
       statusCode: 404,
       code: "NOT_FOUND",
       message: "Student not found",
-      messageAr: "الطالب غير موجود",
+      messageAr: "الطالب غير موجود.",
       requestId: "req-12345678",
       path: "/api/x",
     });
@@ -52,7 +53,7 @@ describe("GlobalExceptionFilter", () => {
     const { body } = run(new BadRequestException(["name should not be empty", "age must be a number"]));
     expect(body.code).toBe("VALIDATION_FAILED");
     expect(body.details).toEqual(["name should not be empty", "age must be a number"]);
-    expect(body.messageAr).toBe("بعض البيانات المُدخلة غير صحيحة");
+    expect(body.messageAr).toBe("بعض البيانات المُدخلة غير صحيحة.");
   });
 
   it("ignores a code that isn't one of ours", () => {
@@ -149,5 +150,31 @@ describe("GlobalExceptionFilter database and status details", () => {
   it("uses the reason phrase for error, whatever threw it", () => {
     expect(run(new HttpException("x", 409)).body.error).toBe("Conflict");
     expect(run(new NotFoundException("x")).body.error).toBe("Not Found");
+  });
+});
+
+describe("several failed request checks", () => {
+  const level = MILESTONE_FORM_MESSAGES.level;
+  const title = MILESTONE_FORM_MESSAGES.title;
+
+  it("gives each check's Arabic line, joined, when each has one", () => {
+    expect(arabicMessage(`${level}, ${title}`, ERROR_CODES.VALIDATION_FAILED, [level, title])).toBe(
+      `${arabicMessage(level, ERROR_CODES.VALIDATION_FAILED)} ${arabicMessage(title, ERROR_CODES.VALIDATION_FAILED)}`,
+    );
+  });
+
+  it("adds the kind's sentence once for the checks with no Arabic line", () => {
+    const generic = arabicMessage("x is odd", ERROR_CODES.VALIDATION_FAILED);
+    expect(arabicMessage(`${level}, x is odd, y is odd`, ERROR_CODES.VALIDATION_FAILED, [level, "x is odd", "y is odd"])).toBe(
+      `${arabicMessage(level, ERROR_CODES.VALIDATION_FAILED)} ${asSentence(generic)}`,
+    );
+  });
+
+  it("says a message once when one field's checks share it", () => {
+    const { body } = run(new BadRequestException({ message: [level, level, level] }));
+    expect(body.message).toBe(level);
+    expect(body.messageAr).toBe(arabicMessage(level, ERROR_CODES.VALIDATION_FAILED));
+    expect(failedCheckMessages(ERROR_CODES.VALIDATION_FAILED, [level, title, level])).toEqual([level, title]);
+    expect(failedCheckMessages(ERROR_CODES.CONFLICT, [level])).toEqual([]);
   });
 });

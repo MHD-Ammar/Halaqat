@@ -2,6 +2,8 @@ import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Transform } from "class-transformer";
 import { IsOptional, IsString, Matches, MaxLength } from "class-validator";
 
+import { trimmedText } from "../../common/utils/dto-transforms";
+
 /** A parent opening the report: the code from the card, or the key their device kept */
 export class OpenReportDto {
   @ApiProperty({ description: "The secret from the link" })
@@ -25,7 +27,7 @@ export class OpenReportDto {
 /** The teacher's note for the parents */
 export class TeacherNoteDto {
   @ApiProperty({ maxLength: 500, nullable: true })
-  @Transform(({ value }) => (typeof value === "string" ? value.trim() : value))
+  @Transform(trimmedText)
   @IsOptional()
   @IsString()
   @MaxLength(500)

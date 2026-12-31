@@ -1,4 +1,4 @@
-import { SELLABLE_STORE_ITEM_TYPES, StoreItemType } from '@halaqat/types';
+import { LEVEL_GIFT_MESSAGES, levelGiftXp, SELLABLE_STORE_ITEM_TYPES, storeItemProblem, StoreItemType } from '@halaqat/types';
 import {
   Injectable,
   NotFoundException,
@@ -8,9 +8,12 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, IsNull, Not } from 'typeorm';
 
-import { awardXp } from './award-xp';
+import { AchievementService } from './achievement.service';
+import { awardXp, type AwardXpResult } from './award-xp';
+import { Achievement } from './entities/achievement.entity';
 import { StoreItem } from './entities/store-item.entity';
 import { StorePurchase } from './entities/store-purchase.entity';
+import { StudentMilestone } from './entities/student-milestone.entity';
 import { Student } from '../students/entities/student.entity';
 
 export interface StoreItemWithStatus extends StoreItem {
@@ -27,6 +30,16 @@ export interface PurchaseResult {
   newTotalXp: number;
   itemName: string;
   itemType: StoreItemType;
+  /** The XP an XP boost gave (0 for anything else) */
+  xpGained: number;
+  levelUp: boolean;
+  /** The level and everything earned after the purchase */
+  newLevel: number;
+  newEarnedXp: number;
+  /** The level gifts an XP boost reached */
+  unlockedMilestones: StudentMilestone[];
+  /** The badges an XP boost reached */
+  newAchievements: Achievement[];
 }
 
 @Injectable()
@@ -36,6 +49,7 @@ export class StoreService {
     @InjectRepository(StorePurchase) private purchaseRepo: Repository<StorePurchase>,
     @InjectRepository(Student) private studentRepo: Repository<Student>,
     private dataSource: DataSource,
+    private readonly achievementService: AchievementService,
   ) {}
 
   /** Get all active store items for a mosque, with purchase count per student */
@@ -52,8 +66,11 @@ export class StoreService {
       where: { studentId },
     });
 
-    // Only kinds still sold: an old shield row left over is never listed
-    return items.filter(item => SELLABLE_STORE_ITEM_TYPES.includes(item.type)).map(item => {
+    // Only kinds still sold (an old shield row left over is never listed), and
+    // only items that can give what they sell (one set up wrongly waits for the admin)
+    return items
+      .filter(item => SELLABLE_STORE_ITEM_TYPES.includes(item.type) && storeItemProblem(item.type, item.rewardValue) === null)
+      .map(item => {
       // A cancelled purchase was refunded, so it no longer counts toward the limit
       const studentPurchaseCount = purchases.filter(
         p => p.itemId === item.id && p.fulfillmentStatus !== 'cancelled',
@@ -78,7 +95,15 @@ export class StoreService {
 
   /** Purchase an item — deduct XP and apply the reward */
   async purchaseItem(studentId: string, itemId: string): Promise<PurchaseResult> {
-    // Use transaction for atomicity
+    const result = await this.purchaseInTransaction(studentId, itemId);
+    // An XP boost can reach badges, checked once the purchase is saved and its
+    // connection is back in the pool (holding both could use the pool up)
+    const newAchievements = result.xpGained > 0 ? await this.achievementService.badgesAfterXp(studentId) : [];
+    return { ...result, newAchievements };
+  }
+
+  /** The purchase itself, in one transaction: the XP spent, the reward given, the purchase kept */
+  private async purchaseInTransaction(studentId: string, itemId: string): Promise<Omit<PurchaseResult, "newAchievements">> {
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
@@ -99,6 +124,10 @@ export class StoreService {
       if (!item) throw new NotFoundException('Item not found');
       if (!item.isActive || !SELLABLE_STORE_ITEM_TYPES.includes(item.type)) {
         throw new BadRequestException('Item is not available');
+      }
+      // An item set up wrongly would take XP for nothing (checked before anything changes)
+      if (storeItemProblem(item.type, item.rewardValue)) {
+        throw new UnprocessableEntityException(LEVEL_GIFT_MESSAGES.misconfigured);
       }
 
       // Validate purchase
@@ -129,10 +158,10 @@ export class StoreService {
       // Apply the reward
       switch (item.type) {
         case StoreItemType.AVATAR_FRAME:
-          student.activeAvatarFrame = item.rewardValue;
+          student.activeAvatarFrame = item.rewardValue.trim();
           break;
         case StoreItemType.TITLE:
-          student.activeTitle = item.rewardValue;
+          student.activeTitle = item.rewardValue.trim();
           break;
         case StoreItemType.DOUBLE_XP:
           // Store a "double XP until" timestamp (would need a new column).
@@ -146,13 +175,11 @@ export class StoreService {
       await queryRunner.manager.save(student);
 
       let newTotalXp = student.totalXp;
+      let boost: AwardXpResult | null = null;
       if (item.type === StoreItemType.DOUBLE_XP) {
-        const bonusXp = parseInt(item.rewardValue, 10);
-        if (isNaN(bonusXp) || bonusXp <= 0) {
-          // Rolls back the purchase so the student keeps their XP
-          throw new UnprocessableEntityException('This item is misconfigured; ask your mosque admin');
-        }
-        newTotalXp = (await awardXp(queryRunner.manager, studentId, bonusXp)).totalXp;
+        // storeItemProblem has checked it
+        boost = await awardXp(queryRunner.manager, studentId, levelGiftXp(item.rewardValue)!);
+        newTotalXp = boost.totalXp;
       }
 
       // Record purchase
@@ -171,6 +198,12 @@ export class StoreService {
         newTotalXp,
         itemName: item.nameAr,
         itemType: item.type,
+        // An XP boost can lift the level (its window, the gifts it reached)
+        xpGained: boost ? levelGiftXp(item.rewardValue)! : 0,
+        levelUp: boost?.levelUp ?? false,
+        newLevel: boost?.currentLevel ?? student.currentLevel,
+        newEarnedXp: boost?.earnedXp ?? student.earnedXp,
+        unlockedMilestones: boost?.unlockedMilestones ?? [],
       };
     } catch (error) {
       await queryRunner.rollbackTransaction();

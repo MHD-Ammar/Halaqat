@@ -29,10 +29,15 @@ export class MilestoneReward {
   @Column({ type: "varchar" })
   title!: string;
 
+  /** The English name, where the gift has one (the platform's do) */
+  @Column({ name: "title_en", type: "varchar", length: 255, nullable: true })
+  titleEn!: string | null;
+
   @Column({ type: "enum", enum: RewardType, default: RewardType.BONUS_XP })
   rewardType!: RewardType;
 
-  // e.g. "500" if BONUS_XP or an Image URL if AVATAR_FRAME
+  // What the gift gives, by its kind (see levelGiftProblem): a whole number of
+  // XP ("500"), one of the app's frame keys (AVATAR_FRAMES), or a title's text
   @Column({ type: "varchar" })
   rewardValue!: string;
 

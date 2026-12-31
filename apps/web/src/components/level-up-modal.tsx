@@ -3,29 +3,32 @@
 /**
  * LevelUpModal Component
  *
- * Displays a celebratory modal with confetti when the student levels up.
- * Features:
- * - Full-screen dark overlay
- * - Glowing badge with new level number
- * - Confetti animation
- * - Celebratory text and icons
+ * The window that says the student reached a new level: the level, the XP,
+ * and whether a level gift now waits, with confetti (no flashing).
  */
 
-import { X } from "lucide-react";
+import { Gift } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
-import Confetti from "react-confetti";
+import { useEffect } from "react";
 
+import { CelebrationConfetti } from "@/components/celebration-confetti";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { soundManager } from "@/lib/sounds";
 
-interface LevelUpModalProps {
-  isOpen: boolean;
+
+/** What a level-up window shows: the new level, the XP, the gifts it reached */
+export interface LevelUpInfo {
   newLevel: number;
   earnedXp: number;
   /** Everything earned now: the level follows it, spending doesn't lower it */
   newEarnedXp: number;
-  unlockedMilestones?: unknown[]; // the milestones unlocked from this level up
+  /** The level gifts this level-up reached */
+  unlockedMilestones?: unknown[];
+}
+
+interface LevelUpModalProps extends LevelUpInfo {
+  isOpen: boolean;
   onClose: () => void;
 }
 
@@ -38,109 +41,54 @@ export function LevelUpModal({
   onClose,
 }: LevelUpModalProps) {
   const t = useTranslations();
-  const [windowSize, setWindowSize] = useState({ width: 0, height: 0 });
-
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      setWindowSize({
-        width: window.innerWidth,
-        height: window.innerHeight,
-      });
-
-      const handleResize = () => {
-        setWindowSize({
-          width: window.innerWidth,
-          height: window.innerHeight,
-        });
-      };
-
-      window.addEventListener("resize", handleResize);
-      return () => window.removeEventListener("resize", handleResize);
-    }
-    return undefined;
-  }, []);
-
   useEffect(() => {
     if (isOpen) {
       void soundManager.play("levelUp");
     }
   }, [isOpen]);
 
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm">
-      {isOpen && (
-        <Confetti
-          width={windowSize.width}
-          height={windowSize.height}
-          recycle={true}
-        />
-      )}
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="flex max-w-sm flex-col items-center gap-5 rounded-3xl p-6 text-center sm:rounded-3xl">
+        {isOpen && <CelebrationConfetti pieces={300} />}
 
-      <div className="relative flex flex-col items-center gap-6 px-6">
-        {/* Close Button */}
-        <button
-          onClick={onClose}
-          className="absolute top-4 right-4 rounded-full bg-white/10 p-2 transition-colors hover:bg-white/20"
-        >
-          <X className="h-5 w-5 text-white" />
-        </button>
-
-        {/* Level Badge */}
-        <div className="relative">
-          {/* Glowing background circles */}
-          <div className="absolute inset-0 animate-pulse rounded-full bg-gradient-to-r from-yellow-400 to-amber-500 blur-2xl opacity-70" />
-
-          {/* Main badge */}
-          <div className="relative flex h-40 w-40 items-center justify-center rounded-full bg-gradient-to-br from-yellow-300 via-amber-400 to-orange-500 shadow-2xl">
-            <div className="flex flex-col items-center">
-              <span className="text-sm font-bold text-white/80">
-                {t("Gamification.level")}
-              </span>
-              <span className="text-6xl font-black text-white drop-shadow-lg">
-                {newLevel}
-              </span>
-            </div>
-          </div>
+        {/* The new level */}
+        <div className="flex h-36 w-36 flex-col items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg">
+          <span className="text-base font-bold">{t("Gamification.level")}</span>
+          <span className="text-6xl font-black" dir="ltr">
+            {newLevel}
+          </span>
         </div>
 
-        {/* Celebratory Text */}
-        <div className="text-center">
-          <h2 className="mb-2 text-3xl font-bold text-white">
-            {t("Gamification.levelUp")}
-          </h2>
-          <p className="text-lg text-amber-100">
-            🛡️ {t("Gamification.youReachedLevel")} {newLevel} 🛡️
-          </p>
+        <div>
+          <DialogTitle className="mb-2 text-3xl font-bold">{t("Gamification.levelUp")}</DialogTitle>
+          <DialogDescription className="text-lg">
+            🛡️ {t("Gamification.youReachedLevel")} <span dir="ltr">{newLevel}</span> 🛡️
+          </DialogDescription>
           {unlockedMilestones.length > 0 && (
-            <p className="mt-4 animate-bounce text-xl font-black text-green-300 drop-shadow-md">
-              🎁 {t("Gamification.newChestUnlocked")}
+            <p className="mt-4 flex items-center justify-center gap-2 text-xl font-black">
+              <Gift className="h-6 w-6 shrink-0 text-attention" aria-hidden />
+              {t("Gamification.newGiftUnlocked")}
             </p>
           )}
         </div>
 
-        {/* Stats */}
-        <div className="flex w-full max-sm gap-4 rounded-lg bg-white/10 p-4 backdrop-blur-sm">
-          <div className="flex-1 text-center">
-            <p className="text-sm text-gray-300">{t("Gamification.earnedToday")}</p>
-            <p className="text-2xl font-bold text-yellow-300">+{earnedXp}</p>
+        <div className="flex w-full gap-4 rounded-lg bg-muted p-4">
+          <div className="flex-1">
+            <p className="text-base text-muted-foreground">{t("Gamification.xpGained")}</p>
+            <p className="text-2xl font-bold" dir="ltr">+{earnedXp}</p>
           </div>
-          <div className="h-12 border-l border-white/20" />
-          <div className="flex-1 text-center">
-            <p className="text-sm text-gray-300">{t("Gamification.totalXp")}</p>
-            <p className="text-2xl font-bold text-yellow-300">{newEarnedXp}</p>
+          <div className="h-12 border-s border-border" />
+          <div className="flex-1">
+            <p className="text-base text-muted-foreground">{t("Gamification.totalXp")}</p>
+            <p className="text-2xl font-bold" dir="ltr">{newEarnedXp}</p>
           </div>
         </div>
 
-        {/* Close Button */}
-        <Button
-          onClick={onClose}
-          className="mt-4 w-full max-sm rounded-lg bg-gradient-to-r from-yellow-400 to-amber-500 px-8 py-3 font-bold text-white shadow-lg transition-transform hover:scale-105 active:scale-95"
-        >
+        <Button onClick={onClose} className="h-12 w-full rounded-lg font-bold">
           {t("Common.continue")}
         </Button>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -33,6 +33,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { useAdminQuests, useCreateQuest, useUpdateQuest, useDeleteQuest, type Quest } from "@/hooks/use-admin-gamification";
 import { useToast } from "@/hooks/use-toast";
+import { numberBoxValue, numberFromBox, wholeNumber } from "@/lib/number-box";
 
 import { ConfigRowActions } from "./config-row-actions";
 
@@ -41,10 +42,10 @@ const questSchema = z.object({
   description: z.string().optional().nullable(),
   category: z.nativeEnum(QuestCategory),
   frequency: z.nativeEnum(QuestFrequency),
-  xpReward: z.number().min(0, "minZero"),
+  xpReward: wholeNumber(0),
   icon: z.string().min(1, "required"),
   isActive: z.boolean(),
-  target: z.number().min(1, "minOne"),
+  target: wholeNumber(1),
   targetUnit: z.string().optional().nullable(),
 });
 
@@ -184,6 +185,7 @@ export function QuestsTab() {
       cell: (row: Quest) => (
         <ConfigRowActions
           mosqueId={row.mosqueId}
+          name={row.title}
           onEdit={() => handleOpenEdit(row)}
           onDelete={() => {
             setQuestToDelete(row.id);
@@ -305,7 +307,8 @@ export function QuestsTab() {
                       <Input 
                         type="number" 
                         {...field} 
-                        onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : 0)} 
+                        value={numberBoxValue(field.value)}
+                        onChange={(e) => field.onChange(numberFromBox(e.target))} 
                       />
                     </FormControl>
                     <FormMessage />
@@ -338,7 +341,8 @@ export function QuestsTab() {
                       <Input 
                         type="number" 
                         {...field} 
-                        onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : 1)} 
+                        value={numberBoxValue(field.value)}
+                        onChange={(e) => field.onChange(numberFromBox(e.target))} 
                       />
                     </FormControl>
                     <FormDescription>{t("form.targetDesc")}</FormDescription>

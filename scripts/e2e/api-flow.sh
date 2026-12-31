@@ -82,6 +82,15 @@ $PSQL "update store_item set reward_value='double' where id='$DX'" >/dev/null
 XPD=$($PSQL "select total_xp from student where id='$STU'")
 check "misconfigured DOUBLE_XP item -> 422" "$(curl -s -o /dev/null -w '%{http_code}' -X POST $API/student-portal/store/$DX/purchase -H "authorization: Bearer $STOK")" 422
 check "student keeps XP after refused purchase" "$($PSQL "select total_xp from student where id='$STU'")" "$XPD"
+# A frame the app can't draw (set up before the rule) isn't sold: XP is never taken for nothing
+FR=$($PSQL "insert into store_item(name,name_ar,type,xp_cost,reward_value,mosque_id) select 'Old frame','إطار قديم','AVATAR_FRAME',10,'frame.png',mosque_id from student where id='$STU' returning id" | head -n1)
+check "the broken frame item was made" "$([ -n "$FR" ] && echo yes)" yes
+STORE=$(curl -s $API/student-portal/store -H "authorization: Bearer $STOK")
+check "the student's store is read (a list with items)" "$(echo "$STORE" | jq 'if type=="array" then (length > 0) else false end')" true
+check "store frame the app can't draw isn't listed" "$(echo "$STORE" | jq "[.[]|select(.id==\"$FR\")]|length")" 0
+check "store frame the app can't draw -> 422" "$(curl -s -o /dev/null -w '%{http_code}' -X POST $API/student-portal/store/$FR/purchase -H "authorization: Bearer $STOK")" 422
+check "student keeps XP after the refused frame" "$($PSQL "select total_xp from student where id='$STU'")" "$XPD"
+$PSQL "update store_item set deleted_at=now() where id='$FR'" >/dev/null
 
 # Seasonal events admin flow (P1-4)
 EV=$(curl -s -X POST $API/gamification/admin/events -H "authorization: Bearer $ADMIN" -H 'content-type: application/json' \

@@ -11,6 +11,7 @@
 import type { QuestCategory } from "@halaqat/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { refreshAfterXp } from "@/hooks/refresh-after-xp";
 import { api } from "@/lib/api";
 
 import { useUserProfile } from "./use-user-profile";
@@ -45,6 +46,8 @@ export interface CompleteQuestResponse {
   newEarnedXp: number;
   levelUp: boolean;
   newLevel: number;
+  /** The level gifts this quest's XP reached */
+  unlockedMilestones?: unknown[];
   newAchievements?: {
     id: string;
     title: string;
@@ -70,6 +73,8 @@ export interface LogProgressResponse {
   levelUp?: boolean;
   newLevel?: number;
   unlockedMilestones?: unknown[];
+  /** The badges the finishing step earned */
+  newAchievements?: CompleteQuestResponse["newAchievements"];
 }
 
 // --- Query Keys ---
@@ -118,10 +123,8 @@ export function useCompleteQuest() {
       );
       return response.data;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: studentQuestKeys.all });
-      queryClient.invalidateQueries({ queryKey: ["user", "profile"] });
-    },
+    // A finished quest's XP can bring a level, gifts and badges
+    onSuccess: () => refreshAfterXp(queryClient),
   });
 }
 
@@ -145,9 +148,10 @@ export function useLogQuestProgress() {
       );
       return response.data;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: studentQuestKeys.all });
-      queryClient.invalidateQueries({ queryKey: ["user", "profile"] });
+    onSuccess: (data) => {
+      // Only the step that finishes the quest gives XP
+      if (data.justCompleted) refreshAfterXp(queryClient);
+      else void queryClient.invalidateQueries({ queryKey: studentQuestKeys.all });
     },
   });
 }

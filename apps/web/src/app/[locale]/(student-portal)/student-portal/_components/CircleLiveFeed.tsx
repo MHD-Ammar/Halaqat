@@ -67,10 +67,12 @@ export function CircleLiveFeed() {
     const hasTitle = !!liveItem.studentTitle;
     const baseKey = `liveFeed.${typeKey}Completed${hasTitle ? "" : "NoTitle"}`;
     
+    const item = localizedText(locale, liveItem.itemNameEn, liveItem.itemName);
     return t(baseKey, {
       name: liveItem.studentName,
       title: titleLabel(liveItem.studentTitle),
-      item: localizedText(locale, liveItem.itemNameEn, liveItem.itemName),
+      // A gift saved with no name (before names were required) is called a level gift
+      item: item || (liveItem.type === "MILESTONE" ? t("levelGift") : ""),
     });
   };
 

@@ -9,10 +9,11 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
 import { CircleGoalCard } from "@/components/circle-challenge/circle-goal-card";
 import { TodayCard } from "@/components/commitment/today-card";
+import { useRewardWindows } from "@/components/gamification/reward-windows";
 import { LeagueResultModal } from "@/components/league-result-modal";
 import { MyMemoryMap } from "@/components/memory/memory-map";
 import { InstallAppCard } from "@/components/pwa/install-app-card";
@@ -33,24 +34,43 @@ export default function StudentPortalPage() {
 
   const { data: dashboardData } = useStudentDashboard();
   const { data: lastWeekLeagueResult } = useLastWeekLeagueResult();
-  const markLastWeekLeagueResultSeen = useMarkLastWeekLeagueResultSeen();
-  const markRecitationRewardSeen = useMarkRecitationRewardSeen();
+  // (awaited answers: they count after leaving the page too)
+  const { mutateAsync: markLeagueResultSeen } = useMarkLastWeekLeagueResultSeen();
+  const { mutateAsync: markRecitationRewardSeen } = useMarkRecitationRewardSeen();
 
-  const [leagueResultModalOpen, setLeagueResultModalOpen] = useState(false);
-  const [recitationModalOpen, setRecitationModalOpen] = useState(false);
-  const [recitationReward, setRecitationReward] = useState<{ id: string; xpAwarded: number; quality: string; surahName: string } | null>(null);
+  const { showWindow, forgetKey } = useRewardWindows();
 
+  // Last week's league result, shown once and saved as seen when closed (a
+  // "seen" that can't be saved lets it show again when that data changes or
+  // this page opens again)
   useEffect(() => {
-    if (lastWeekLeagueResult) setLeagueResultModalOpen(true);
-  }, [lastWeekLeagueResult]);
+    if (!lastWeekLeagueResult) return;
+    const key = `league:${lastWeekLeagueResult.weekStart}`;
+    showWindow((close) => <LeagueResultModal isOpen resultData={lastWeekLeagueResult} onClose={close} />, {
+      key,
+      onClosed: () => void markLeagueResultSeen().catch(() => forgetKey(key)),
+    });
+  }, [lastWeekLeagueResult, showWindow, forgetKey, markLeagueResultSeen]);
 
-  // The teacher's grade on a recitation the student hasn't seen yet
+  // The teacher's grade on a recitation the student hasn't seen yet, the same
+  // way (the oldest first: the later ones follow once it is saved as seen)
   useEffect(() => {
-    if (dashboardData?.hasUnseenRecitationReward && dashboardData.unseenRecitationReward && !recitationModalOpen) {
-      setRecitationReward(dashboardData.unseenRecitationReward);
-      setRecitationModalOpen(true);
-    }
-  }, [dashboardData, recitationModalOpen]);
+    const reward = dashboardData?.hasUnseenRecitationReward ? dashboardData.unseenRecitationReward : null;
+    if (!reward) return;
+    const key = `recitation:${reward.id}`;
+    showWindow(
+      (close) => (
+        <RecitationRewardModal
+          isOpen
+          xpAwarded={reward.xpAwarded}
+          quality={reward.quality}
+          surahName={reward.surahName}
+          onClose={close}
+        />
+      ),
+      { key, onClosed: () => void markRecitationRewardSeen(reward.id).catch(() => forgetKey(key)) },
+    );
+  }, [dashboardData, showWindow, forgetKey, markRecitationRewardSeen]);
 
   return (
     <div className="space-y-4 pb-4">
@@ -62,27 +82,6 @@ export default function StudentPortalPage() {
       <MyMemoryMap />
       <CircleGoalCard />
 
-      {recitationReward && (
-        <RecitationRewardModal
-          isOpen={recitationModalOpen}
-          xpAwarded={recitationReward.xpAwarded}
-          quality={recitationReward.quality}
-          surahName={recitationReward.surahName}
-          onClose={() => {
-            setRecitationModalOpen(false);
-            markRecitationRewardSeen.mutate(recitationReward.id);
-          }}
-        />
-      )}
-
-      <LeagueResultModal
-        isOpen={leagueResultModalOpen}
-        resultData={lastWeekLeagueResult ?? null}
-        onClose={() => {
-          setLeagueResultModalOpen(false);
-          if (lastWeekLeagueResult) markLastWeekLeagueResultSeen.mutate();
-        }}
-      />
     </div>
   );
 }

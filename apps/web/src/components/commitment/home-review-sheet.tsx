@@ -12,11 +12,11 @@ import { Check, House } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
-import { LevelUpModal } from "@/components/level-up-modal";
+import { useRewardWindows } from "@/components/gamification/reward-windows";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import { type HomeReviewRecorded, useHomeReview, useRecordHomeReview } from "@/hooks/use-home-review";
+import { useHomeReview, useRecordHomeReview } from "@/hooks/use-home-review";
 import { useMyMemory } from "@/hooks/use-memory-map";
 import { useToast } from "@/hooks/use-toast";
 import { getApiErrorMessage } from "@/lib/api-error";
@@ -33,7 +33,7 @@ export function HomeReviewSheet({ dueReview }: { dueReview: number[] }) {
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<number[] | null>(null);
   const [juz, setJuz] = useState<number | null>(null);
-  const [levelUp, setLevelUp] = useState<HomeReviewRecorded | null>(null);
+  const rewardWindows = useRewardWindows();
 
   const memorized = useMemo(() => new Set(memory?.pages.map((p) => p.page) ?? []), [memory]);
   const due = useMemo(() => dueReview.filter((p) => memorized.has(p)), [dueReview, memorized]);
@@ -69,21 +69,10 @@ export function HomeReviewSheet({ dueReview }: { dueReview: number[] }) {
 
   if (review.pages) {
     return (
-      <>
-        <p className="flex items-center gap-2 rounded-2xl bg-success/10 p-3 text-sm font-medium text-success">
-          <Check className="h-4 w-4 shrink-0" />
-          {t("done", { count: review.pages.length })}
-        </p>
-        {levelUp && (
-          <LevelUpModal
-            isOpen
-            newLevel={levelUp.currentLevel}
-            earnedXp={levelUp.xp}
-            newEarnedXp={levelUp.earnedXp}
-            onClose={() => setLevelUp(null)}
-          />
-        )}
-      </>
+      <p className="flex items-center gap-2 rounded-2xl bg-success/10 p-3 text-base font-medium text-success">
+        <Check className="h-4 w-4 shrink-0" />
+        {t("done", { count: review.pages.length })}
+      </p>
     );
   }
 
@@ -100,8 +89,13 @@ export function HomeReviewSheet({ dueReview }: { dueReview: number[] }) {
     try {
       const result = await record.mutateAsync(selected);
       setOpen(false);
-      if (result.levelUp) setLevelUp(result);
-      toast({ title: t("saved", { xp: review.xp }) });
+      rewardWindows.show({
+        levelUp: result.levelUp
+          ? { newLevel: result.currentLevel, earnedXp: result.xp, newEarnedXp: result.earnedXp, unlockedMilestones: result.unlockedMilestones }
+          : undefined,
+        newAchievements: result.newAchievements,
+      });
+      toast({ title: t("saved", { xp: result.xp }) });
     } catch (error) {
       toast({ variant: "destructive", title: t("saveFailed"), description: getApiErrorMessage(error, tErr) });
     }

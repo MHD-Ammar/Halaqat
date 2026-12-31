@@ -110,7 +110,7 @@ export class Recitation extends BaseEntity {
   xpAwarded!: number;
 
   /**
-   * Whether the student has seen the "Surprise Loot" XP reward notification
+   * Whether the student has seen the XP their recitation earned (shown once, said openly)
    */
   @Column({ name: "reward_seen", type: "boolean", default: false })
   rewardSeen!: boolean;

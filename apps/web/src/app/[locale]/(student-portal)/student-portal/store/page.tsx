@@ -5,6 +5,7 @@ import { Coins } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { useRewardWindows } from "@/components/gamification/reward-windows";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,6 +21,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useStudentDashboard } from "@/hooks/use-student-portal";
 import { useStoreItems, usePurchaseItem, StoreItemWithStatus } from "@/hooks/use-student-store";
 import { useToast } from "@/hooks/use-toast";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { localizedText } from "@/lib/utils";
 
 import { PurchaseHistory } from "./_components/PurchaseHistory";
@@ -33,6 +35,8 @@ export default function StudentStorePage() {
   const { data: storeItems, isLoading: isStoreLoading } = useStoreItems();
   const { data: dashboardData, isLoading: isDashboardLoading } = useStudentDashboard();
   const purchaseMutation = usePurchaseItem();
+  const rewardWindows = useRewardWindows();
+  const tErr = useTranslations("ApiErrors");
 
   const [selectedItem, setSelectedItem] = useState<StoreItemWithStatus | null>(null);
 
@@ -44,18 +48,28 @@ export default function StudentStorePage() {
     if (!selectedItem) return;
 
     try {
-      await purchaseMutation.mutateAsync(selectedItem.id);
+      const result = await purchaseMutation.mutateAsync(selectedItem.id);
+      // An XP boost can lift the level and reach badges
+      rewardWindows.show({
+        levelUp: result.levelUp
+          ? {
+              newLevel: result.newLevel,
+              earnedXp: result.xpGained,
+              newEarnedXp: result.newEarnedXp,
+              unlockedMilestones: result.unlockedMilestones,
+            }
+          : undefined,
+        newAchievements: result.newAchievements,
+      });
       
       toast({
         title: t("Store.purchaseSuccess"),
         description: localizedText(locale, selectedItem.name, selectedItem.nameAr),
       });
     } catch (error: unknown) {
-       const axiosError = error as { response?: { data?: { message?: string } } };
-       const message = axiosError?.response?.data?.message || t("Store.purchaseError");
        toast({
          title: t("Store.purchaseError"),
-         description: message,
+         description: getApiErrorMessage(error, tErr),
          variant: "destructive",
        });
     } finally {

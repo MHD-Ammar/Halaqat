@@ -13,9 +13,9 @@ import {
 import { ApiTags, ApiOperation } from "@nestjs/swagger";
 
 import { AdminGamificationService } from "./admin-gamification.service";
-import { CreateStoreItemDto, UpdateStoreItemDto } from "./dto/store-item.dto";
+import { CreateMilestoneDto, UpdateMilestoneDto } from "./dto/milestone.dto";
+import { CreateStoreItemDto, UpdateStoreItemDto, StoreItemActiveDto } from "./dto/store-item.dto";
 import { Achievement } from "./entities/achievement.entity";
-import { MilestoneReward } from "./entities/milestone-reward.entity";
 import { SeasonalEvent } from "./entities/seasonal-event.entity";
 import { LeagueService } from "./league.service";
 import { CurrentMosqueId } from "../auth/decorators/current-mosque-id.decorator";
@@ -80,7 +80,7 @@ export class AdminGamificationController {
   @ApiOperation({ summary: "Create a new milestone (Admin)" })
   async createMilestone(
     @CurrentMosqueId() mosqueId: string,
-    @Body() dto: Partial<MilestoneReward>,
+    @Body() dto: CreateMilestoneDto,
   ) {
     return this.gamificationService.createMilestone(mosqueId, dto);
   }
@@ -90,7 +90,7 @@ export class AdminGamificationController {
   async updateMilestone(
     @Param("id") id: string,
     @CurrentMosqueId() mosqueId: string,
-    @Body() dto: Partial<MilestoneReward>,
+    @Body() dto: UpdateMilestoneDto,
   ) {
     return this.gamificationService.updateMilestone(id, mosqueId, dto);
   }
@@ -180,10 +180,10 @@ export class AdminGamificationController {
     return this.gamificationService.deleteStoreItem(id, mosqueId);
   }
 
-  @Post("store-items/:id/toggle")
-  @ApiOperation({ summary: "Toggle store item active status (Admin)" })
-  async toggleStoreItem(@Param("id") id: string, @CurrentMosqueId() mosqueId: string) {
-    return this.gamificationService.toggleStoreItem(id, mosqueId);
+  @Put("store-items/:id/active")
+  @ApiOperation({ summary: "Put a store item on sale or take it off (Admin)" })
+  async setStoreItemActive(@Param("id") id: string, @CurrentMosqueId() mosqueId: string, @Body() dto: StoreItemActiveDto) {
+    return this.gamificationService.setStoreItemActive(id, mosqueId, dto.isActive);
   }
 
   // --- Seasonal Events ---

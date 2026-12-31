@@ -9,10 +9,11 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import Cookies from "js-cookie";
-import { Coins, LogOut, Rocket, Shield, Trophy } from "lucide-react";
+import { Coins, Gift, LogOut, Rocket, Shield, Trophy } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { ReactNode, useCallback, useEffect, useState } from "react";
 
+import { RewardWindowsProvider } from "@/components/gamification/reward-windows";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -24,7 +25,8 @@ import { Link, useRouter } from "@/i18n/routing";
 import { TOKEN_COOKIE_NAME } from "@/lib/api";
 
 import { StudentBottomNav } from "./_components/StudentBottomNav";
-import { RewardChests } from "./student-portal/_components/RewardChests";
+import { GiftCelebrationProvider } from "./student-portal/_components/gift-celebration";
+import { LevelGifts } from "./student-portal/_components/LevelGifts";
 import { SoundToggle } from "./student-portal/_components/SoundToggle";
 
 interface StudentProfile {
@@ -100,6 +102,8 @@ export default function StudentPortalLayout({
   const currentLevel = dashboardData?.currentLevel ?? studentProfile?.currentLevel ?? 1;
 
   return (
+    <RewardWindowsProvider>
+    <GiftCelebrationProvider>
     <div className="min-h-screen bg-gradient-to-br from-background via-background to-primary/5">
       {/* Gamified HUD Top Bar */}
       <header className="sticky top-0 z-50 border-b bg-card/80 backdrop-blur-xl">
@@ -154,10 +158,10 @@ export default function StudentPortalLayout({
             {/* Trophy Room Link (Hidden on mobile, uses bottom nav) */}
             <Link
               href="/student-portal/achievements"
-              className="hidden md:flex items-center gap-1.5 p-2 rounded-full hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
+              className="hidden md:flex items-center gap-1.5 p-2 rounded-full hover:bg-muted transition-colors"
               title={t("myAchievements")}
             >
-              <Trophy className="w-5 h-5 text-yellow-500 hover:scale-110 transition-transform" />
+              <Trophy className="w-5 h-5 text-primary" />
             </Link>
           </div>
         </div>
@@ -225,16 +229,18 @@ export default function StudentPortalLayout({
         <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Trophy className="w-5 h-5 text-yellow-500" />
-              {t("rewardChests")}
+              <Gift className="w-5 h-5 text-attention" aria-hidden />
+              {t("levelGifts")}
             </DialogTitle>
-            <DialogDescription>{t("rewardChestsDesc")}</DialogDescription>
+            <DialogDescription>{t("levelGiftsDesc")}</DialogDescription>
           </DialogHeader>
           <div className="py-4">
-            <RewardChests />
+            <LevelGifts inWindow />
           </div>
         </DialogContent>
       </Dialog>
     </div>
+    </GiftCelebrationProvider>
+    </RewardWindowsProvider>
   );
 }

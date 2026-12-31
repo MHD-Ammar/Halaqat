@@ -61,3 +61,8 @@ export function addDays(day: string, n: number): string {
 export function daysInRange(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
 }
+
+/** Characters as the API counts them (code points, so most emoji count once) */
+export function characterCount(text: string): number {
+  return [...text].length;
+}

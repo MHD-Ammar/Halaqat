@@ -98,10 +98,53 @@ check "student A got A's milestone" "$($PSQL "select count(*) from student_miles
 check "title milestone named like a level title refused" "$(code -X POST $API/gamification/admin/milestones -H "authorization: Bearer $AA" -H "$J" -d '{"title":"x box","targetLevel":3,"rewardType":"TITLE","rewardValue":" Legend "}')" 400
 check "milestone edit to a level title refused" "$(code -X PUT $API/gamification/admin/milestones/$MSA -H "authorization: Bearer $AA" -H "$J" -d '{"rewardType":"TITLE","rewardValue":"beginner"}')" 400
 check "milestone unchanged after the refused edit" "$($PSQL "select reward_type||'|'||reward_value from milestone_rewards where id='$MSA'")" "BONUS_XP|50"
-check "store title named like a level title refused" "$(code -X POST $API/gamification/admin/store-items -H "authorization: Bearer $AA" -H "$J" -d '{"name":"T","nameAr":"ت","type":"TITLE","xpCost":10,"rewardValue":"rising_hafiz","icon":"⭐"}')" 400
+check "store title named like a level title refused" "$(curl -s -X POST $API/gamification/admin/store-items -H "authorization: Bearer $AA" -H "$J" -d '{"name":"Tt","nameAr":"تاج","type":"TITLE","xpCost":10,"rewardValue":"rising_hafiz","icon":"⭐"}' | jq -r '"\(.statusCode)|\(.message)"')" "400|This title is already a level title; choose another name"
 ITL=$($PSQL "insert into store_item(name,name_ar,type,xp_cost,reward_value,icon,mosque_id) values ('Old','قديم','TITLE',10,'legend','⭐','$MA') returning id" | head -n1)
 check "an older clashing item stays editable" "$(code -X PUT $API/gamification/admin/store-items/$ITL -H "authorization: Bearer $AA" -H "$J" -d '{"name":"Old","nameAr":"قديم","type":"TITLE","xpCost":20,"rewardValue":"legend","icon":"⭐"}')" 200
-$PSQL "delete from store_item where id='$ITL'" >/dev/null # keep later store checks off this test row
+
+# --- A level gift says what it holds: its value is one the app can show and give ---
+for bad in '"500xp"' '"-50"' '"100001"'; do
+  check "extra-XP gift $bad refused" "$(curl -s -X POST $API/gamification/admin/milestones -H "authorization: Bearer $AA" -H "$J" -d "{\"title\":\"g\",\"targetLevel\":91,\"rewardType\":\"BONUS_XP\",\"rewardValue\":$bad}" | jq -r '"\(.statusCode)|\(.message)"')" "400|Extra XP needs a whole number from 1 to 100000"
+done
+check "a gift with no type and a bad value refused" "$(curl -s -X POST $API/gamification/admin/milestones -H "authorization: Bearer $AA" -H "$J" -d '{"title":"g","targetLevel":91,"rewardValue":"abc"}' | jq -r '"\(.statusCode)|\(.message)"')" "400|Extra XP needs a whole number from 1 to 100000"
+check "frame gift the app can't draw refused" "$(curl -s -X POST $API/gamification/admin/milestones -H "authorization: Bearer $AA" -H "$J" -d '{"title":"g","targetLevel":91,"rewardType":"AVATAR_FRAME","rewardValue":"frame.png"}' | jq -r '"\(.statusCode)|\(.message | startswith("A frame needs one of the app"))"')" "400|true"
+check "title gift with no text refused" "$(curl -s -X POST $API/gamification/admin/milestones -H "authorization: Bearer $AA" -H "$J" -d '{"title":"g","targetLevel":91,"rewardType":"TITLE","rewardValue":"  "}' | jq -r '"\(.statusCode)|\(.message)"')" "400|A title needs its text"
+check "store frame the app can't draw refused" "$(curl -s -X POST $API/gamification/admin/store-items -H "authorization: Bearer $AA" -H "$J" -d '{"name":"Fr","nameAr":"إطار","type":"AVATAR_FRAME","xpCost":10,"rewardValue":"frame.png","icon":"🖼️"}' | jq -r '"\(.statusCode)|\(.message | startswith("A frame needs one of the app"))"')" "400|true"
+check "extra-XP gift in Arabic digits taken, without its spaces" "$(code -X POST $API/gamification/admin/milestones -H "authorization: Bearer $AA" -H "$J" -d '{"title":"g","targetLevel":92,"rewardType":"BONUS_XP","rewardValue":" ٣٠٠ "}')" 201
+check "the gift's number stored without its spaces, in Western digits" "$($PSQL "select reward_value from milestone_rewards where mosque_id='$MA' and target_level=92")" "300"
+OLDG=$($PSQL "insert into milestone_rewards(target_level,title,reward_type,reward_value,mosque_id) values (93,'Old','BONUS_XP','500xp ','$MA') returning id" | head -n1)
+check "an older wrong gift can still be renamed" "$(code -X PUT $API/gamification/admin/milestones/$OLDG -H "authorization: Bearer $AA" -H "$J" -d '{"title":"Renamed","rewardType":"BONUS_XP","rewardValue":"500xp "}')" 200
+check "a gift renamed with its name alone" "$(code -X PUT $API/gamification/admin/milestones/$OLDG -H "authorization: Bearer $AA" -H "$J" -d '{"title":"Renamed again"}')|$($PSQL "select title||'|'||reward_type from milestone_rewards where id='$OLDG'")" "200|Renamed again|BONUS_XP"
+check "a gift's level can't be set to nothing, and says so once in Arabic" "$(curl -s -X PUT $API/gamification/admin/milestones/$OLDG -H "authorization: Bearer $AA" -H "$J" -d '{"targetLevel":null}' | jq -r '"\(.statusCode)|\(.messageAr)"')" "400|مستوى الهدية عدد صحيح من 1 إلى 1000."
+SI=$($PSQL "insert into store_item(name,name_ar,type,xp_cost,reward_value,icon,stock,mosque_id) values ('Pen','قلم','AVATAR_FRAME',10,'gold','🖼️',4,'$MA') returning id" | head -n1)
+check "a store item renamed alone keeps its stock and reward" "$(code -X PUT $API/gamification/admin/store-items/$SI -H "authorization: Bearer $AA" -H "$J" -d '{"name":"Renamed item"}')|$($PSQL "select name||'|'||stock||'|'||reward_value from store_item where id='$SI'")" "200|Renamed item|4|gold"
+check "a store item's icon can't be set to nothing" "$(code -X PUT $API/gamification/admin/store-items/$SI -H "authorization: Bearer $AA" -H "$J" -d '{"icon":null}')" 400
+check "a store item's name can't be only spaces, and says why in Arabic" "$(curl -s -X PUT $API/gamification/admin/store-items/$SI -H "authorization: Bearer $AA" -H "$J" -d '{"name":"  "}' | jq -r '"\(.statusCode)|\(.messageAr)"')" "400|الغرض يحتاج اسماً بالإنجليزية من 2 إلى 255 حرفاً."
+check "a new store item's on-sale state can't be nothing" "$(curl -s -X POST $API/gamification/admin/store-items -H "authorization: Bearer $AA" -H "$J" -d '{"name":"Pp","nameAr":"قلم","type":"REAL_WORLD","xpCost":10,"rewardValue":"pen","icon":"✏️","isActive":null}' | jq -r '"\(.statusCode)|\(.message)"')" "400|Say whether the item is on sale"
+check "a store item's price must be a whole number" "$(code -X PUT $API/gamification/admin/store-items/$SI -H "authorization: Bearer $AA" -H "$J" -d '{"xpCost":1.5}')" 400
+check "a store item taken off sale stays off when asked again" "$(code -X PUT $API/gamification/admin/store-items/$SI/active -H "authorization: Bearer $AA" -H "$J" -d '{"isActive":false}')|$(code -X PUT $API/gamification/admin/store-items/$SI/active -H "authorization: Bearer $AA" -H "$J" -d '{"isActive":false}')|$($PSQL "select is_active from store_item where id='$SI'")" "200|200|f"
+check "another mosque can't put this mosque's item on sale" "$(code -X PUT $API/gamification/admin/store-items/$SI/active -H "authorization: Bearer $AB" -H "$J" -d '{"isActive":true}')" 404
+check "a new stock sent without the stock it was read at is refused" "$(code -X PUT $API/gamification/admin/store-items/$SI -H "authorization: Bearer $AA" -H "$J" -d '{"stock":9}')" 400
+check "a stock read before a purchase isn't written over it" "$(code -X PUT $API/gamification/admin/store-items/$SI -H "authorization: Bearer $AA" -H "$J" -d '{"stock":9,"stockWas":99}')|$($PSQL "select stock from store_item where id='$SI'")" "409|4"
+check "a stock read just now is written" "$(code -X PUT $API/gamification/admin/store-items/$SI -H "authorization: Bearer $AA" -H "$J" -d '{"stock":9,"stockWas":4}')|$($PSQL "select stock from store_item where id='$SI'")" "200|9"
+IDL=$($PSQL "insert into store_item(mosque_id,name,name_ar,type,xp_cost,reward_value,icon) values ('$MA','Gone','ذاهب','REAL_WORLD',10,'x','✏️') returning id" | head -1)
+FIRST=$(code -X DELETE $API/gamification/admin/store-items/$IDL -H "authorization: Bearer $AA"); WHEN=$($PSQL "select deleted_at from store_item where id='$IDL'")
+check "an item deleted twice is a 404 the second time, and keeps its first time" "$FIRST|$(code -X DELETE $API/gamification/admin/store-items/$IDL -H "authorization: Bearer $AA")|$([ "$($PSQL "select deleted_at from store_item where id='$IDL'")" = "$WHEN" ] && echo same)" "200|404|same"
+GDL=$($PSQL "insert into milestone_rewards(target_level,title,reward_type,reward_value,mosque_id) values (94,'Gone','BONUS_XP','10','$MA') returning id" | head -n1)
+FIRST=$(code -X DELETE $API/gamification/admin/milestones/$GDL -H "authorization: Bearer $AA"); WHEN=$($PSQL "select deleted_at from milestone_rewards where id='$GDL'")
+check "a gift deleted twice is a 404 the second time, and keeps its first time" "$FIRST|$(code -X DELETE $API/gamification/admin/milestones/$GDL -H "authorization: Bearer $AA")|$([ "$($PSQL "select deleted_at from milestone_rewards where id='$GDL'")" = "$WHEN" ] && echo same)" "200|404|same"
+check "a store item's value sent without its kind is refused" "$(code -X PUT $API/gamification/admin/store-items/$SI -H "authorization: Bearer $AA" -H "$J" -d '{"rewardValue":"gold"}')" 400
+check "a gift's value sent without its kind is refused" "$(code -X PUT $API/gamification/admin/milestones/$OLDG -H "authorization: Bearer $AA" -H "$J" -d '{"rewardValue":"200"}')" 400
+check "a gift's kind sent alone is refused, even when it is the same kind" "$(code -X PUT $API/gamification/admin/milestones/$OLDG -H "authorization: Bearer $AA" -H "$J" -d '{"rewardType":"BONUS_XP"}')" 400
+check "a store item's reward can't be only spaces" "$(code -X PUT $API/gamification/admin/store-items/$SI -H "authorization: Bearer $AA" -H "$J" -d '{"type":"REAL_WORLD","rewardValue":"  "}')" 400
+# (a refused create that got through anyway leaves no item for the later store checks)
+$PSQL "update store_item set deleted_at=now() where mosque_id='$MA' and (name in ('Tt','Fr','Pp') or id='$SI')" >/dev/null
+check "a gift's kind changed without its new value is refused" "$(code -X PUT $API/gamification/admin/milestones/$OLDG -H "authorization: Bearer $AA" -H "$J" -d '{"rewardType":"TITLE"}')" 400
+check "a gift with no value says only that" "$(curl -s -X POST $API/gamification/admin/milestones -H "authorization: Bearer $AA" -H "$J" -d '{"title":"G","targetLevel":91,"rewardType":"BONUS_XP"}' | jq -r .message)" "A gift needs what it gives"
+check "a gift's value of another kind isn't called missing" "$(curl -s -X POST $API/gamification/admin/milestones -H "authorization: Bearer $AA" -H "$J" -d '{"title":"G","targetLevel":91,"rewardValue":true}' | jq -r .message)" "What the gift gives is text of up to 255 characters"
+check "a gift named with spaces only refused" "$(curl -s -X POST $API/gamification/admin/milestones -H "authorization: Bearer $AA" -H "$J" -d '{"title":"  ","targetLevel":91,"rewardValue":"100"}' | jq -r '"\(.statusCode)|\(.message)"')" "400|A gift needs a name of 1 to 255 characters"
+$PSQL "update milestone_rewards set deleted_at=now() where mosque_id='$MA' and target_level in (91,92,93)" >/dev/null
+$PSQL "update store_item set deleted_at=now() where id='$ITL'" >/dev/null # keep later store checks off this test row
 ISA=$(curl -s -X POST $API/gamification/admin/store-items -H "authorization: Bearer $AA" -H "$J" -d '{"name":"Hidden","nameAr":"مخفي","type":"REAL_WORLD","xpCost":10,"rewardValue":"x","icon":"🎁","isActive":false,"maxPerStudent":null,"stock":null,"minLevel":1}' | jq -r .id)
 check "admin form can create an item with isActive" "$($PSQL "select is_active from store_item where id='$ISA'")" f
 check "store title with its own name accepted" "$(code -X POST $API/gamification/admin/store-items -H "authorization: Bearer $AA" -H "$J" -d '{"name":"Knight","nameAr":"فارس","type":"TITLE","xpCost":10,"rewardValue":"فارس الحلقة","icon":"⭐"}')" 201
@@ -389,7 +432,9 @@ check "A's mistake still there" "$($PSQL "select deleted_at is null from recitat
 check "daily challenge routes are gone" "$(code $API/daily-challenge/circles -H "$(H $AA)")|$(code -X POST $API/daily-challenge/submit -H "$(H $AA)" -H "$J" -d '{}')" "404|404"
 # Shields aren't sold any more: rest days come from the teacher
 check "a mosque can't put a shield in its store" "$(code -X POST $API/gamification/admin/store-items -H "$(H $AA)" -H "$J" -d '{"name":"Shield","nameAr":"درع","type":"STREAK_SHIELD","xpCost":10,"rewardValue":"1","icon":"🛡️"}')" 400
-check "an item can't be changed into a shield" "$(code -X PUT $API/gamification/admin/store-items/$ITL -H "$(H $AA)" -H "$J" -d '{"name":"Old","nameAr":"قديم","type":"STREAK_SHIELD","xpCost":20,"rewardValue":"1","icon":"🛡️"}')" 400
+ITK=$($PSQL "insert into store_item(mosque_id,name,name_ar,type,xp_cost,reward_value,icon) values ('$MA','Live item','غرض','REAL_WORLD',10,'pen','✏️') returning id" | head -1)
+check "an item can't be changed into a shield, and stays as it was" "$(code -X PUT $API/gamification/admin/store-items/$ITK -H "$(H $AA)" -H "$J" -d '{"type":"STREAK_SHIELD","rewardValue":"1"}')|$($PSQL "select type from store_item where id='$ITK'")" "400|REAL_WORLD"
+$PSQL "update store_item set deleted_at=now() where id='$ITK'" >/dev/null
 # A shield row left over (restored backup, hand insert) is never listed or sold
 ITSH=$($PSQL "insert into store_item(mosque_id,name,name_ar,type,xp_cost,reward_value,icon,is_active) values ('$MA','Old shield','درع قديم','STREAK_SHIELD',10,'1','🛡️',true) returning id" | head -1)
 XPSH=$($PSQL "select total_xp from student where id='$STA'")
@@ -563,6 +608,7 @@ check "the same page twice is refused" "$(code -X POST $API/student-portal/home-
 XP0=$($PSQL "select earned_xp from student where id='$STW'")
 HR=$(curl -s -X POST $API/student-portal/home-review -H "$(H $SW)" -H "$J" -d '{"pages":[586,585]}')
 check "the student marks today's review, pages in order, with small points" "$(echo "$HR" | jq -c '.pages')|$(( $($PSQL "select earned_xp from student where id='$STW'") - XP0 ))" "[585,586]|$(echo "$HR" | jq .xp)"
+check "the answer lists the level gifts and badges the points reached" "$(echo "$HR" | jq -r '"\(.unlockedMilestones | type)|\(.newAchievements | type)"')" "array|array"
 check "the review is kept in mosque A" "$($PSQL "select mosque_id||'|'||to_char(day,'YYYY-MM-DD') from home_review where student_id='$STW'")" "$MA|$TODAY"
 check "a second review the same day is refused" "$(code -X POST $API/student-portal/home-review -H "$(H $SW)" -H "$J" -d '{"pages":[585]}')" 409
 check "points come once a day" "$(( $($PSQL "select earned_xp from student where id='$STW'") - XP0 ))" "$(echo "$HR" | jq .xp)"
@@ -948,7 +994,7 @@ if [ -n "${LOGIN_THROTTLE_LIMIT:-}" ]; then
   check "other routes have no rate limit" "$(curl -s -o /dev/null -D - $API/circles/$CA -H "$(H $A2)" | tr -d '\r' | grep -ci '^x-ratelimit-limit')" 0
   for _ in $(seq 1 "$LIM"); do curl -s -o /dev/null -X POST $API/auth/login -H "$J" -d '{"email":"nobody@halaqat.test","password":"wrong-pass"}'; done
   TL=$(curl -s -X POST $API/auth/login -H "$J" -d '{"email":"NoBody@halaqat.test","password":"wrong-pass"}')
-  check "too many tries on one account -> 429 with an Arabic message" "$(echo "$TL" | jq -r '(.statusCode|tostring)+"|"+.code+"|"+.messageAr')" "429|TOO_MANY_REQUESTS|محاولات كثيرة، انتظر دقيقة ثم حاول مرة أخرى"
+  check "too many tries on one account -> 429 with an Arabic message" "$(echo "$TL" | jq -r '(.statusCode|tostring)+"|"+.code+"|"+.messageAr')" "429|TOO_MANY_REQUESTS|محاولات كثيرة، انتظر دقيقة ثم حاول مرة أخرى."
   check "another account still logs in from the same address" "$(curl -s -o /dev/null -w '%{http_code}' -X POST $API/auth/login -H "$J" -d '{"email":"admin@halaqat.test","password":"password123"}')" 200
 else
   echo "SKIP  login limit checks (set LOGIN_THROTTLE_LIMIT, as run-all.sh does)"

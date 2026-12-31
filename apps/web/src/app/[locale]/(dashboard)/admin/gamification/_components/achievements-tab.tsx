@@ -39,6 +39,7 @@ import {
   type AchievementCriteriaType,
 } from "@/hooks/use-admin-gamification";
 import { useToast } from "@/hooks/use-toast";
+import { numberBoxValue, numberFromBox, wholeNumber } from "@/lib/number-box";
 
 import { ConfigRowActions } from "./config-row-actions";
 
@@ -56,7 +57,7 @@ const achievementSchema = z.object({
   description: z.string().min(2, "required"),
   badgeIcon: z.string().min(1, "required"),
   criteriaType: z.enum(["STREAK_DAYS", "TOTAL_XP", "TOTAL_QUESTS_CATEGORY", "JUZ_HELD", "COMMITMENT_WEEKS", "COMEBACKS"] as const),
-  criteriaTarget: z.number().min(1, "minOne"),
+  criteriaTarget: wholeNumber(1),
   criteriaCategory: z.nativeEnum(QuestCategory).nullable().optional(),
   rarity: z.enum(["COMMON", "RARE", "EPIC", "LEGENDARY"]),
 }).refine(
@@ -196,6 +197,7 @@ export function AchievementsTab() {
       cell: (row: Achievement) => (
         <ConfigRowActions
           mosqueId={row.mosqueId}
+          name={row.title}
           onEdit={() => handleOpenEdit(row)}
           onDelete={() => {
             setAchievementToDelete(row.id);
@@ -312,7 +314,8 @@ export function AchievementsTab() {
                       <Input 
                         type="number" 
                         {...field} 
-                        onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : 0)} 
+                        value={numberBoxValue(field.value)}
+                        onChange={(e) => field.onChange(numberFromBox(e.target))} 
                       />
                     </FormControl>
                     <FormDescription>

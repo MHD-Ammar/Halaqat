@@ -5,12 +5,7 @@ import { type LeaderboardEntry } from "@/hooks/use-student-leaderboard";
 import { useStudentTitle } from "@/hooks/use-student-title";
 import { cn } from "@/lib/utils";
 
-const FRAME_STYLES: Record<string, string> = {
-  default: "ring-1 ring-border",
-  gold: "ring-2 ring-attention",
-  emerald: "ring-2 ring-success",
-  rainbow: "ring-2 ring-primary",
-};
+import { frameStyle, SMALL_FRAME_STYLES } from "../../_components/avatar-frames";
 
 /** The student's own place in the weekly league, below the first three */
 export function LeaderboardRow({ student }: { student: LeaderboardEntry }) {
@@ -25,8 +20,8 @@ export function LeaderboardRow({ student }: { student: LeaderboardEntry }) {
         </div>
         <div
           className={cn(
-            "flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground",
-            FRAME_STYLES[student.activeAvatarFrame || "default"] ?? FRAME_STYLES.default,
+            "flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-bold text-accent-foreground",
+            frameStyle(student.activeAvatarFrame, SMALL_FRAME_STYLES),
           )}
         >
           {student.name.charAt(0)}

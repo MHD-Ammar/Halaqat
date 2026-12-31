@@ -18,7 +18,9 @@ const PROTECTED_FIELDS = [
 /**
  * Returns a shallow copy of `data` without the protected fields, plus any
  * `extra` keys the caller also wants to keep server-controlled (e.g. a
- * teacher may not move a quest to another circle).
+ * teacher may not move a quest to another circle). A field left undefined is
+ * left out too (a DTO's optional fields are on it as undefined), so
+ * `Object.assign` changes only what the body sent; null still clears a field.
  */
 export function writableFields<T extends object>(
   data: T,
@@ -26,6 +28,6 @@ export function writableFields<T extends object>(
 ): Partial<T> {
   const blocked = new Set<string>([...PROTECTED_FIELDS, ...extra]);
   return Object.fromEntries(
-    Object.entries(data ?? {}).filter(([key]) => !blocked.has(key)),
+    Object.entries(data ?? {}).filter(([key, value]) => !blocked.has(key) && value !== undefined),
   ) as Partial<T>;
 }

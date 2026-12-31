@@ -25,6 +25,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { useAdminEvents, useCreateEvent, useUpdateEvent, useDeleteEvent, type SeasonalEvent } from "@/hooks/use-admin-gamification";
 import { useToast } from "@/hooks/use-toast";
+import { numberBoxValue, numberFromBox } from "@/lib/number-box";
 import { formatDate } from "@/lib/utils";
 
 const eventSchema = z.object({
@@ -34,7 +35,12 @@ const eventSchema = z.object({
   descriptionAr: z.string().optional().nullable(),
   startsAt: z.string().min(1, "required"),
   endsAt: z.string().min(1, "required"),
-  xpMultiplier: z.number().min(1, "minOne"),
+  xpMultiplier: z
+    .number({ error: (issue) => (issue.input === Infinity ? "multiplierMax" : issue.input === undefined ? "required" : issue.input === -Infinity ? "minOne" : "invalid") })
+    .min(1, "minOne")
+    // (the database keeps one decimal place, up to 99.9)
+    .max(99.9, "multiplierMax")
+    .refine((multiplier) => Number.isInteger(Math.round(multiplier * 10 * 1e6) / 1e6), "oneDecimal"),
   icon: z.string().min(1, "required"),
   themeColor: z.string().min(1, "required"),
   isActive: z.boolean(),
@@ -321,7 +327,8 @@ export function EventsTab() {
                         type="number" 
                         step="0.1"
                         {...field} 
-                        onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : 1)} 
+                        value={numberBoxValue(field.value)}
+                        onChange={(e) => field.onChange(numberFromBox(e.target))} 
                       />
                     </FormControl>
                     <FormMessage />

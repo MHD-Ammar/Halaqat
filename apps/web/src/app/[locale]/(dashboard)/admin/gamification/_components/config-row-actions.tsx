@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 interface ConfigRowActionsProps {
   /** Platform defaults (mosqueId null) are shared by every mosque and read-only here. */
   mosqueId: string | null;
+  /** The row's name as the table shows it, so a screen reader says which row each button is for */
+  name: string;
   onEdit: () => void;
   onDelete: () => void;
 }
@@ -18,7 +20,7 @@ interface ConfigRowActionsProps {
  * achievement). Platform defaults get a badge instead, because the API only
  * lets an admin change their own mosque's rows.
  */
-export function ConfigRowActions({ mosqueId, onEdit, onDelete }: ConfigRowActionsProps) {
+export function ConfigRowActions({ mosqueId, name, onEdit, onDelete }: ConfigRowActionsProps) {
   const t = useTranslations("AdminGamification");
 
   if (mosqueId === null) {
@@ -33,7 +35,7 @@ export function ConfigRowActions({ mosqueId, onEdit, onDelete }: ConfigRowAction
 
   return (
     <div className="flex items-center justify-end gap-2">
-      <Button variant="outline" size="icon" onClick={onEdit}>
+      <Button variant="outline" size="icon" onClick={onEdit} aria-label={t("rowEdit", { name })}>
         <Pencil className="h-4 w-4" />
       </Button>
       <Button
@@ -41,6 +43,7 @@ export function ConfigRowActions({ mosqueId, onEdit, onDelete }: ConfigRowAction
         size="icon"
         className="text-destructive hover:bg-destructive/10"
         onClick={onDelete}
+        aria-label={t("rowDelete", { name })}
       >
         <Trash2 className="h-4 w-4" />
       </Button>

@@ -281,7 +281,7 @@ export class StudentPortalController {
   @Post("home-review")
   @ApiOperation({ summary: "Mark today's review at home" })
   recordHomeReview(@CurrentUser() user: { studentId: string; mosqueId: string }, @Body() dto: RecordHomeReviewDto) {
-    return this.homeReviewService.record(user.studentId, user.mosqueId, dto.pages);
+    return this.studentPortalService.recordHomeReview(user.studentId, user.mosqueId, dto.pages);
   }
 
   /**
@@ -324,7 +324,7 @@ export class StudentPortalController {
   @Patch("recitation-reward/:id/seen")
   @ApiOperation({
     summary: "Mark recitation reward as seen",
-    description: "Dismisses the surprise loot popup for a specific recitation",
+    description: "Marks the reward shown for a recitation (its XP, said openly) as seen",
   })
   async markRecitationRewardSeen(
     @CurrentUser() user: { id: string; studentId: string },

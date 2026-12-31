@@ -61,7 +61,41 @@
     "tooManyRequests": "Too many attempts. Please wait and try again.",
     "serverError": "Server error. Please try again later.",
     "forbiddenStudent": "You can't access another student's profile.",
-    "forbiddenCircleMove": "You can't move a student to a circle you don't own."
+    "forbiddenCircleMove": "You can't move a student to a circle you don't own.",
+    "rewardXpInvalid": "Extra XP needs a whole number from 1 to {max}.",
+    "rewardFrameInvalid": "A frame needs one of the app's frames: {frames}.",
+    "rewardTitleInvalid": "A title needs its text.",
+    "giftTypeInvalid": "Choose what the gift gives: extra XP, a frame or a title.",
+    "rewardMisconfigured": "This reward is set up wrongly; ask your mosque admin.",
+    "giftAlreadyClaimed": "This gift was already claimed.",
+    "giftNotFound": "This gift doesn't exist, or you haven't reached its level yet.",
+    "rewardUnavailable": "This reward is no longer available.",
+    "notEnoughXp": "You don't have enough XP for this.",
+    "levelTooLow": "Your level is below what this item needs.",
+    "purchaseLimitReached": "You have bought this item as many times as allowed.",
+    "outOfStock": "This item is out of stock.",
+    "itemUnavailable": "This item isn't available right now.",
+    "questNotActive": "This quest isn't active.",
+    "questAlreadyDone": "You already finished this quest for this period.",
+    "rewardFrameInvalidNoList": "A frame needs one of the app's frames.",
+    "rewardValueWithKind": "Give the reward's new value with its new kind.",
+    "giftLevelInvalid": "A gift's level is a whole number from 1 to {level}.",
+    "giftNameInvalid": "A gift needs a name of 1 to {text} characters.",
+    "giftValueTooLong": "What the gift gives is text of up to {text} characters.",
+    "giftValueMissing": "A gift needs what it gives.",
+    "rewardKindWithValue": "Give the reward's kind with its value.",
+    "storeNameInvalid": "An item needs an English name of {min} to {text} characters.",
+    "storeIconInvalid": "An item needs an icon of up to {icon} characters.",
+    "storeNumberInvalid": "Prices, stock, limits and levels are whole numbers within what the app takes (0 or more, and the lowest level is 1).",
+    "storeActiveMissing": "Say whether the item is on sale.",
+    "storeKindInvalid": "Choose what kind of item it is.",
+    "storeValueInvalid": "What the item gives is text of 1 to {text} characters.",
+    "storeDescriptionInvalid": "A description is text.",
+    "storeNameArInvalid": "An item needs an Arabic name of {min} to {text} characters.",
+    "storeStockMoved": "The stock changed while saving (a purchase or a restock); check the number and save again.",
+    "storeStockWithRead": "A new stock is sent with the stock it was read at.",
+    "network": "Couldn't reach the server; check your connection and try again.",
+    "timeout": "The server didn't answer in time; try again."
   },
   "Nav": {
     "overview": "Overview",
@@ -159,11 +193,12 @@
         "titlePlaceholder": "e.g. Bronze Pioneer",
         "rewardType": "Reward Type",
         "selectType": "Select type",
-        "rewardValue": "Reward Value / Link",
-        "valuePlaceholder": "e.g. 500 or image_url.png",
+        "rewardValue": "What the gift gives",
+        "valuePlaceholder": "e.g. 500, or gold for a frame, or the title text",
         "cancel": "Cancel",
         "create": "Create",
-        "save": "Save Changes"
+        "save": "Save Changes",
+        "framePlaceholder": "Choose the frame"
       },
       "columns": {
         "level": "Lvl",
@@ -181,9 +216,24 @@
         "updated": "Milestone updated successfully",
         "deleted": "Milestone deleted successfully",
         "operationFailed": "Operation failed",
-        "deleteFailed": "Delete failed"
+        "deleteFailed": "Delete failed",
+        "changedMeanwhile": "This gift was just changed elsewhere; the form shows it as it is now, with your changes kept. Where the same field was changed there, it shows that change: enter yours again if you still want it, then save.",
+        "updatedElsewhere": "This gift was changed elsewhere, so the form closed without saving anything.",
+        "deletedElsewhere": "This gift was deleted elsewhere, so nothing was saved.",
+        "alreadyDeleted": "This gift was already deleted elsewhere.",
+        "noAnswer": "The server couldn't confirm the save, so it isn't known whether it was saved. What you typed is kept; check the list before saving again.",
+        "unknownOutcome": "The server couldn't confirm it, so it isn't known whether it went through. The list is read again so you can see."
       },
-      "levelTitleTaken": "This is already a level title; choose another name"
+      "levelTitleTaken": "This is already a level title; choose another name",
+      "needsFixing": "Needs fixing",
+      "types": {
+        "BONUS_XP": "Extra XP",
+        "AVATAR_FRAME": "Picture frame",
+        "TITLE": "Title"
+      },
+      "xpInvalid": "Enter a whole number from 1 to {max}.",
+      "frameInvalid": "Pick one of the frames: {frames}.",
+      "titleInvalid": "Enter the title's text."
     },
     "achievements": {
       "title": "Achievements",
@@ -320,11 +370,12 @@
         "activeDesc": "Students only see active items.",
         "placeholderNameEn": "e.g. Gold Frame",
         "placeholderNameAr": "e.g. إطار ذهبي",
-        "placeholderRewardValue": "e.g. gold (a frame name) or the title text",
+        "placeholderRewardValue": "e.g. gold for a frame, 100 for XP, or the title text",
         "unlimited": "Unlimited",
         "cancel": "Cancel",
         "create": "Create",
-        "save": "Save changes"
+        "save": "Save changes",
+        "framePlaceholder": "Choose the frame"
       },
       "columns": {
         "icon": "Icon",
@@ -353,9 +404,24 @@
         "updated": "Item updated",
         "deleted": "Item deleted",
         "operationFailed": "Something went wrong",
-        "deleteFailed": "Could not delete"
+        "deleteFailed": "Could not delete",
+        "deletedElsewhere": "This item was deleted elsewhere, so nothing was saved.",
+        "changedMeanwhile": "This item was just changed elsewhere; the form shows it as it is now, with your changes kept. Where the same field was changed there, it shows that change: enter yours again if you still want it, then save.",
+        "updatedElsewhere": "This item was changed elsewhere, so the form closed without saving anything.",
+        "stockMovedMeanwhile": "The stock changed (purchases or a restock) and is now {stock}. Nothing was saved: what you typed is kept, so check the stock and save again.",
+        "alreadyDeleted": "This item was already deleted elsewhere.",
+        "noAnswer": "The server couldn't confirm the save, so it isn't known whether it was saved. What you typed is kept; check the list before saving again.",
+        "stockNow": "The stock is now {stock}.",
+        "unknownOutcome": "The server couldn't confirm it, so it isn't known whether it went through. The list is read again so you can see."
       },
-      "levelTitleTaken": "This is already a level title; choose another name"
+      "levelTitleTaken": "This is already a level title; choose another name",
+      "frameInvalid": "Pick one of the frames: {frames}.",
+      "xpInvalid": "Enter a whole number from 1 to {max}.",
+      "titleInvalid": "Enter the title's text.",
+      "needsFixing": "Needs fixing; students don't see it",
+      "rowActions": {
+        "onSale": "{name} on sale"
+      }
     }
   },
   "Auth": {
@@ -697,15 +763,20 @@
     "xpProgress": "XP Progress",
     "keepItUp": "Keep up the great work!",
     "startTodayQuests": "Start Today's Quests 🚀",
-    "rewardChests": "Reward Chests",
-    "opened": "Opened",
-    "chest": "Reward Chest",
-    "opening": "Opening...",
-    "openChest": "Open Chest 🎁",
-    "unlockedAtLevel": "Unlocked at level {level}",
+    "levelGifts": "Level gifts",
+    "giftClaimed": "Claimed",
+    "levelGift": "Level gift",
+    "claimingGift": "Claiming...",
+    "claimGift": "Claim your gift",
+    "giftForLevel": "Gift for level <n>{level}</n>",
     "congratulations": "Congratulations!",
-    "claimedRewardMessage": "You successfully unlocked {title}!",
-    "reward": "Reward",
+    "giftReceived": "You received {title}.",
+    "claimGiftFailed": "The gift wasn't claimed",
+    "giftsLoadError": "Your level gifts couldn't be shown",
+    "noGiftsYet": "Your first gift comes when you reach its level, and you'll find it here.",
+    "giftXp": "{count, plural, other {<n>+{xp}</n> XP}}",
+    "giftTitle": "The title “{title}”",
+    "giftFrame": "A new frame for your picture: {frame}",
     "maxLevelReached": "Max Level Reached!",
     "closeToNextLevel": "You are very close!",
     "levelProgress": "Level Progress",
@@ -726,11 +797,11 @@
     "soundOff": "Sound off",
     "today": "Today",
     "awesome": "Awesome",
-    "surprise": "Pleasant Surprise! 🌟",
+    "recitationRecorded": "Your recitation is recorded 🌟",
     "recitationEvaluation": "Your teacher graded your recitation of {surah} as",
     "yourRecitation": "your recitation",
-    "extraXp": "Extra XP point",
-    "claimPoints": "Awesome! Claim points",
+    "extraXp": "{count, plural, one {Extra XP point} other {Extra XP points}}",
+    "rewardSeen": "Great!",
     "noRecentRecitations": "No recent recitations yet",
     "recitationHistory": "Recitation History",
     "latestEvaluations": "Your latest evaluations from the teacher",
@@ -765,8 +836,8 @@
       "questCompletedNoTitle": "{name} completed quest {item}!",
       "achievementCompleted": "{name} ({title}) unlocked achievement {item}!",
       "achievementCompletedNoTitle": "{name} unlocked achievement {item}!",
-      "milestoneCompleted": "{name} ({title}) opened reward {item}!",
-      "milestoneCompletedNoTitle": "{name} opened reward {item}!",
+      "milestoneCompleted": "A new gift for {name} ({title}): {item}",
+      "milestoneCompletedNoTitle": "A new gift for {name}: {item}",
       "levelUpCompleted": "{name} reached level {item}!",
       "levelUpCompletedNoTitle": "{name} reached level {item}!",
       "leaguePromotionCompleted": "{name} was promoted to {item}!",
@@ -800,7 +871,7 @@
     "myAchievementsDesc": "Your level, balance and badges in one place.",
     "badgesTitle": "Badges",
     "myProfile": "My profile",
-    "rewardChestsDesc": "Each new level opens a new gift, and you can see what's inside before you open it.",
+    "levelGiftsDesc": "Some levels bring a gift, and you see what it holds before you claim it.",
     "leagueLoadError": "Couldn't load the league",
     "promotionNote": "{count, plural, one {The first place moves up a league at the end of the week} other {The first # places move up a league at the end of the week}}",
     "yourPlace": "Your place in the league",
@@ -810,7 +881,8 @@
     "leaguePoints": "{count, plural, one {# point} other {# points}}",
     "leagueWeekPoints": "League points",
     "badgeNew": "New",
-    "comebackCountsAfterClose": "A comeback counts once the teacher records that session's attendance or your recitation in it."
+    "comebackCountsAfterClose": "A comeback counts once the teacher records that session's attendance or your recitation in it.",
+    "giftNotReady": "The mosque needs to set this gift up before you can claim it."
   },
   "Exams": {
     "title": "Exams",
@@ -1109,11 +1181,12 @@
     "levelUp": "Level Up! 🎉",
     "youReachedLevel": "You've reached Level",
     "xp": "XP",
-    "earnedToday": "Earned Today",
     "totalXp": "Total XP",
     "newAchievement": "New achievement unlocked!",
     "great": "Great!",
-    "newChestUnlocked": "You unlocked a new chest!"
+    "newGiftUnlocked": "A new level gift is waiting for you!",
+    "reachedLevel": "You reached level <n>{level}</n>",
+    "xpGained": "Just earned"
   },
   "QuestCategory": {
     "PRAYER": "Prayers",
@@ -1245,7 +1318,9 @@
     "confirmCancellationBtn": "Confirm cancellation",
     "confirmFulfillmentText": "Did you hand the prize to the student? The request will be closed.",
     "confirmCancellationText": "Cancel the request? The points go back to the student's balance automatically.",
-    "notesPlaceholder": "Add a note here..."
+    "notesPlaceholder": "Add a note here...",
+    "rowEdit": "Edit {name}",
+    "rowDelete": "Delete {name}"
   },
   "PageHistorySheet": {
     "title": "Page {pageNumber} Recitation History",
@@ -1264,7 +1339,16 @@
     "minOneRow": "Add at least one row",
     "minOneColumn": "Add at least one column",
     "minOneOption": "Add at least one option",
-    "categoryRequired": "Choose a category for this kind of goal"
+    "categoryRequired": "Choose a category for this kind of goal",
+    "wholeNumber": "Enter a whole number",
+    "levelMax": "The highest level you can enter is {level}",
+    "tooLong": "This is longer than allowed ({text} characters)",
+    "changedElsewhere": "Changed elsewhere just now; this shows that change",
+    "iconTooLong": "An icon is up to {icon} characters",
+    "nameLength": "A name is {min} to {text} characters",
+    "numberTooBig": "This number is larger than allowed",
+    "multiplierMax": "The highest multiplier is 99.9",
+    "oneDecimal": "Use one decimal place at most"
   },
   "QuestFrequency": {
     "DAILY": "Daily",
@@ -1768,5 +1852,10 @@
     "added": "Student added",
     "addedDescription": "{name} joined this circle.",
     "addFailed": "The student wasn't added"
+  },
+  "AvatarFrames": {
+    "gold": "Gold",
+    "emerald": "Emerald",
+    "rainbow": "Rainbow"
   }
 }

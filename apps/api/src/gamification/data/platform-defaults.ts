@@ -20,11 +20,11 @@ export const PLATFORM_QUESTS = [
 ] as const;
 
 export const PLATFORM_MILESTONES = [
-  { id: "91111111-1111-4111-a111-111111111111", targetLevel: 2, title: "صندوق المبتدئين", rewardType: RewardType.BONUS_XP, rewardValue: "100" },
-  { id: "92222222-2222-4222-a222-222222222222", targetLevel: 5, title: "صندوق المثابر", rewardType: RewardType.BONUS_XP, rewardValue: "300" },
-  { id: "93333333-3333-4333-a333-333333333333", targetLevel: 10, title: "الصندوق الفضي", rewardType: RewardType.BONUS_XP, rewardValue: "500" },
-  { id: "94444444-4444-4444-a444-444444444444", targetLevel: 15, title: "الصندوق الذهبي", rewardType: RewardType.BONUS_XP, rewardValue: "750" },
-  { id: "95555555-5555-4555-a555-555555555555", targetLevel: 20, title: "صندوق الحافظ", rewardType: RewardType.BONUS_XP, rewardValue: "1000" },
+  { id: "91111111-1111-4111-a111-111111111111", targetLevel: 2, title: "هدية المبتدئين", titleEn: "Starter gift", rewardType: RewardType.BONUS_XP, rewardValue: "100" },
+  { id: "92222222-2222-4222-a222-222222222222", targetLevel: 5, title: "هدية المثابر", titleEn: "Steady gift", rewardType: RewardType.BONUS_XP, rewardValue: "300" },
+  { id: "93333333-3333-4333-a333-333333333333", targetLevel: 10, title: "الهدية الفضية", titleEn: "Silver gift", rewardType: RewardType.BONUS_XP, rewardValue: "500" },
+  { id: "94444444-4444-4444-a444-444444444444", targetLevel: 15, title: "الهدية الذهبية", titleEn: "Gold gift", rewardType: RewardType.BONUS_XP, rewardValue: "750" },
+  { id: "95555555-5555-4555-a555-555555555555", targetLevel: 20, title: "هدية الحافظ", titleEn: "Hafiz gift", rewardType: RewardType.BONUS_XP, rewardValue: "1000" },
 ] as const;
 
 export const PLATFORM_ACHIEVEMENTS = [
