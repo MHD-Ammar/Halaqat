@@ -71,6 +71,35 @@ test("a student signs in and sees their next lesson and review at home", async (
     await shot(page, "46-student-home-review-done");
   }
 
+  // (the review's points can open reward windows, a new level or a badge just earned: each is
+  // closed first, a little over the windows' second-tap guard apart)
+  const rewardWindow = page.getByRole("dialog");
+  if (await rewardWindow.first().waitFor({ state: "visible", timeout: 3000 }).then(() => true, () => false)) {
+    await shot(page, "46a-student-reward-window");
+    for (let tries = 0; tries < 10 && (await rewardWindow.first().isVisible()); tries++) {
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(600);
+    }
+    await expect(rewardWindow).toHaveCount(0);
+  }
+
+  // The daily reminder, at the foot of today's card: a time the student picks (ADR 0004)
+  // (a browser here refuses notifications until they're allowed, as the student would allow them)
+  await page.context().grantPermissions(["notifications"]);
+  await page.getByRole("button", { name: ar.Reminder.openOff }).click();
+  const reminder = page.getByRole("dialog");
+  await expect(reminder.getByText(ar.Reminder.title)).toBeVisible();
+  // (a test browser may have no push service: then the sheet says why the button waits, never a bare disabled button)
+  const turnOn = reminder.getByRole("button", { name: ar.Reminder.turnOn });
+  await expect(turnOn).toBeVisible();
+  if (await turnOn.isDisabled()) {
+    const why = [ar.Reminder.unsupported, ar.Reminder.blocked, ar.Reminder.needsInstall].map((line) => reminder.getByText(line));
+    await expect(why.reduce((one, next) => one.or(next))).toBeVisible();
+  }
+  await shot(page, "46b-student-reminder");
+  await page.keyboard.press("Escape");
+  await expect(reminder).toBeHidden();
+
   // The third card: the goal the whole circle works toward
   const goal = page.getByText(ar.CircleGoal.myTitle);
   await goal.scrollIntoViewIfNeeded();

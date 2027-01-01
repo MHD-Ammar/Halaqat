@@ -1,4 +1,4 @@
-import { LEVEL_GIFT_MAX_XP, LEVEL_GIFT_MESSAGES, MILESTONE_FORM_MESSAGES, RECALL_AIM, REWARD_FIELD_LIMITS as LIMITS, SAVE_KEY_MESSAGES, STORE_FORM_MESSAGES } from "@halaqat/types";
+import { LEVEL_GIFT_MAX_XP, LEVEL_GIFT_MESSAGES, MILESTONE_FORM_MESSAGES, RECALL_AIM, REMINDER_MESSAGES, REWARD_FIELD_LIMITS as LIMITS, SAVE_KEY_MESSAGES, STORE_FORM_MESSAGES } from "@halaqat/types";
 
 import { ERROR_CODES, ErrorCode } from "./error-codes";
 
@@ -165,6 +165,9 @@ export const KNOWN_MESSAGES_AR: Readonly<Record<string, string>> = {
   "A season that has started keeps its dates": "الموسم الذي بدأ تبقى تواريخه كما هي",
   "A season that has started stays in the archive": "الموسم الذي بدأ يبقى في الأرشيف",
   "startsOn must be a date like 2027-02-06": "اختر يوم بداية الموسم",
+  "Notifications can't be turned on from this browser": "لا يمكن تفعيل التنبيهات من هذا المتصفح",
+  [REMINDER_MESSAGES.invalidTime]: "وقت التذكير يكون كل ربع ساعة من 7:00 صباحاً حتى 8:45 مساءً",
+  [REMINDER_MESSAGES.oldKey]: "حدّث الصفحة ثم حاول مرة أخرى",
   "startDate must be a date like 2027-01-02": "اختر تاريخ بداية التحدي",
   "endDate must be a date like 2027-01-02": "اختر تاريخ نهاية التحدي",
   "Rest days must be real dates": "أيام الراحة يجب أن تكون تواريخ صحيحة",

@@ -99,7 +99,8 @@
     "storeStockMoved": "The stock changed while saving (a purchase or a restock); check the number and save again.",
     "storeStockWithRead": "A new stock is sent with the stock it was read at.",
     "network": "Couldn't reach the server; check your connection and try again.",
-    "timeout": "The server didn't answer in time; try again."
+    "timeout": "The server didn't answer in time; try again.",
+    "reminderOldKey": "Refresh the page, then try again."
   },
   "Nav": {
     "overview": "Overview",
@@ -1922,5 +1923,24 @@
     "stripRunning": "{name} · week {week} of {weeks}",
     "stripEnded": "{name} has ended. See how it went in your achievements",
     "stripNext": "{name} starts on {date}"
+  },
+  "Reminder": {
+    "openOff": "Remind me every day",
+    "openOn": "Daily reminder: {time}",
+    "title": "Daily reminder",
+    "description": "One reminder a day at the time you pick, only if you haven't come or reviewed yet, and none on rest days or at night. If you miss a session, a gentle note says your circle is waiting for you.",
+    "timeLabel": "Reminder time",
+    "turnOn": "Turn on the reminder",
+    "saveTime": "Save the time",
+    "turnOff": "Turn off the reminder",
+    "on": "You'll get the reminder every day at {time}",
+    "off": "The daily reminder is off",
+    "failed": "The reminder wasn't saved",
+    "deniedTitle": "Notifications weren't allowed",
+    "denied": "Allow notifications for this app so the reminder can reach you.",
+    "blocked": "Notifications are blocked for this app. Allow them in the browser's settings, then come back here.",
+    "needsInstall": "On an iPhone the reminder arrives only after you add the app to the home screen: the Share button, then \"Add to Home Screen\".",
+    "unsupported": "This browser doesn't support notifications. Try Chrome on Android.",
+    "otherDevice": "The reminder is on at {time} on another device. Turn it on here too to get it on this device."
   }
 }

@@ -25,6 +25,8 @@
     "platform-owner:prod": "node dist/platform-owner.js",
     "memory:rebuild": "pnpm types:build && ts-node --project tsconfig.json -r tsconfig-paths/register src/rebuild-memory.ts",
     "memory:rebuild:prod": "node dist/rebuild-memory.js",
+    "reminders:due": "pnpm types:build && ts-node --project tsconfig.json -r tsconfig-paths/register src/reminders-due.ts",
+    "reminders:due:prod": "node dist/reminders-due.js",
     "db:reset": "pnpm types:build && ts-node --project tsconfig.json -r tsconfig-paths/register src/db-reset.ts",
     "test": "jest",
     "test:watch": "jest --watch",

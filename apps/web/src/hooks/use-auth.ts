@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import { useCallback } from "react";
 
 import { TOKEN_COOKIE_NAME } from "@/lib/api";
+import { signOutPushHere } from "@/lib/push";
 
 import { useUserProfile } from "./use-user-profile";
 
@@ -43,6 +44,10 @@ export function useAuth() {
    * Logout - clears token, cache, and redirects
    */
   const logout = useCallback(() => {
+    const isStudentUser = profile?.role === "STUDENT";
+    // A student's phone stops getting their reminders (the token is kept for that one request)
+    if (isStudentUser) void signOutPushHere(Cookies.get(TOKEN_COOKIE_NAME));
+
     // Remove the auth token cookie
     Cookies.remove(TOKEN_COOKIE_NAME);
 
@@ -50,7 +55,6 @@ export function useAuth() {
     queryClient.clear();
 
     // Redirect to appropriate login page
-    const isStudentUser = profile?.role === "STUDENT";
     router.push(isStudentUser ? "/student-login" : "/login");
     router.refresh();
   }, [queryClient, router, profile?.role]);

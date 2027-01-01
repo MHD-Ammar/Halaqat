@@ -27,6 +27,9 @@ pnpm build >"$TMP_DIR/build.log" 2>&1 || { echo "BUILD FAILED"; tail -5 "$TMP_DI
 # A login limit high enough for the flows' own logins, whatever .env says;
 # tenant-flow uses it up at the end.
 export LOGIN_THROTTLE_LIMIT=30
+# No push keys, whatever .env says (pnpm dev:setup makes some): the flows start
+# one with throwaway keys themselves where they need it
+export VAPID_PUBLIC_KEY= VAPID_PRIVATE_KEY=
 node dist/main >"$TMP_DIR/api.log" 2>&1 &
 APIPID=$!
 for _ in $(seq 1 60); do curl -s -o /dev/null "http://127.0.0.1:${PORT:-3001}/api" && break; sleep 1; done

@@ -28,6 +28,14 @@ export class PushSubscription {
   @Column({ name: 'p256dh_key', type: 'text' })
   p256dhKey!: string;
 
+  /** The app's language the student turned notifications on in ('ar' or 'en'): the pushes come in it */
+  @Column({ type: 'varchar', length: 2, default: 'ar' })
+  locale!: 'ar' | 'en';
+
+  /** The server's public key the phone subscribed with: one made with an earlier key gets nothing, so it is switched off */
+  @Column({ name: 'server_key', type: 'varchar', length: 100, nullable: true })
+  serverKey!: string | null;
+
   @Column({ name: 'is_active', type: 'boolean', default: true })
   isActive!: boolean;
 

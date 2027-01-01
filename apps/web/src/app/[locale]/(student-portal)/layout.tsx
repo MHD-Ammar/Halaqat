@@ -23,6 +23,7 @@ import { useStudentDashboard } from "@/hooks/use-student-portal";
 import { useUserProfile } from "@/hooks/use-user-profile";
 import { Link, useRouter } from "@/i18n/routing";
 import { TOKEN_COOKIE_NAME } from "@/lib/api";
+import { signOutPushHere } from "@/lib/push";
 
 import { StudentBottomNav } from "./_components/StudentBottomNav";
 import { GiftCelebrationProvider } from "./student-portal/_components/gift-celebration";
@@ -75,6 +76,8 @@ export default function StudentPortalLayout({
   }, [isLoading, profile, router]);
 
   const handleLogout = useCallback(() => {
+    // The phone stops getting this student's reminders (the token is kept for that one request)
+    void signOutPushHere(Cookies.get(TOKEN_COOKIE_NAME));
     Cookies.remove(TOKEN_COOKIE_NAME);
     queryClient.clear();
     router.push("/student-login");

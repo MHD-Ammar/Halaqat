@@ -122,6 +122,9 @@ red and never as a loss.
   still until it's pressed again. Closing the student's sheet lets them go,
   with any Mushaf marks not saved, as closing always has. A reward that wasn't confirmed can be
   pressed again even when the week's budget reads used up.
+- The student's daily reminder sits at the foot of today's card as one quiet
+  line; its sheet picks a quarter hour and asks the browser for notifications
+  only when the student presses to turn it on (ADR 0004).
 - Phone sheets (`Sheet side="bottom"`) for per-student actions in the circle;
   dialogs for forms on desktop.
 - One feature, one folder: `components/<feature>/` (for example `plans/`,

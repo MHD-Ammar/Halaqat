@@ -1,5 +1,7 @@
 self.addEventListener('push', (event) => {
   const data = event.data?.json() ?? {};
+  // The server sends the push in the language the student turned notifications on in
+  const english = data.lang === 'en';
   event.waitUntil(
     self.registration.showNotification(data.title || 'حلقات', {
       body: data.body,
@@ -7,8 +9,8 @@ self.addEventListener('push', (event) => {
       badge: data.badge || '/icons/icon-72x72.png',
       tag: data.tag || 'halaqat-notification',
       data: data.data,
-      dir: 'rtl',
-      lang: 'ar',
+      dir: english ? 'ltr' : 'rtl',
+      lang: english ? 'en' : 'ar',
     }),
   );
 });

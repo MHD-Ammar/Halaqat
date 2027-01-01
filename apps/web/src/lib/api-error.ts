@@ -18,7 +18,7 @@
  * All keys live under the `ApiErrors` namespace in the message catalogues.
  */
 
-import { failedCheckMessages, LEVEL_GIFT_MAX_XP, LEVEL_GIFT_MESSAGES, MILESTONE_FORM_MESSAGES, STORE_FORM_MESSAGES } from "@halaqat/types";
+import { failedCheckMessages, LEVEL_GIFT_MAX_XP, LEVEL_GIFT_MESSAGES, MILESTONE_FORM_MESSAGES, REMINDER_MESSAGES, STORE_FORM_MESSAGES } from "@halaqat/types";
 import type { AxiosError } from "axios";
 
 import { limitValues } from "./form-limits";
@@ -53,6 +53,7 @@ const KNOWN_MESSAGE_KEYS: Record<string, string> = {
   [MILESTONE_FORM_MESSAGES.title]: "giftNameInvalid",
   [MILESTONE_FORM_MESSAGES.value]: "giftValueTooLong",
   [MILESTONE_FORM_MESSAGES.valueMissing]: "giftValueMissing",
+  [REMINDER_MESSAGES.oldKey]: "reminderOldKey",
   [STORE_FORM_MESSAGES.name]: "storeNameInvalid",
   [STORE_FORM_MESSAGES.nameAr]: "storeNameArInvalid",
   [STORE_FORM_MESSAGES.icon]: "storeIconInvalid",

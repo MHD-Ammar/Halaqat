@@ -18,6 +18,8 @@ import {
   UseInterceptors,
   ClassSerializerInterceptor,
   Patch,
+  Put,
+  Query,
   Delete,
 } from "@nestjs/common";
 import {
@@ -40,6 +42,8 @@ import { StoreService } from "../gamification/store.service";
 import { MemoryService } from "../memory/memory.service";
 import { NotificationService } from "../notifications/notification.service";
 import { PlansService } from "../plans/plans.service";
+import { PushEndpointDto, PushSubscriptionDto, SetReminderDto } from "../reminders/dto/reminder.dto";
+import { RemindersService } from "../reminders/reminders.service";
 import { SeasonsService } from "../seasons/seasons.service";
 
 @ApiTags("Student Portal")
@@ -59,6 +63,7 @@ export class StudentPortalController {
     private readonly homeReviewService: HomeReviewService,
     private readonly circleChallengeService: CircleChallengeService,
     private readonly seasonsService: SeasonsService,
+    private readonly remindersService: RemindersService,
   ) {}
 
   /**
@@ -379,18 +384,41 @@ export class StudentPortalController {
   @Post("push/subscribe")
   @ApiOperation({ summary: "Subscribe to push notifications" })
   async subscribePush(
-    @CurrentUser() user: { id: string; studentId: string },
-    @Body() subscriptionData: any,
+    @CurrentUser() user: { id: string; studentId: string; mosqueId: string },
+    @Body() subscriptionData: PushSubscriptionDto,
   ) {
-    return this.notificationService.subscribe(user.studentId, subscriptionData);
+    return this.remindersService.turnOnPhone(user.studentId, user.mosqueId, subscriptionData);
   }
 
   @Delete("push/unsubscribe")
   @ApiOperation({ summary: "Unsubscribe from push notifications" })
   async unsubscribePush(
     @CurrentUser() user: { id: string; studentId: string },
-    @Body() body: { endpoint: string },
+    @Body() body: PushEndpointDto,
   ) {
     return this.notificationService.unsubscribe(user.studentId, body.endpoint);
   }
+
+  /** GET /student-portal/reminder: the daily reminder's time and the server's push key (ADR 0004) */
+  @Get("reminder")
+  @ApiOperation({ summary: "The student's daily reminder" })
+  getReminder(@CurrentUser() user: { studentId: string; mosqueId: string }, @Query("endpoint") endpoint?: string) {
+    return this.remindersService.settings(user.studentId, user.mosqueId, endpointParam(endpoint));
+  }
+
+  /** PUT /student-portal/reminder: a quarter hour from 07:00 to 20:45, or null to turn it off */
+  @Put("reminder")
+  @ApiOperation({ summary: "Set or turn off the student's daily reminder" })
+  setReminder(
+    @CurrentUser() user: { studentId: string; mosqueId: string },
+    @Body() dto: SetReminderDto,
+    @Query("endpoint") endpoint?: string,
+  ) {
+    return this.remindersService.setTime(user.studentId, user.mosqueId, dto.time, endpointParam(endpoint));
+  }
+}
+
+/** `?endpoint=`: the asking device's push endpoint, so the reminder's answer says whether it gets it */
+function endpointParam(endpoint: unknown): string | undefined {
+  return typeof endpoint === "string" ? endpoint.slice(0, 1000) : undefined;
 }

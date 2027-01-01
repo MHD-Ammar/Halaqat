@@ -32,6 +32,17 @@ fi
 step "2/5 Installing packages"
 pnpm install --frozen-lockfile
 
+# Push keys for the student's daily reminder, once (a local .env made before them gets them too)
+if [ -z "${VAPID_PUBLIC_KEY:-}" ] || [ -z "${VAPID_PRIVATE_KEY:-}" ]; then
+  keys=$(cd apps/api && node -e "const k=require('web-push').generateVAPIDKeys();console.log(k.publicKey+' '+k.privateKey)")
+  pub=${keys% *}; priv=${keys#* }
+  grep -q '^VAPID_PUBLIC_KEY=' .env || printf '\nVAPID_PUBLIC_KEY=\n' >> .env
+  grep -q '^VAPID_PRIVATE_KEY=' .env || printf '\nVAPID_PRIVATE_KEY=\n' >> .env
+  sed -i.bak -e "s|^VAPID_PUBLIC_KEY=.*|VAPID_PUBLIC_KEY=$pub|" -e "s|^VAPID_PRIVATE_KEY=.*|VAPID_PRIVATE_KEY=$priv|" .env && rm -f .env.bak
+  set -a; . ./.env; set +a
+  echo "Made push keys for the daily reminder"
+fi
+
 step "3/5 Database"
 port_open() { node -e 'const s=require("net").connect(+process.argv[2],process.argv[1]);s.on("connect",()=>process.exit(0));s.on("error",()=>process.exit(1));setTimeout(()=>process.exit(1),1500)' "${DB_HOST:-localhost}" "${DB_PORT:-5432}"; }
 compose=""

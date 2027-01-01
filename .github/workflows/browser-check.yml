@@ -72,6 +72,8 @@ jobs:
           JWT_EXPIRATION=1d
           LOGIN_THROTTLE_LIMIT=50
           ENV
+          # Throwaway push keys, so the student's reminder screen shows
+          (cd apps/api && node -e "const k=require('web-push').generateVAPIDKeys();console.log('VAPID_PUBLIC_KEY='+k.publicKey+'\nVAPID_PRIVATE_KEY='+k.privateKey)") >> .env
 
       - name: Database, seed and API
         run: |

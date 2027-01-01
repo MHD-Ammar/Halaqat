@@ -17,7 +17,8 @@ pnpm dev         # API and web together
 ```
 
 `pnpm dev:setup` is safe to run again; it never deletes data. On the first run it makes a
-`.env` from `.env.example` for local use. When no database is listening on `DB_HOST:DB_PORT`
+`.env` from `.env.example` for local use, and push keys for the student's daily reminder when
+the `.env` has none. When no database is listening on `DB_HOST:DB_PORT`
 and Docker is running, it starts Postgres from `docker-compose.yml`.
 
 Demo logins, all with the password `password123`:

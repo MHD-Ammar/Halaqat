@@ -282,11 +282,10 @@ test.describe("teacher on a phone", () => {
       await card.getByRole("button", { name: ar.MyCircle.previousUnsavedSave }).click();
       expect((await saved).ok()).toBe(true);
     }
-    // Saved: the day isn't asked about again
-    const [asked] = await Promise.all([
-      page.waitForResponse((r) => r.url().includes("/sessions/previous-unsaved")),
-      page.reload(),
-    ]);
+    // Saved: the day isn't asked about again (the answer waited for is the reloaded page's own:
+    // one the old page was still asking for is dropped with it)
+    await page.reload({ waitUntil: "commit" });
+    const asked = await page.waitForResponse((r) => r.url().includes("/sessions/previous-unsaved"));
     expect(asked.ok()).toBe(true);
     expect(await asked.text()).toBe("");
     await expect(title).toBeHidden();

@@ -24,6 +24,7 @@ import { PlansModule } from "../plans/plans.module";
 import { Recitation } from "../progress/entities/recitation.entity";
 import { QuestCompletion } from "../quests/entities/quest-completion.entity";
 import { Quest } from "../quests/entities/quest.entity";
+import { RemindersModule } from "../reminders/reminders.module";
 import { SeasonsModule } from "../seasons/seasons.module";
 import { Student } from "../students/entities/student.entity";
 
@@ -46,6 +47,7 @@ import { Student } from "../students/entities/student.entity";
     CommitmentModule,
     CircleChallengeModule,
     SeasonsModule,
+    RemindersModule,
   ],
   controllers: [StudentPortalController, LeaderboardController],
   providers: [StudentPortalService],

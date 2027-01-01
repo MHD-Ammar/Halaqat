@@ -144,6 +144,18 @@ export class Student extends BaseEntity {
   @Column({ name: 'active_avatar_frame', type: 'varchar', nullable: true })
   activeAvatarFrame!: string | null;
 
+  /** The daily reminder's time ("HH:MM", the mosque's clock), or null when it's off (ADR 0004) */
+  @Column({ name: "reminder_time", type: "varchar", length: 5, nullable: true })
+  reminderTime!: string | null;
+
+  /** When the student last saved the reminder time (UTC): a time saved after it passed waits for tomorrow */
+  @Column({ name: "reminder_set_at", type: "timestamp", nullable: true })
+  reminderSetAt!: Date | null;
+
+  /** The last day a reminder went to the student, so one goes a day at most */
+  @Column({ name: "reminded_on", type: "date", nullable: true })
+  remindedOn!: string | null;
+
   // ── Multi-tenancy ──────────────────────────────────────────────
 
   /**

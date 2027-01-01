@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Two-mosque isolation check for P0-3 (quests, milestones, achievements) and
 # the admin gamification endpoints. Expects a freshly seeded DB and a running API
-# started with a LOGIN_THROTTLE_LIMIT above its ~25 logins (run-all.sh uses 30).
+# started with a LOGIN_THROTTLE_LIMIT above its ~25 logins (run-all.sh uses 30)
+# and without push keys (run-all.sh starts it so, whatever .env says).
 set -u
 API=${API:-http://127.0.0.1:3001/api}
 PSQL="env PGTZ=UTC psql -h ${DB_HOST:-127.0.0.1} -p ${DB_PORT:-5432} -U ${DB_USER:-postgres} -d ${DB_NAME:?set DB_NAME} -Atc"
@@ -791,6 +792,94 @@ $PSQL "delete from student_league where student_id='$STW' and week_start='$LWS2'
 check "a student who missed a season's first week starts in the first league too" "$(curl -s $API/student-portal/leaderboard/league -H "$(H $SW)" | jq .leagueRank)" "$($PSQL "select rank from league_tier order by rank limit 1")"
 check "a season's story is cleared with null, and a null name is refused" "$(code -X PATCH $API/seasons/$SRUN -H "$(H $AA)" -H "$J" -d '{"story":null}')|$($PSQL "select coalesce(story,'none') from season where id='$SRUN'")|$(code -X PATCH $API/seasons/$SRUN -H "$(H $AA)" -H "$J" -d '{"name":null}')" "200|none|400"
 $PSQL "delete from season where id='$SFRESH'; update student_league set tier_id=$TIER where student_id='$STW' and week_start='$LWS2'" >/dev/null
+
+# --- Gentle reminders (ADR 0004): one a day at the student's time, and "don't miss twice" ---
+STR=00000000-0000-4000-a000-0000000000f4
+$PSQL "insert into student(id,name,circle_id,mosque_id) values ('$STR','Reminded Student','$CA','$MA')" >/dev/null
+SR=$(slogin $STR "$AA")
+check "a student's daily reminder starts off" "$(curl -s $API/student-portal/reminder -H "$(H $SR)" | jq -r '.time // "off"')" off
+check "the student picks a quarter hour from 07:00 to 20:45" "$(code -X PUT $API/student-portal/reminder -H "$(H $SR)" -H "$J" -d '{"time":"09:00"}')|$($PSQL "select reminder_time from student where id='$STR'")" "200|09:00"
+check "a picked time shows as off while no phone of the student can get it" "$(curl -s $API/student-portal/reminder -H "$(H $SR)" | jq -r '.time // "off"')" off
+check "a time at night, off the quarter hour or missing is refused" "$(code -X PUT $API/student-portal/reminder -H "$(H $SR)" -H "$J" -d '{"time":"21:00"}')|$(code -X PUT $API/student-portal/reminder -H "$(H $SR)" -H "$J" -d '{"time":"16:10"}')|$(code -X PUT $API/student-portal/reminder -H "$(H $SR)" -H "$J" -d '{}')" "400|400|400"
+check "another student's reminder stays as it was, and staff can't set one" "$(curl -s $API/student-portal/reminder -H "$(H $SB)" | jq -r '.time // "off"')|$(code -X PUT $API/student-portal/reminder -H "$(H $TA)" -H "$J" -d '{"time":"09:00"}')" "off|403"
+check "a push subscription needs a browser push service and its keys" "$(code -X POST $API/student-portal/push/subscribe -H "$(H $SR)" -H "$J" -d '{"endpoint":"https://10.0.0.5/admin","keys":{"auth":"a","p256dh":"b"}}')|$(code -X POST $API/student-portal/push/subscribe -H "$(H $SR)" -H "$J" -d '{"endpoint":"https://fcm.googleapis.com/fcm/send/x"}')" "400|400"
+check "a push key of the wrong size is refused" "$(code -X POST $API/student-portal/push/subscribe -H "$(H $SR)" -H "$J" -d '{"endpoint":"https://fcm.googleapis.com/fcm/send/x","keys":{"auth":"a","p256dh":"b"}}')" 400
+check "a p256dh that isn't a public key is refused" "$(code -X POST $API/student-portal/push/subscribe -H "$(H $SR)" -H "$J" -d "{\"endpoint\":\"https://fcm.googleapis.com/fcm/send/x\",\"keys\":{\"auth\":\"$(printf 'A%.0s' $(seq 22))\",\"p256dh\":\"$(printf 'A%.0s' $(seq 87))\"}}")" 400
+EP='https://fcm.googleapis.com/fcm/send/e2e-phone'
+# Keys of the sizes a browser gives (16 and 65 bytes, base64url)
+PK="{\"auth\":\"$(printf 'A%.0s' $(seq 22))\",\"p256dh\":\"B$(printf 'A%.0s' $(seq 86))\"}"
+check "the student turns notifications on" "$(code -X POST $API/student-portal/push/subscribe -H "$(H $SR)" -H "$J" -d "{\"endpoint\":\"$EP\",\"keys\":$PK}")|$($PSQL "select count(*) from push_subscription where student_id='$STR' and is_active")" "201|1"
+check "with a phone on, the reminder shows its time" "$(curl -s $API/student-portal/reminder -H "$(H $SR)" | jq -r '.time')" "09:00"
+check "the reminder says whether the asking device is one that gets it" "$(curl -s "$API/student-portal/reminder?endpoint=$EP" -H "$(H $SR)" | jq .here)|$(curl -s "$API/student-portal/reminder?endpoint=$EP-other" -H "$(H $SR)" | jq .here)|$(curl -s "$API/student-portal/reminder?endpoint=$EP" -H "$(H $SW)" | jq .here)" "true|false|false"
+check "saving the time says whether the asking device gets it" "$(curl -s -X PUT "$API/student-portal/reminder?endpoint=$EP" -H "$(H $SR)" -H "$J" -d '{"time":"09:00"}' | jq .here)" true
+$PSQL "update student set reminder_set_at = now() - interval '1 day' where id='$STR'" >/dev/null
+curl -s -o /dev/null -X DELETE $API/student-portal/push/unsubscribe -H "$(H $SR)" -H "$J" -d "{\"endpoint\":\"$EP\"}"
+curl -s -o /dev/null -X POST $API/student-portal/push/subscribe -H "$(H $SR)" -H "$J" -d "{\"endpoint\":\"$EP\",\"keys\":$PK}"
+check "turning a phone back on counts as turning the reminder on now" "$($PSQL "select reminder_set_at > now() - interval '1 minute' from student where id='$STR'")" t
+SET1=$($PSQL "select reminder_set_at from student where id='$STR'")
+sleep 1
+check "saving the same time again while it is on keeps when it was set" "$(code -X PUT $API/student-portal/reminder -H "$(H $SR)" -H "$J" -d '{"time":"09:00"}')|$([ "$($PSQL "select reminder_set_at from student where id='$STR'")" = "$SET1" ] && echo same)" "200|same"
+# Who would be reminded at a moment, from the built API (a dry run: it sends and marks nothing)
+MTZ=$($PSQL "select coalesce(time_zone,'UTC') from mosque where id='$MA'")
+at() { date -u -d "TZ=\"$MTZ\" $TODAY $1" +%FT%TZ; }
+# (the running API's own quarter-hour run may have reminded the student meanwhile; only the claim checks set it)
+due() { [ -n "${KEEP_REMINDED:-}" ] || $PSQL "update student set reminded_on=null where id='$STR'" >/dev/null
+  (cd "$(dirname "$0")/../../apps/api" && node dist/reminders-due.js "$(at "$1")") | awk -v id="$STR" '$1==id{print $2}'; }
+$PSQL "update student set reminder_set_at = now() - interval '1 day' where id='$STR'" >/dev/null
+check "the daily reminder is due within half an hour of the student's time, not before or after" "$(due 09:00)|$(due 09:15)|$(due 08:45)|$(due 09:30)" "daily|daily||"
+$PSQL "insert into session(id,date,status,circle_id,mosque_id) values ('00000000-0000-4000-b000-0000000000a4','$(day -1)','CLOSED','$CA','$MA');
+ insert into attendance(session_id,student_id,mosque_id,status,recorded_at) values ('00000000-0000-4000-b000-0000000000a4','$STR','$MA','ABSENT',now())" >/dev/null
+check "after an absence, the day's reminder says the circle waits" "$(due 09:00)" comeBack
+$PSQL "update attendance set recorded_at=null where student_id='$STR'" >/dev/null
+check "a register the teacher hasn't saved says nothing about an absence" "$(due 09:00)" daily
+$PSQL "update attendance set recorded_at=now() where student_id='$STR'" >/dev/null
+$PSQL "update attendance set status='EXCUSED' where student_id='$STR'" >/dev/null
+check "an excused session is no absence" "$(due 09:00)" daily
+$PSQL "update student set reminded_on='$TODAY' where id='$STR'" >/dev/null
+check "one reminder a day at most" "$(KEEP_REMINDED=1 due 09:00)" ""
+$PSQL "update student set reminded_on=null where id='$STR'; insert into home_review(student_id,mosque_id,day,pages) values ('$STR','$MA','$TODAY','{1}')" >/dev/null
+check "a day already done gets no reminder" "$(due 09:00)" ""
+$PSQL "delete from home_review where student_id='$STR';
+ insert into session(id,date,status,circle_id,mosque_id) values ('00000000-0000-4000-b000-0000000000a5','$TODAY','OPEN','$CA','$MA');
+ insert into attendance(session_id,student_id,mosque_id,status) values ('00000000-0000-4000-b000-0000000000a5','$STR','$MA','PRESENT')" >/dev/null
+check "an opened register that starts everyone present doesn't count as came" "$(due 09:00)" daily
+$PSQL "update attendance set recorded_at=now() where session_id='00000000-0000-4000-b000-0000000000a5'" >/dev/null
+check "a saved attendance today counts as came" "$(due 09:00)" ""
+$PSQL "delete from attendance where session_id='00000000-0000-4000-b000-0000000000a5'; delete from session where id='00000000-0000-4000-b000-0000000000a5'" >/dev/null
+$PSQL "insert into circle_rest_day(circle_id,mosque_id,start_date,end_date) values ('$CA','$MA','$TODAY','$TODAY')" >/dev/null
+check "the circle's rest day gets no reminder" "$(due 09:00)" ""
+$PSQL "delete from circle_rest_day where circle_id='$CA' and start_date='$TODAY' and end_date='$TODAY'" >/dev/null
+check "the same phone signed in by another student gets that student's pushes only" "$(code -X POST $API/student-portal/push/subscribe -H "$(H $SW)" -H "$J" -d "{\"endpoint\":\"$EP\",\"keys\":$PK}")|$($PSQL "select count(*) from push_subscription where endpoint='$EP' and student_id='$STR'")" "201|0"
+check "turning off on a shared phone leaves another student's reminder there" "$(curl -s -X DELETE $API/student-portal/push/unsubscribe -H "$(H $SR)" -H "$J" -d "{\"endpoint\":\"$EP\"}" | jq .removed)|$($PSQL "select count(*) from push_subscription where endpoint='$EP' and student_id='$STW'")" "false|1"
+check "a student without notifications on is never due" "$(due 09:00)" ""
+check "turning the reminder off drops the student's phones" "$(code -X POST $API/student-portal/push/subscribe -H "$(H $SR)" -H "$J" -d "{\"endpoint\":\"$EP-2\",\"keys\":$PK}")|$(code -X PUT $API/student-portal/reminder -H "$(H $SR)" -H "$J" -d '{"time":null}')|$($PSQL "select count(*) from push_subscription where student_id='$STR'")" "201|200|0"
+$PSQL "delete from push_subscription where endpoint='$EP'" >/dev/null
+# (the API here runs without push keys: a second one starts with throwaway keys, as after a key change, and stops)
+KEYS=$(cd "$(dirname "$0")/../../apps/api" && node -e "const k=require('web-push').generateVAPIDKeys();console.log(k.publicKey+' '+k.privateKey)")
+KAPI="http://127.0.0.1:$(( ${PORT:-3001} + 7 ))/api"
+# (runs what it's given while that API is up; kept clear of a quarter hour, when its timed jobs would run)
+with_keys() {
+  local pid
+  while [ $(( $(date -u +%s) % 900 )) -gt 780 ]; do sleep 5; done
+  (cd "$(dirname "$0")/../../apps/api" && exec env PORT=$(( ${PORT:-3001} + 7 )) VAPID_PUBLIC_KEY=${KEYS% *} VAPID_PRIVATE_KEY=${KEYS#* } node dist/main >/dev/null 2>&1) &
+  pid=$!
+  for _ in $(seq 1 60); do curl -s -o /dev/null "$KAPI" && break; sleep 1; done
+  [ $# -gt 0 ] && eval "$1"
+  kill $pid; wait $pid 2>/dev/null
+}
+for e in 3 4; do curl -s -o /dev/null -X POST $API/student-portal/push/subscribe -H "$(H $SR)" -H "$J" -d "{\"endpoint\":\"$EP-$e\",\"keys\":$PK}"; done
+curl -s -o /dev/null -X PUT $API/student-portal/reminder -H "$(H $SR)" -H "$J" -d '{"time":"09:00"}'
+$PSQL "update push_subscription set server_key='an-earlier-key' where endpoint='$EP-4'" >/dev/null
+with_keys
+check "after the server's keys change, a phone made with the earlier key is switched off; one saved before keys were kept counts as made with the key now" "$($PSQL "select string_agg(is_active::text || (server_key = '${KEYS% *}')::text, '|' order by endpoint) from push_subscription where endpoint in ('$EP-3','$EP-4')")|$(curl -s $API/student-portal/reminder -H "$(H $SR)" | jq -r '.time // "off"')" "truetrue|falsefalse|09:00"
+$PSQL "update push_subscription set server_key='an-earlier-key' where endpoint='$EP-3'" >/dev/null
+with_keys
+check "with no phone left that can get it, the reminder shows off" "$(curl -s $API/student-portal/reminder -H "$(H $SR)" | jq -r '.time // "off"')" off
+with_keys 'check "a phone subscribing with an earlier server key is refused; with the key now, it keeps that key" "$(code -X POST $KAPI/student-portal/push/subscribe -H "$(H $SR)" -H "$J" -d "{\"endpoint\":\"$EP-5\",\"keys\":$PK,\"serverKey\":\"an-earlier-key\"}")|$(code -X POST $KAPI/student-portal/push/subscribe -H "$(H $SR)" -H "$J" -d "{\"endpoint\":\"$EP-5\",\"keys\":$PK,\"serverKey\":\"${KEYS% *}\"}")|$($PSQL "select server_key = '"'"'${KEYS% *}'"'"' from push_subscription where endpoint='"'"'$EP-5'"'"'")" "400|201|t"'
+$PSQL "update push_subscription set server_key='an-earlier-key', is_active=true where endpoint='$EP-3'" >/dev/null
+(cd "$(dirname "$0")/../../apps/api" && VAPID_PUBLIC_KEY=${KEYS% *} VAPID_PRIVATE_KEY=${KEYS#* } node dist/reminders-due.js >/dev/null)
+check "a script's own app, whatever keys its shell has, switches no phone off" "$($PSQL "select is_active from push_subscription where endpoint='$EP-3'")" t
+curl -s -o /dev/null -X PUT $API/student-portal/reminder -H "$(H $SR)" -H "$J" -d '{"time":null}'
 
 # --- The supervisor's early warning list ---
 STX=00000000-0000-4000-a000-0000000000e8

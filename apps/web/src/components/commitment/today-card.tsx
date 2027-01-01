@@ -2,8 +2,8 @@
 
 /**
  * "Your wird today", the first card of the student's home: this week's
- * commitment, what to memorize next and what to review, and "I reviewed at
- * home today".
+ * commitment, what to memorize next and what to review, "I reviewed at home
+ * today", and the daily reminder.
  */
 
 import { CalendarClock } from "lucide-react";
@@ -17,6 +17,7 @@ import { useMyPlan } from "@/hooks/use-memorization-plan";
 import { useMyWeek } from "@/hooks/use-week";
 
 import { HomeReviewSheet } from "./home-review-sheet";
+import { ReminderSheet } from "./reminder-sheet";
 import { WeekProgress } from "./week-progress";
 
 export function TodayCard() {
@@ -51,6 +52,7 @@ export function TodayCard() {
           </div>
         )}
         {!planLoading && <HomeReviewSheet dueReview={today?.dueReview ?? []} />}
+        <ReminderSheet />
       </CardContent>
     </Card>
   );

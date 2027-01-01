@@ -22,6 +22,25 @@ export function dayInTimeZone(timeZone: string | null | undefined, now: Date = n
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
+/**
+ * The time ("HH:MM", 24-hour) it is now in a time zone. An unknown zone counts
+ * as UTC, as for the day.
+ */
+export function timeInTimeZone(timeZone: string | null | undefined, now: Date = new Date()): string {
+  try {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: knownTimeZone(timeZone),
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(now);
+    const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "00";
+    return `${part("hour")}:${part("minute")}`;
+  } catch {
+    return now.toISOString().slice(11, 16);
+  }
+}
+
 /** A real day (YYYY-MM-DD) in the years the app can mean (2000 to 2100) */
 export function isPlausibleDay(day: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !isRealDay(day)) return false;
