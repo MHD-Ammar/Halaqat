@@ -65,7 +65,8 @@ export function CreateCircleDialog({
   const { toast } = useToast();
   const createMutation = useCreateCircle();
   const updateMutation = useUpdateCircle();
-  const { data: teachers = [], isLoading: teachersLoading } = useTeachers();
+  const { data: teachersPage, isLoading: teachersLoading } = useTeachers();
+  const teachers = teachersPage?.data ?? [];
 
   const isEditMode = !!circle;
   const isLoading = createMutation.isPending || updateMutation.isPending;

@@ -27,9 +27,8 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useCreateUser } from "@/hooks/use-create-user";
 import { useToast } from "@/hooks/use-toast";
-import { useUpdateUser, type User } from "@/hooks/use-users";
+import { useCreateUser, useUpdateUser, type User } from "@/hooks/use-users";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { PHONE_PATTERN } from "@/lib/phone";
 

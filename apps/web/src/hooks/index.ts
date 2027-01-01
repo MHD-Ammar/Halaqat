@@ -48,12 +48,11 @@ export {
   type StudentCredentials,
 } from "./use-students";
 export { useAuth, type AuthUser, type UserRole } from "./use-auth";
-export { useTeachers, type Teacher } from "./use-teachers";
 export {
   useCircle,
   type CircleDetails,
   type CircleStudent,
-} from "./use-circle";
+} from "./use-circles";
 export {
   useUnassignedStudents,
   type UnassignedStudent,
@@ -81,11 +80,12 @@ export {
 } from "./use-exams";
 export {
   useUsers,
+  useCreateUser,
   useUpdateUser,
   useDeleteUser,
+  useTeachers,
   type User,
 } from "./use-users";
-export { useCreateUser } from "./use-create-user";
 export { useToast } from "./use-toast";
 export * from "./use-student-quests";
 export * from "./use-teacher-quests";

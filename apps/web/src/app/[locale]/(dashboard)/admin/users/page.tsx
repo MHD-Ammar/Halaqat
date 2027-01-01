@@ -19,6 +19,7 @@ import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { UserFormDialog } from "@/components/users/user-form-dialog";
 import { useUsers, useDeleteUser, type User } from "@/hooks";
 import { useToast } from "@/hooks/use-toast";
+import { STAFF_LIST_LIMIT } from "@/hooks/use-users";
 
 
 function getRoleBadgeVariant(
@@ -41,7 +42,8 @@ function getRoleBadgeVariant(
 export default function AdminUsersPage() {
   const t = useTranslations("Admin");
   const tRoles = useTranslations("Roles");
-  const { data, isLoading } = useUsers();
+  // (every staff account: a mosque has far fewer than the largest page)
+  const { data, isLoading } = useUsers({ limit: STAFF_LIST_LIMIT });
   const users = data?.data || [];
   const { toast } = useToast();
 
