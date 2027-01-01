@@ -153,12 +153,12 @@ export function StudentCredentialsDialog({
               <Button onClick={handleCopy} variant={copied ? "outline" : "default"}>
                 {copied ? (
                   <>
-                    <Check className="h-4 w-4 ltr:mr-2 rtl:ml-2 text-green-600" />
+                    <Check className="h-4 w-4 text-green-600" />
                     {t("copied")}
                   </>
                 ) : (
                   <>
-                    <Copy className="h-4 w-4 ltr:mr-2 rtl:ml-2" />
+                    <Copy className="h-4 w-4" />
                     {t("copyCredentials")}
                   </>
                 )}

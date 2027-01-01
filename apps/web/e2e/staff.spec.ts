@@ -36,6 +36,45 @@ test.describe("admin", () => {
     expect(problems).toEqual([]);
   });
 
+  test("adds a staff account and a circle with that teacher, and has no delete on their own row", async ({ page }) => {
+    const problems = watchForErrors(page);
+    const teacherName = `معلم المتصفح ${RUN}`;
+    const circleName = `حلقة المتصفح ${RUN}`;
+    await staffLogin(page, "admin@halaqat.test");
+
+    // A new staff account, a teacher
+    await page.goto("/ar/admin/users");
+    await page.getByRole("button", { name: ar.Admin.addUser }).click();
+    const userForm = page.getByRole("dialog");
+    await userForm.getByLabel(ar.Admin.name).fill(teacherName);
+    await userForm.getByLabel(ar.Admin.email).fill(`browser-teacher-${RUN}@halaqat.test`);
+    await userForm.getByLabel(ar.Admin.phone).fill("0999 555 666");
+    await userForm.getByLabel(ar.Admin.password).fill("secret123");
+    await userForm.getByRole("combobox", { name: ar.Admin.role }).click();
+    await page.getByRole("option", { name: ar.Roles.TEACHER }).click();
+    await shot(page, "12b-admin-new-staff");
+    await userForm.getByRole("button", { name: ar.Admin.addUser }).click();
+    await expect(page.getByRole("cell", { name: teacherName })).toBeVisible();
+    // The admin can't remove their own account: no delete on their row
+    const ownRow = page.getByRole("row").filter({ hasText: "admin@halaqat.test" });
+    await expect(ownRow.getByRole("button", { name: ar.Admin.deleteUser })).toHaveCount(0);
+
+    // A new circle with that teacher (the teacher list fills in)
+    await page.goto("/ar/circles");
+    await page.getByRole("button", { name: ar.Circles.newCircleBtn }).first().click();
+    const circleForm = page.getByRole("dialog");
+    await circleForm.getByLabel(ar.Circles.nameLabel).fill(circleName);
+    await circleForm.getByRole("combobox", { name: ar.Circles.teacherLabel }).click();
+    await page.getByRole("option", { name: teacherName }).click();
+    await circleForm.getByRole("combobox", { name: ar.Circles.genderLabel }).click();
+    await page.getByRole("option", { name: ar.Circles.male }).click();
+    await shot(page, "12c-admin-new-circle");
+    await circleForm.getByRole("button", { name: ar.Circles.createCircle }).click();
+    await expect(page.getByText(circleName)).toBeVisible();
+    await shot(page, "12d-admin-circles");
+    expect(problems).toEqual([]);
+  });
+
   test("sees a student's memorization plan and can edit it", async ({ page }) => {
     const problems = watchForErrors(page);
     await staffLogin(page, "admin@halaqat.test");

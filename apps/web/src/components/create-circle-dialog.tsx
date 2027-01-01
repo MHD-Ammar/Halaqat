@@ -8,32 +8,19 @@
  */
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus, Loader2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
-import { TextField } from "@/components/shared/form-fields";
+import { SelectField, TextField, TextareaField } from "@/components/shared/form-fields";
 import { GenericDialog } from "@/components/shared/generic-dialog";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import {
   Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
 } from "@/components/ui/form";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 import { useCreateCircle, useUpdateCircle, useTeachers, Circle } from "@/hooks";
 import { useToast } from "@/hooks/use-toast";
 
@@ -179,7 +166,7 @@ export function CreateCircleDialog({
         !isControlled ? (
           children || (
             <Button>
-              <Plus className="h-4 w-4 rtl:ml-2 ltr:mr-2" />
+              <Plus className="h-4 w-4" />
               {t("newCircleBtn")}
             </Button>
           )
@@ -197,110 +184,37 @@ export function CreateCircleDialog({
               disabled={isLoading}
             />
 
-            {/* Teacher Selection */}
-            <FormField
+            <SelectField
               control={form.control}
               name="teacherId"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("teacherLabel")}</FormLabel>
-                  <Select
-                    onValueChange={field.onChange}
-                    defaultValue={field.value}
-                    value={field.value}
-                    disabled={isLoading || teachersLoading}
-                  >
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue
-                          placeholder={
-                            teachersLoading
-                              ? t("loadingTeachers")
-                              : t("selectTeacher")
-                          }
-                        />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {teachers.length === 0 && !teachersLoading ? (
-                        <SelectItem value="_none" disabled>
-                          {t("noTeachers")}
-                        </SelectItem>
-                      ) : (
-                        teachers.map((teacher) => (
-                          <SelectItem key={teacher.id} value={teacher.id}>
-                            {teacher.fullName}
-                          </SelectItem>
-                        ))
-                      )}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
+              label={t("teacherLabel")}
+              placeholder={teachersLoading ? t("loadingTeachers") : teachers.length === 0 ? t("noTeachers") : t("selectTeacher")}
+              disabled={isLoading || teachersLoading || teachers.length === 0}
+              options={teachers.map((teacher) => ({ value: teacher.id, label: teacher.fullName }))}
             />
-
-            {/* Gender Selection */}
-            <FormField
+            <SelectField
               control={form.control}
               name="gender"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("genderLabel")}</FormLabel>
-                  <Select
-                    onValueChange={field.onChange}
-                    defaultValue={field.value}
-                    value={field.value}
-                    disabled={isLoading}
-                  >
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder={t("selectGender")} />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      <SelectItem value="MALE">{t("male")}</SelectItem>
-                      <SelectItem value="FEMALE">{t("female")}</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
+              label={t("genderLabel")}
+              placeholder={t("selectGender")}
+              disabled={isLoading}
+              options={[
+                { value: "MALE", label: t("male") },
+                { value: "FEMALE", label: t("female") },
+              ]}
             />
-
-            {/* Description (Optional) */}
-            <FormField
+            <TextareaField
               control={form.control}
               name="description"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("descriptionLabel")}</FormLabel>
-                  <FormControl>
-                    <Textarea
-                      placeholder={t("descriptionPlaceholder")}
-                      disabled={isLoading}
-                      rows={3}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
+              label={t("descriptionLabel")}
+              placeholder={t("descriptionPlaceholder")}
+              disabled={isLoading}
             />
 
             <DialogFooter>
               <div className="flex justify-between flex-col gap-2">
-                <Button type="submit" disabled={isLoading}>
-                  {isLoading ? (
-                    <>
-                      <Loader2 className="h-4 w-4 rtl:ml-2 ltr:mr-2 animate-spin" />
-                      {isEditMode ? t("updating") : t("creating")}
-                    </>
-                  ) : isEditMode ? (
-                    t("updateCircle")
-                  ) : (
-                    t("createCircle")
-                  )}
+                <Button type="submit" busy={isLoading}>
+                  {isEditMode ? t("updateCircle") : t("createCircle")}
                 </Button>
                 <Button
                   type="button"
