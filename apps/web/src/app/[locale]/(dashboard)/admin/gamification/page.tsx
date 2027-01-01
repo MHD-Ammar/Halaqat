@@ -10,6 +10,7 @@ import { EventsTab } from "./_components/events-tab";
 import { FulfillmentsTab } from "./_components/fulfillments-tab";
 import { MilestonesTab } from "./_components/milestones-tab";
 import { QuestsTab } from "./_components/quests-tab";
+import { SeasonsTab } from "./_components/seasons-tab";
 import { StoreTab } from "./_components/store-tab";
 
 export default function GamificationHubPage() {
@@ -34,6 +35,7 @@ export default function GamificationHubPage() {
           <TabsTrigger value="quests">{t("tabs.quests")}</TabsTrigger>
           <TabsTrigger value="milestones">{t("tabs.milestones")}</TabsTrigger>
           <TabsTrigger value="achievements">{t("tabs.achievements")}</TabsTrigger>
+          <TabsTrigger value="seasons">{t("tabs.seasons")}</TabsTrigger>
           <TabsTrigger value="events">{t("tabs.events")}</TabsTrigger>
           <TabsTrigger value="store">{t("tabs.store")}</TabsTrigger>
           <TabsTrigger value="fulfillments">{t("tabs.fulfillments")}</TabsTrigger>
@@ -49,6 +51,10 @@ export default function GamificationHubPage() {
 
         <TabsContent value="achievements" className="space-y-4">
           <AchievementsTab />
+        </TabsContent>
+
+        <TabsContent value="seasons" className="space-y-4">
+          <SeasonsTab />
         </TabsContent>
 
         <TabsContent value="events" className="space-y-4">

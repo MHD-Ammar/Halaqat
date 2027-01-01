@@ -12,12 +12,12 @@
  */
 
 import "./common/utils/utc-clock";
-import { Gender, UserRole, SessionStatus, ExamStatus } from "@halaqat/types";
+import { Gender, UserRole, SessionStatus, ExamStatus, seasonEndOf, seasonsOverlap } from "@halaqat/types";
 import "dotenv/config";
 import * as bcrypt from "bcrypt";
 import { DataSource } from "typeorm";
 
-import { mosqueMidnight } from "./common/utils/mosque-day";
+import { addDays, mosqueMidnight, mosqueToday, weekStartOf } from "./common/utils/mosque-day";
 import { closeScriptApp, openScriptApp, printError } from "./common/utils/script-context";
 import { MemoryService } from "./memory/memory.service";
 import { applyMosqueDefaults, ensurePlatformDefaults } from "./mosques/mosque-defaults";
@@ -442,6 +442,38 @@ async function seed() {
       ["c2222222-2222-4222-a222-222222222222", circles[0]!.id, MOSQUE_ID, goalStart, goalEnd, "رحلة جماعية إلى الحديقة"],
     );
     console.log("   ✓ Circle goal: review 120 pages together\n");
+
+    // ========================================
+    // 10b. Seasons (ADR 0003): one that ended, one running, the next one
+    // ========================================
+    // The running one started two Saturdays ago, inside the demo history; the
+    // ended one holds the history's earlier weeks, so the archive shows it
+    const thisWeek = weekStartOf(await mosqueToday(dataSource.manager, MOSQUE_ID));
+    const runningStart = addDays(thisWeek, -14);
+    const seasons: Array<[string, string, string, string]> = [
+      ["d3333333-3333-4333-a333-333333333331", "موسم البداية", "ثمانية أسابيع بدأنا فيها معاً، وكل صفحة فيها خطوة.", addDays(runningStart, -56)],
+      ["d3333333-3333-4333-a333-333333333332", "موسم الهمّة", "ثمانية أسابيع نراجع فيها ما حفظناه ونثبّته، وكل يوم حضور يُحسب.", runningStart],
+      ["d3333333-3333-4333-a333-333333333333", "الموسم القادم", "موسم جديد نبدأ فيه كلنا من أول الدوري.", addDays(runningStart, 56)],
+    ];
+    // Every season the mosque has (a removed one too, so it stays removed), read again after each insert
+    const existing = async (): Promise<Array<{ id: string; day: string; deleted: boolean }>> =>
+      dataSource.query(
+        `SELECT id, to_char(starts_on, 'YYYY-MM-DD') AS day, deleted_at IS NOT NULL AS deleted FROM season WHERE mosque_id = $1`,
+        [MOSQUE_ID],
+      );
+    for (const [id, name, story, startsOn] of seasons) {
+      const others = (await existing()).filter((other) => other.id !== id && !other.deleted);
+      // A season the mosque set keeps its weeks; a demo season that would share them is left out.
+      // Seeded once: a season that started keeps its dates, and one removed stays removed
+      if (others.some((other) => seasonsOverlap(other.day, startsOn))) continue;
+      await dataSource.query(
+        `INSERT INTO "season" (id, mosque_id, name, story, starts_on, ends_on)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT (id) DO NOTHING`,
+        [id, MOSQUE_ID, name, story, startsOn, seasonEndOf(startsOn)],
+      );
+    }
+    console.log("   ✓ Seasons: one ended, one running, the next one\n");
 
     // ========================================
     // 11. Starter defaults (point rules; the store is already seeded above)

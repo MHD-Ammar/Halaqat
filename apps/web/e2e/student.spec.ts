@@ -27,6 +27,9 @@ test("a student signs in and sees their next lesson and review at home", async (
     if (!(await page.getByRole("dialog").first().isVisible())) break;
   }
   await shot(page, "40-student-home");
+  // The season runs as one line under the greeting, not a fourth card
+  const seasonLine = page.getByRole("link", { name: new RegExp(`^${ar.Seasons.stripRunning.replace("{name}", ".+").replace("{week}", "\\d").replace("{weeks}", "8")}$`) });
+  await expect(seasonLine).toBeVisible();
 
   // The same home in English: the menu and the cards switch language
   await page.goto("/en/student-portal");
@@ -86,6 +89,11 @@ test("a student signs in and sees their next lesson and review at home", async (
   await expect(page.getByText(ar.StudentPortal.storeBalance).first()).toBeVisible();
   await expect(page.getByText(ar.Week.comebacks)).toBeVisible();
   await shot(page, "42-student-achievements");
+  // The season in full on the achievements page: its week and the student's part so far
+  const season = page.getByText(ar.Seasons.soFar);
+  await season.scrollIntoViewIfNeeded();
+  await expect(season).toBeVisible();
+  await shot(page, "42d-student-season");
 
   // A level gift says what it holds before the student claims it (no surprise box)
   const gifts = page.getByRole("heading", { name: ar.StudentPortal.levelGifts });

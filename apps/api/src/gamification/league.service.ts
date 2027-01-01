@@ -1,6 +1,6 @@
 import { Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { DataSource, EntityManager, IsNull, LessThan, Repository } from "typeorm";
+import { DataSource, EntityManager, IsNull, LessThan, LessThanOrEqual, MoreThanOrEqual, Repository } from "typeorm";
 
 import { awardXp } from "./award-xp";
 import { LeagueTier } from "./entities/league-tier.entity";
@@ -16,6 +16,7 @@ import {
 } from "./league-view";
 import { databaseDetail, errorSummary, stackWithCauses } from "../common/utils/error-log";
 import { addDays, mosqueToday, weekStartOf } from "../common/utils/mosque-day";
+import { Season } from "../seasons/entities/season.entity";
 import { Student } from "../students/entities/student.entity";
 
 export interface LeagueLeaderboardEntry {
@@ -49,6 +50,8 @@ export interface LeagueLeaderboardResponse {
 export interface LastWeekLeagueResultResponse {
   /** The league has no bottom: an old "relegated" row reads as a kept place */
   result: "promoted" | "stayed";
+  /** A season starts this week, so everyone starts in the first league, whatever the result */
+  newSeason: boolean;
   finalRank: number | null;
   weeklyXp: number;
   weekStart: string;
@@ -105,6 +108,7 @@ export class LeagueService {
   private async startingTierId(
     manager: EntityManager,
     studentId: string,
+    mosqueId: string,
     currentLevel: number,
     weekStart: string,
   ): Promise<number> {
@@ -113,6 +117,18 @@ export class LeagueService {
       relations: ["tier"],
       order: { weekStart: "DESC", createdAt: "DESC" },
     });
+    // Within a season, a student whose last league is from before it starts in the first league,
+    // also when they missed its first week (ADR 0003)
+    const season = await manager.findOne(Season, {
+      where: { mosqueId, startsOn: LessThanOrEqual(weekStart), endsOn: MoreThanOrEqual(weekStart) },
+      select: ["id", "startsOn"],
+      order: { startsOn: "DESC" },
+    });
+    if (season && (!latest || latest.weekStart < season.startsOn)) {
+      const first = await manager.findOne(LeagueTier, { where: {}, order: { rank: "ASC" } });
+      if (!first) throw new NotFoundException("League tiers are not initialized");
+      return first.id;
+    }
     if (latest?.tier) {
       if (latest.result !== "promoted") return latest.tierId;
       const next = await manager.findOne(LeagueTier, { where: { rank: latest.tier.rank + 1 } });
@@ -125,6 +141,11 @@ export class LeagueService {
       throw new NotFoundException("League tiers are not initialized");
     }
     return mappedTier.id;
+  }
+
+  /** Whether one of the mosque's seasons starts on this Saturday */
+  private seasonStartsOn(manager: EntityManager, mosqueId: string, weekStart: string): Promise<boolean> {
+    return manager.exists(Season, { where: { mosqueId, startsOn: weekStart } });
   }
 
   async getOrCreateWeeklyLeague(studentId: string, mosqueId: string, week?: string): Promise<StudentLeague> {
@@ -148,7 +169,7 @@ export class LeagueService {
 
     const created = this.studentLeagueRepo.create({
       studentId,
-      tierId: await this.startingTierId(this.dataSource.manager, studentId, student.currentLevel, weekStart),
+      tierId: await this.startingTierId(this.dataSource.manager, studentId, mosqueId, student.currentLevel, weekStart),
       weekStart,
       weeklyXp: 0,
       mosqueId,
@@ -268,7 +289,7 @@ export class LeagueService {
           mosqueId,
           weekStart,
           weeklyXp: 0,
-          tierId: await this.startingTierId(manager, studentId, student.currentLevel, weekStart),
+          tierId: await this.startingTierId(manager, studentId, mosqueId, student.currentLevel, weekStart),
         })
         .orIgnore()
         .execute();
@@ -382,11 +403,15 @@ export class LeagueService {
       myLeagueWithTier.weekStart,
     );
 
-    const promoted = promotionCount(
-      rows.map((row) => row.weeklyXp),
-      tier.promotionSlots,
-      tier.rank >= maxRank,
-    );
+    // The week before a season moves no one up: everyone starts the next week in the first league
+    const seasonNext = await this.seasonStartsOn(this.dataSource.manager, mosqueId, this.weekEnd(myLeagueWithTier.weekStart));
+    const promoted = seasonNext
+      ? 0
+      : promotionCount(
+          rows.map((row) => row.weeklyXp),
+          tier.promotionSlots,
+          tier.rank >= maxRank,
+        );
     const entries = rows.map(
       (row, index): Omit<LeagueLeaderboardEntry, "rank"> => ({
         id: row.student.id,
@@ -482,6 +507,8 @@ export class LeagueService {
 
       const settled: Array<{ id: string; weeklyXp: number; finalRank: number | null; result: "promoted" | "stayed"; seen: boolean }> = [];
       const nextWeek: Array<{ studentId: string; tierId: number }> = [];
+      // A season starting next week starts everyone in the first league (ADR 0003)
+      const freshStart = await this.seasonStartsOn(manager, mosqueId, nextWeekStart);
       const bonusByStudent = new Map<string, number>();
 
       // A removed student leaves the league, as on the live table (its inner
@@ -512,7 +539,9 @@ export class LeagueService {
           if (podium && tier.xpBonus > 0) {
             bonusByStudent.set(row.studentId, (bonusByStudent.get(row.studentId) ?? 0) + tier.xpBonus);
           }
-          const nextTier = result === "promoted" ? (tierByRank.get(Math.min(maxRank, tier.rank + 1)) ?? tier) : tier;
+          const nextTier = freshStart
+            ? tiers[0]!
+            : result === "promoted" ? (tierByRank.get(Math.min(maxRank, tier.rank + 1)) ?? tier) : tier;
           nextWeek.push({ studentId: row.studentId, tierId: nextTier.id });
         });
       }
@@ -557,7 +586,8 @@ export class LeagueService {
     studentId: string,
     mosqueId: string,
   ): Promise<LastWeekLeagueResultResponse | null> {
-    const previousWeekStart = addDays(await this.thisWeek(mosqueId), -7);
+    const thisWeek = await this.thisWeek(mosqueId);
+    const previousWeekStart = addDays(thisWeek, -7);
 
     const row = await this.studentLeagueRepo.findOne({
       where: {
@@ -594,11 +624,14 @@ export class LeagueService {
 
     // Moving down is gone (the students were put back), so only a promotion moves
     const result = lastWeek.result === "promoted" ? "promoted" : "stayed";
+    // A season starting this week starts everyone in the first league (ADR 0003)
+    const newSeason = await this.seasonStartsOn(this.dataSource.manager, mosqueId, thisWeek);
     const toRank = result === "promoted" ? Math.min(maxRank, lastWeek.tier.rank + 1) : lastWeek.tier.rank;
-    const toTier = tierByRank.get(toRank) ?? lastWeek.tier;
+    const toTier = newSeason ? (tiers[0] ?? lastWeek.tier) : (tierByRank.get(toRank) ?? lastWeek.tier);
 
     return {
       result,
+      newSeason,
       finalRank: lastWeek.finalRank,
       weeklyXp: lastWeek.weeklyXp,
       weekStart: lastWeek.weekStart,

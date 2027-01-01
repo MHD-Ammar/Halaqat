@@ -17,6 +17,7 @@ import { useRewardWindows } from "@/components/gamification/reward-windows";
 import { LeagueResultModal } from "@/components/league-result-modal";
 import { MyMemoryMap } from "@/components/memory/memory-map";
 import { InstallAppCard } from "@/components/pwa/install-app-card";
+import { SeasonStrip } from "@/components/seasons/season-strip";
 import {
   useStudentDashboard,
   useLastWeekLeagueResult,
@@ -78,6 +79,7 @@ export default function StudentPortalPage() {
 
       <h1 className="text-2xl font-bold">{firstName ? t("hello", { name: firstName }) : t("helloNoName")}</h1>
 
+      <SeasonStrip />
       <TodayCard />
       <MyMemoryMap />
       <CircleGoalCard />

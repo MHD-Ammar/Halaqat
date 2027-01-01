@@ -125,7 +125,8 @@
       "achievements": "Achievements",
       "events": "Events",
       "fulfillments": "Fulfillments",
-      "store": "Store"
+      "store": "Store",
+      "seasons": "Seasons"
     },
     "quests": {
       "title": "Quests",
@@ -898,7 +899,9 @@
     "leagueWeekPoints": "League points",
     "badgeNew": "New",
     "comebackCountsAfterClose": "A comeback counts once the teacher records that session's attendance or your recitation in it.",
-    "giftNotReady": "The mosque needs to set this gift up before you can claim it."
+    "giftNotReady": "The mosque needs to set this gift up before you can claim it.",
+    "leagueResultNewSeasonTitle": "🌱 A new season: everyone starts in the {tier} league",
+    "leagueResultNewSeasonDesc": "Each season everyone starts the league again, and what you achieved stays in your seasons."
   },
   "Exams": {
     "title": "Exams",
@@ -1873,5 +1876,51 @@
     "gold": "Gold",
     "emerald": "Emerald",
     "rainbow": "Rainbow"
+  },
+  "Seasons": {
+    "title": "The mosque's seasons",
+    "description": "A season is 8 weeks starting on a Saturday. Everyone starts the league again, and what each student achieved stays in their archive.",
+    "nameLabel": "Season name",
+    "namePlaceholder": "For example: Ramadan season",
+    "storyLabel": "The season's story (optional)",
+    "storyPlaceholder": "A few lines that tell students what the season is about",
+    "startLabel": "Starts on Saturday",
+    "endsOn": "and ends on Friday {date}",
+    "add": "Add the season",
+    "added": "Season added",
+    "saveChanges": "Save changes",
+    "saved": "Season saved",
+    "saveFailed": "The season wasn't saved",
+    "cancelEdit": "Cancel",
+    "edit": "Edit",
+    "remove": "Remove",
+    "removeTitle": "Remove the season?",
+    "removeDescription": "{name} will be removed before it starts.",
+    "removed": "Season removed",
+    "removeFailed": "The season wasn't removed",
+    "none": "No seasons yet.",
+    "state": {
+      "upcoming": "Upcoming",
+      "running": "Running now",
+      "ended": "Ended"
+    },
+    "dates": "{start} to {end}",
+    "startedNote": "The season has started, so its dates stay as they are.",
+    "weekOf": "Week {week} of {weeks}",
+    "endsOnShort": "Ends {date}",
+    "soFar": "The season so far",
+    "tally": {
+      "points": "League points",
+      "days": "Days attended",
+      "pages": "Pages",
+      "badges": "Badges"
+    },
+    "endedTitle": "{name} has ended",
+    "endedText": "Here's how the season went. It stays in your achievements.",
+    "nextOn": "{name} starts on {date}, and everyone starts the league again.",
+    "archiveTitle": "My seasons",
+    "stripRunning": "{name} · week {week} of {weeks}",
+    "stripEnded": "{name} has ended. See how it went in your achievements",
+    "stripNext": "{name} starts on {date}"
   }
 }

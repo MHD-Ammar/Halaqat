@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, Minus } from "lucide-react";
+import { ArrowUp, Minus, RotateCcw } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import Confetti from "react-confetti";
@@ -38,7 +38,8 @@ export function LeagueResultModal({ isOpen, resultData, onClose }: LeagueResultM
   }, [isOpen]);
 
   if (!resultData) return null;
-  const isPromoted = resultData.result === "promoted";
+  // (a new season starts everyone again, so a promotion isn't celebrated as a move up)
+  const isPromoted = resultData.result === "promoted" && !resultData.newSeason;
   const tier = localizedText(locale, resultData.toTier.name, resultData.toTier.nameAr);
 
   return (
@@ -58,10 +59,12 @@ export function LeagueResultModal({ isOpen, resultData, onClose }: LeagueResultM
           {resultData.toTier.icon}
         </div>
         <DialogTitle className="text-2xl font-bold leading-tight">
-          {isPromoted ? t("leagueResultPromotedTitle", { tier }) : t("leagueResultStayedTitle", { tier })}
+          {resultData.newSeason
+            ? t("leagueResultNewSeasonTitle", { tier })
+            : isPromoted ? t("leagueResultPromotedTitle", { tier }) : t("leagueResultStayedTitle", { tier })}
         </DialogTitle>
         <DialogDescription className="text-base">
-          {isPromoted ? t("leagueResultPromotedDesc") : t("leagueResultStayedDesc")}
+          {resultData.newSeason ? t("leagueResultNewSeasonDesc") : isPromoted ? t("leagueResultPromotedDesc") : t("leagueResultStayedDesc")}
         </DialogDescription>
 
         <div className="mt-2 overflow-hidden rounded-2xl border bg-muted/40">
@@ -74,7 +77,9 @@ export function LeagueResultModal({ isOpen, resultData, onClose }: LeagueResultM
                 {localizedText(locale, resultData.fromTier.name, resultData.fromTier.nameAr)}
               </span>
             </div>
-            {isPromoted ? (
+            {resultData.newSeason ? (
+              <RotateCcw className="h-6 w-6 text-primary" aria-hidden />
+            ) : isPromoted ? (
               <ArrowUp className="h-6 w-6 text-success" aria-hidden />
             ) : (
               <Minus className="h-6 w-6 text-attention" aria-hidden />

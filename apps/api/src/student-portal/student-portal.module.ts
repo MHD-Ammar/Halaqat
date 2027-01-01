@@ -24,6 +24,7 @@ import { PlansModule } from "../plans/plans.module";
 import { Recitation } from "../progress/entities/recitation.entity";
 import { QuestCompletion } from "../quests/entities/quest-completion.entity";
 import { Quest } from "../quests/entities/quest.entity";
+import { SeasonsModule } from "../seasons/seasons.module";
 import { Student } from "../students/entities/student.entity";
 
 @Module({
@@ -44,6 +45,7 @@ import { Student } from "../students/entities/student.entity";
     MemoryModule,
     CommitmentModule,
     CircleChallengeModule,
+    SeasonsModule,
   ],
   controllers: [StudentPortalController, LeaderboardController],
   providers: [StudentPortalService],

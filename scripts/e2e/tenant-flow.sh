@@ -735,6 +735,63 @@ check "a goal the circle reached while the student came is their badge" "$(echo 
 check "mosque B's student sees neither A's goal nor A's badges" "$(curl -s $API/student-portal/circle-goal -H "$(H $SB)" | jq -r "\"\(.current.id // \"none\")|\([.badges[]|select(.id==\"$GOLD\" or .id==\"$GOAL\")]|length)\"")" "none|0"
 check "an ended goal stays as it was" "$(code -X DELETE $API/circles/$CA/challenges/$GOLD -H "$(H $TA)")" 400
 
+# --- Seasons (ADR 0003): 8 weeks, the league starts again, the archive ---
+SEND=d3333333-3333-4333-a333-333333333331; SRUN=d3333333-3333-4333-a333-333333333332; SNEXT=d3333333-3333-4333-a333-333333333333
+check "staff read the mosque's seasons; a student can't read the staff list" "$(curl -s $API/seasons -H "$(H $TA)" | jq "[.seasons[]|select(.id==\"$SRUN\")]|length")|$(code $API/seasons -H "$(H $SW)")" "1|403"
+check "admin B's list hides A's seasons" "$(curl -s $API/seasons -H "$(H $AB)" | jq "[.seasons[]|select(.id==\"$SRUN\")]|length")" 0
+FREE=$($PSQL "select to_char(ends_on + 1,'YYYY-MM-DD') from season where id='$SNEXT'")
+SEA() { echo "{\"name\":\"$1\",\"startsOn\":\"$2\"}"; }
+check "a teacher cannot set a season" "$(code -X POST $API/seasons -H "$(H $TA)" -H "$J" -d "$(SEA Summer $FREE)")" 403
+check "a season sharing weeks with the next one is refused" "$(code -X POST $API/seasons -H "$(H $AA)" -H "$J" -d "$(SEA Summer "$($PSQL "select to_char(starts_on + 7,'YYYY-MM-DD') from season where id='$SNEXT'")")")" 409
+check "a season starts on a Saturday, after today" "$(code -X POST $API/seasons -H "$(H $AA)" -H "$J" -d "$(SEA Summer "$(date -u -d "$FREE 1 day" +%F)")")|$(code -X POST $API/seasons -H "$(H $AB)" -H "$J" -d "$(SEA Summer "$($PSQL "select to_char(current_date - ((extract(dow from current_date)::int + 1) % 7),'YYYY-MM-DD')")")")" "400|400"
+check "a season needs a name" "$(code -X POST $API/seasons -H "$(H $AA)" -H "$J" -d "$(SEA '   ' $FREE)")" 400
+S4=$(curl -s -X POST $API/seasons -H "$(H $AA)" -H "$J" -d "$(SEA Summer $FREE)" | jq -r .id)
+check "admin A sets a season of 8 weeks in mosque A" "$($PSQL "select mosque_id||'|'||(ends_on - starts_on) from season where id='$S4'")" "$MA|55"
+check "admin B cannot change or remove it" "$(code -X PATCH $API/seasons/$S4 -H "$(H $AB)" -H "$J" -d '{"name":"hacked"}')|$(code -X DELETE $API/seasons/$S4 -H "$(H $AB)")" "404|404"
+LATER=$(date -u -d "$FREE 7 day" +%F)
+check "its start moves while it hasn't started" "$(code -X PATCH $API/seasons/$S4 -H "$(H $AA)" -H "$J" -d "{\"startsOn\":\"$LATER\"}")|$($PSQL "select to_char(starts_on,'YYYY-MM-DD')||'|'||(ends_on - starts_on) from season where id='$S4'")" "200|$LATER|55"
+check "a running season keeps its dates and takes a new story" "$(code -X PATCH $API/seasons/$SRUN -H "$(H $AA)" -H "$J" -d "{\"startsOn\":\"$LATER\"}")|$(code -X PATCH $API/seasons/$SRUN -H "$(H $AA)" -H "$J" -d '{"story":"A new story"}')" "400|200"
+check "a running season stays; one that hasn't started can be removed" "$(code -X DELETE $API/seasons/$SRUN -H "$(H $AA)")|$(code -X DELETE $API/seasons/$S4 -H "$(H $AA)")" "400|204"
+# The student's season, counted from the record; an ended one they took part in is their archive
+ENDDAY=$($PSQL "select to_char(starts_on + 3,'YYYY-MM-DD') from season where id='$SEND'")
+SSE=00000000-0000-4000-b000-0000000000a1
+$PSQL "insert into session(id,date,status,circle_id,mosque_id) values ('$SSE','$ENDDAY','CLOSED','$CA','$MA');
+ insert into attendance(session_id,student_id,mosque_id,status) values ('$SSE','$STW','$MA','PRESENT')" >/dev/null
+SS=$(curl -s $API/student-portal/season -H "$(H $SW)")
+check "the student sees the running season in its third week, and the next one" "$(echo "$SS" | jq -r '"\(.current.id)|\(.current.week)|\(.next.id)"')" "$SRUN|3|$SNEXT"
+check "the running season counts the student's days from the record" "$(echo "$SS" | jq .current.mine.days)" "$($PSQL "select count(distinct s.date) from attendance a join session s on s.id=a.session_id and s.deleted_at is null where a.student_id='$STW' and a.deleted_at is null and a.status in ('PRESENT','LATE') and s.date between (select starts_on from season where id='$SRUN') and (select ends_on from season where id='$SRUN')")"
+check "an ended season the student came to is in their archive, with their days" "$(echo "$SS" | jq -r "[.archive[]|select(.id==\"$SEND\")][0].mine.days")" "$($PSQL "select count(distinct s.date) from attendance a join session s on s.id=a.session_id and s.deleted_at is null where a.student_id='$STW' and a.deleted_at is null and a.status in ('PRESENT','LATE') and s.date between (select starts_on from season where id='$SEND') and (select ends_on from season where id='$SEND')")"
+check "mosque B's student sees none of A's seasons" "$(curl -s $API/student-portal/season -H "$(H $SB)" | jq -r '"\(.current.id // "none")|\(.next.id // "none")|\(.archive|length)"')" "none|none|0"
+# A season that ended within the week shows its ending
+$PSQL "update season set ends_on = current_date - 1, starts_on = current_date - 56 where id='$SEND'" >/dev/null
+$PSQL "update session set date = current_date - 20 where id='$SSE'" >/dev/null
+check "a season that ended yesterday shows its ending to a student who took part" "$(curl -s $API/student-portal/season -H "$(H $SW)" | jq -r '.ending.id')" "$SEND"
+$PSQL "update season set starts_on = '$(date -u -d "$($PSQL "select to_char(starts_on,'YYYY-MM-DD') from season where id='$SRUN'") -56 day" +%F)', ends_on = '$($PSQL "select to_char(starts_on - 1,'YYYY-MM-DD') from season where id='$SRUN'")' where id='$SEND';
+ update session set deleted_at = now() where id='$SSE'" >/dev/null
+# A season's first week starts everyone in the first league
+LWS2=$($PSQL "select to_char(max(week_start),'YYYY-MM-DD') from student_league where student_id='$STW'")
+TIER=$($PSQL "select tier_id from student_league where student_id='$STW' and week_start='$LWS2'")
+SFRESH=00000000-0000-4000-b000-0000000000a2
+$PSQL "update student_league set tier_id=(select id from league_tier order by rank desc limit 1) where student_id='$STW' and week_start < '$LWS2';
+ delete from student_league where student_id='$STW' and week_start='$LWS2';
+ insert into season(id,mosque_id,name,starts_on,ends_on) values ('$SFRESH','$MB','Other mosque','$LWS2','$LWS2'::date + 55)" >/dev/null
+check "another mosque's season doesn't restart this mosque's league" "$(curl -s $API/student-portal/leaderboard/league -H "$(H $SW)" | jq .leagueRank)" "$($PSQL "select rank from league_tier order by rank desc limit 1")"
+$PSQL "delete from student_league where student_id='$STW' and week_start='$LWS2'; update season set mosque_id='$MA' where id='$SFRESH'" >/dev/null
+check "a season's first week starts the student in the first league" "$(curl -s $API/student-portal/leaderboard/league -H "$(H $SW)" | jq .leagueRank)" "$($PSQL "select rank from league_tier order by rank limit 1")"
+check "an examiner reads the seasons" "$(code $API/seasons -H "$(H $EXA)")" 200
+# The week before a season moves no one up
+SPRE=00000000-0000-4000-b000-0000000000a3
+$PSQL "insert into season(id,mosque_id,name,starts_on,ends_on) values ('$SPRE','$MA','Next week','$LWS2'::date + 7,'$LWS2'::date + 62)" >/dev/null
+check "the week before a season shows no promotion places" "$(curl -s $API/student-portal/leaderboard/league -H "$(H $SW)" | jq .promotionCount)" 0
+$PSQL "delete from season where id='$SPRE'" >/dev/null
+# A student who missed the season's first week also starts in the first league in a later week of it
+$PSQL "delete from student_league where student_id='$STW' and week_start='$LWS2'; update season set starts_on = '$LWS2'::date - 7, ends_on = '$LWS2'::date + 48 where id='$SFRESH';
+ update student_league set tier_id=(select id from league_tier order by rank desc limit 1) where student_id='$STW' and week_start < '$LWS2'::date - 7;
+ delete from student_league where student_id='$STW' and week_start = '$LWS2'::date - 7" >/dev/null
+check "a student who missed a season's first week starts in the first league too" "$(curl -s $API/student-portal/leaderboard/league -H "$(H $SW)" | jq .leagueRank)" "$($PSQL "select rank from league_tier order by rank limit 1")"
+check "a season's story is cleared with null, and a null name is refused" "$(code -X PATCH $API/seasons/$SRUN -H "$(H $AA)" -H "$J" -d '{"story":null}')|$($PSQL "select coalesce(story,'none') from season where id='$SRUN'")|$(code -X PATCH $API/seasons/$SRUN -H "$(H $AA)" -H "$J" -d '{"name":null}')" "200|none|400"
+$PSQL "delete from season where id='$SFRESH'; update student_league set tier_id=$TIER where student_id='$STW' and week_start='$LWS2'" >/dev/null
+
 # --- The supervisor's early warning list ---
 STX=00000000-0000-4000-a000-0000000000e8
 $PSQL "insert into student(id,name,circle_id,mosque_id) values ('$STX','Away Student','$CA','$MA');

@@ -125,7 +125,8 @@
       "achievements": "الأوسمة",
       "store": "المتجر",
       "events": "الفعاليات",
-      "fulfillments": "التسليم"
+      "fulfillments": "التسليم",
+      "seasons": "المواسم"
     },
     "quests": {
       "title": "المهام",
@@ -898,7 +899,9 @@
     "leagueWeekPoints": "نقاط الدوري",
     "badgeNew": "جديد",
     "comebackCountsAfterClose": "يُحسب الرجوع بعد أن يسجّل المعلم حضور تلك الجلسة أو تسميعك فيها.",
-    "giftNotReady": "تحتاج هذه الهدية ضبطاً من إدارة المسجد قبل أن تستلمها."
+    "giftNotReady": "تحتاج هذه الهدية ضبطاً من إدارة المسجد قبل أن تستلمها.",
+    "leagueResultNewSeasonTitle": "🌱 بدأ موسم جديد: الجميع في دوري {tier}",
+    "leagueResultNewSeasonDesc": "مع كل موسم يبدأ الجميع من أول الدوري، وما أنجزته محفوظ في مواسمك."
   },
   "Exams": {
     "title": "الاختبارات",
@@ -1873,5 +1876,51 @@
     "gold": "ذهبي",
     "emerald": "زمردي",
     "rainbow": "ألوان قوس قزح"
+  },
+  "Seasons": {
+    "title": "مواسم الجامع",
+    "description": "الموسم ثمانية أسابيع تبدأ يوم سبت. يبدأ فيه الجميع من أول الدوري، ويبقى ما أنجزه كل طالب في أرشيفه.",
+    "nameLabel": "اسم الموسم",
+    "namePlaceholder": "مثل: موسم رمضان",
+    "storyLabel": "قصة الموسم (اختياري)",
+    "storyPlaceholder": "سطران يشرحان فكرة الموسم للطلاب",
+    "startLabel": "يبدأ يوم السبت",
+    "endsOn": "وينتهي يوم الجمعة {date}",
+    "add": "أضف الموسم",
+    "added": "أُضيف الموسم",
+    "saveChanges": "احفظ التعديل",
+    "saved": "حُفظ الموسم",
+    "saveFailed": "لم يُحفظ الموسم",
+    "cancelEdit": "إلغاء التعديل",
+    "edit": "عدّل",
+    "remove": "احذف",
+    "removeTitle": "حذف الموسم؟",
+    "removeDescription": "سيُحذف {name} قبل أن يبدأ.",
+    "removed": "حُذف الموسم",
+    "removeFailed": "لم يُحذف الموسم",
+    "none": "لا توجد مواسم بعد.",
+    "state": {
+      "upcoming": "قادم",
+      "running": "جارٍ الآن",
+      "ended": "انتهى"
+    },
+    "dates": "من {start} إلى {end}",
+    "startedNote": "بدأ الموسم، فتبقى تواريخه كما هي.",
+    "weekOf": "الأسبوع {week} من {weeks}",
+    "endsOnShort": "ينتهي {date}",
+    "soFar": "حصيلة الموسم حتى الآن",
+    "tally": {
+      "points": "نقاط الدوري",
+      "days": "أيام الحضور",
+      "pages": "الصفحات",
+      "badges": "الشارات"
+    },
+    "endedTitle": "انتهى {name}",
+    "endedText": "هذه حصيلة الموسم، وهي محفوظة في إنجازاتك.",
+    "nextOn": "يبدأ {name} يوم {date}، ويبدأ فيه الجميع من أول الدوري.",
+    "archiveTitle": "مواسمي",
+    "stripRunning": "{name} · الأسبوع {week} من {weeks}",
+    "stripEnded": "انتهى {name}، وحصيلته في إنجازاتك",
+    "stripNext": "يبدأ {name} يوم {date}"
   }
 }

@@ -316,6 +316,15 @@ async function seedLeagueWeeks(
 
   const maxRank = tiers.length;
   const rankOf = new Map(students.map((s) => [s.id, 1]));
+  // As the app does: a season's first week starts everyone in the first league
+  const seasonStarts = new Set(
+    (
+      (await manager.query(
+        `SELECT to_char(starts_on, 'YYYY-MM-DD') AS day FROM season WHERE mosque_id = $1 AND deleted_at IS NULL`,
+        [mosqueId],
+      )) as Array<{ day: string }>
+    ).map((row) => row.day),
+  );
   const tierOf = (rank: number) => tiers.find((t) => t.rank === rank) ?? tiers[0]!;
 
   // The mosque's today, as the app settles by it
@@ -326,6 +335,7 @@ async function seedLeagueWeeks(
     const lastSettled = past && addDays(week, 14 + LEAGUE_SETTLE_GRACE_DAYS) > today;
     // Students compete with the others in the tier they started the week in;
     // a promotion takes effect from the next week. Nobody moves down.
+    if (seasonStarts.has(week)) for (const id of rankOf.keys()) rankOf.set(id, 1);
     const startOfWeek = new Map(rankOf);
     for (const rank of [...new Set(startOfWeek.values())]) {
       const ranked = students

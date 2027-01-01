@@ -32,6 +32,7 @@ import { ParentAccessModule } from "./parent-access/parent-access.module";
 import { PlansModule } from "./plans/plans.module";
 import { PointsModule } from "./points/points.module";
 import { ProgressModule } from "./progress/progress.module";
+import { SeasonsModule } from "./seasons/seasons.module";
 import { SessionsModule } from "./sessions/sessions.module";
 import { StudentPortalModule } from "./student-portal/student-portal.module";
 import { StudentsModule } from "./students/students.module";
@@ -73,6 +74,7 @@ import { UsersModule } from "./users/users.module";
     MemoryModule,
     CommitmentModule,
     CircleChallengeModule,
+    SeasonsModule,
     ParentAccessModule,
     GamificationModule,
     NotificationsModule,

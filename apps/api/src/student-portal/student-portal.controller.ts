@@ -40,6 +40,7 @@ import { StoreService } from "../gamification/store.service";
 import { MemoryService } from "../memory/memory.service";
 import { NotificationService } from "../notifications/notification.service";
 import { PlansService } from "../plans/plans.service";
+import { SeasonsService } from "../seasons/seasons.service";
 
 @ApiTags("Student Portal")
 @ApiBearerAuth("JWT-auth")
@@ -57,6 +58,7 @@ export class StudentPortalController {
     private readonly commitmentService: CommitmentService,
     private readonly homeReviewService: HomeReviewService,
     private readonly circleChallengeService: CircleChallengeService,
+    private readonly seasonsService: SeasonsService,
   ) {}
 
   /**
@@ -294,6 +296,18 @@ export class StudentPortalController {
   @ApiOperation({ summary: "The circle's goal and the student's circle badges" })
   getCircleGoal(@CurrentUser() user: { studentId: string; mosqueId: string }) {
     return this.circleChallengeService.forStudent(user.studentId, user.mosqueId);
+  }
+
+  /**
+   * GET /student-portal/season
+   *
+   * The season running now, the ending of the last one, the next one and the
+   * student's archive of seasons (ADR 0003)
+   */
+  @Get("season")
+  @ApiOperation({ summary: "The student's seasons: now, the ending, the next and the archive" })
+  getSeasons(@CurrentUser() user: { studentId: string; mosqueId: string }) {
+    return this.seasonsService.forStudent(user.studentId, user.mosqueId);
   }
 
   /**

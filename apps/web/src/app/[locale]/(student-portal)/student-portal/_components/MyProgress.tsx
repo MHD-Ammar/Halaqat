@@ -10,6 +10,8 @@ import { Coins, RotateCcw } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { CircleBadges } from "@/components/circle-challenge/circle-badges";
+import { SeasonArchive } from "@/components/seasons/season-archive";
+import { SeasonCard } from "@/components/seasons/season-card";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useStudentDashboard } from "@/hooks/use-student-portal";
@@ -37,6 +39,7 @@ export function MyProgress() {
   return (
     <div className="space-y-6">
       {dashboard.activeEvent && <EventBanner event={dashboard.activeEvent} />}
+      <SeasonCard />
 
       {/* The chosen frame and title: how the student shows themselves */}
       <div className="flex justify-center">
@@ -78,6 +81,7 @@ export function MyProgress() {
       </div>
 
       <CircleBadges />
+      <SeasonArchive />
       <LevelGifts />
       <RecentRecitations recitations={dashboard.recentRecitations} />
       <CircleLiveFeed />

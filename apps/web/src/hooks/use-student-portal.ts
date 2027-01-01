@@ -127,6 +127,8 @@ export interface LeagueTierSummary {
 export interface LastWeekLeagueResultResponse {
   /** The league has no bottom: a student moves up or keeps their place */
   result: "promoted" | "stayed";
+  /** A season starts this week, so everyone starts in the first league */
+  newSeason: boolean;
   finalRank: number | null;
   weeklyXp: number;
   weekStart: string;

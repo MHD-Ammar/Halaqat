@@ -131,6 +131,41 @@ test.describe("admin", () => {
     });
   });
 
+  test.describe("the seasons", () => {
+    const seasonName = `موسم المتصفح ${RUN}`;
+
+    // Removes the season this test added, even after a timeout, so a retry starts the same
+    test.afterEach(async ({ request }) => {
+      const token = await apiToken(request, "admin@halaqat.test").catch(() => apiToken(request, "admin@halaqat.test"));
+      const auth = { headers: { authorization: `Bearer ${token}` } };
+      const list = await request.get(`${API}/seasons`, auth);
+      const seasons: unknown = list.ok() ? ((await list.json()) as { seasons?: unknown }).seasons : null;
+      expect.soft(Array.isArray(seasons), "the seasons are read as a list for the cleanup").toBeTruthy();
+      const added = Array.isArray(seasons) ? (seasons as { id: string; name: string }[]).filter((one) => one.name === seasonName) : [];
+      for (const one of added) {
+        expect.soft((await request.delete(`${API}/seasons/${one.id}`, auth)).ok(), "the added season is removed").toBeTruthy();
+      }
+    });
+
+    test("sets up a season of 8 weeks from a free Saturday", async ({ page }) => {
+      const problems = watchForErrors(page);
+      const s = ar.Seasons;
+      await staffLogin(page, "admin@halaqat.test");
+      await page.goto("/ar/admin/gamification");
+      await page.getByRole("tab", { name: ar.GamificationHub.tabs.seasons }).click();
+      await expect(page.getByText(s.title)).toBeVisible();
+      await page.getByLabel(s.nameLabel).fill(seasonName);
+      await page.getByLabel(s.storyLabel).fill("ثمانية أسابيع نختم فيها جزءاً معاً.");
+      // The first free Saturday is picked, and the end is shown
+      await expect(page.getByText(/^وينتهي يوم الجمعة /)).toBeVisible();
+      await page.getByRole("button", { name: s.add }).click();
+      await expect(page.getByText(s.added).first()).toBeVisible();
+      await expect(page.getByText(seasonName)).toBeVisible();
+      await shot(page, "18-admin-seasons");
+      expect(problems).toEqual([]);
+    });
+  });
+
   test("approves the mosque that signed up from the web", async ({ page }) => {
     const problems = watchForErrors(page);
     await staffLogin(page, "admin@halaqat.test");

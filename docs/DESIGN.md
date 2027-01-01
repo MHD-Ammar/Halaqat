@@ -24,7 +24,7 @@ The product reference (what to build, and why) is the reference Doc linked in
 
 | Role | The question it answers | Rules |
 | --- | --- | --- |
-| Student (8 to 15) | "What do I do today, and how far am I?" | Three cards at most on the home page (today's lesson and review, the student's map, the circle's goal); everything else lives one tap away. Big targets, few words, big numbers. |
+| Student (8 to 15) | "What do I do today, and how far am I?" | Three cards at most on the home page (today's lesson and review, the student's map, the circle's goal), with one season line under the greeting (not a card) that opens the achievements page; everything else lives one tap away. Big targets, few words, big numbers. |
 | Teacher | "Who is next, and what do they recite?" | Attendance, recitation with a grade, next: three taps. The next lesson and the due review are shown before the teacher asks. No required text fields. |
 | Examiner | "What do I ask, and where was the mistake?" | The mushaf is the screen. Tapping a word marks the mistake. The score is worked out by the server. |
 | Supervisor | "Who is falling behind?" | A short list of alerts with a suggested step each, not a wall of numbers. |
