@@ -8,7 +8,6 @@
  */
 
 import { BookOpen, Users, MoreVertical, Trash2, Pencil } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
@@ -39,7 +38,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCircles, useDeleteCircle, useAuth, Circle } from "@/hooks";
 import { useToast } from "@/hooks/use-toast";
-import { Link } from "@/i18n/routing";
+import { Link, useRouter } from "@/i18n/routing";
 
 export default function CirclesPage() {
   const { isAdmin, isLoading: authLoading } = useAuth();

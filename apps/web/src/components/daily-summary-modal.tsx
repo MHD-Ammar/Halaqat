@@ -3,15 +3,12 @@
 import { AttendanceStatus } from "@halaqat/types";
 import {
   CheckCircle2,
-  XCircle,
-  Clock,
-  AlertCircle,
   BookOpen,
   Star,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 
-import { Badge } from "@/components/ui/badge";
+import { AttendanceBadge } from "@/components/attendance/attendance-status";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Dialog,
@@ -99,36 +96,6 @@ export function DailySummaryModal({
     (a) => a.status === AttendanceStatus.PRESENT,
   ).length;
 
-  const getStatusConfig = (status?: AttendanceStatus) => {
-    switch (status) {
-      case AttendanceStatus.PRESENT:
-        return {
-          label: t("present"),
-          icon: <CheckCircle2 className="h-3 w-3" />,
-          className: "bg-green-100 text-green-700 border-green-200",
-        };
-      case AttendanceStatus.ABSENT:
-        return {
-          label: t("absent"),
-          icon: <XCircle className="h-3 w-3" />,
-          className: "bg-red-100 text-red-700 border-red-200",
-        };
-      case AttendanceStatus.LATE:
-        return {
-          label: t("late"),
-          icon: <Clock className="h-3 w-3" />,
-          className: "bg-yellow-100 text-yellow-700 border-yellow-200",
-        };
-      case AttendanceStatus.EXCUSED:
-      default:
-        return {
-          label: t("excused"),
-          icon: <AlertCircle className="h-3 w-3" />,
-          className: "bg-gray-100 text-gray-700 border-gray-200",
-        };
-    }
-  };
-
   const formattedDate = new Date(sessionDate).toLocaleDateString("ar-SA", {
     weekday: "long",
     year: "numeric",
@@ -206,7 +173,6 @@ export function DailySummaryModal({
                   const status = attendanceMap.get(student.id);
                   const pages = recitationMap.get(student.id) || 0;
                   const points = pointsMap.get(student.id) || 0;
-                  const config = getStatusConfig(status);
 
                   return (
                     <TableRow key={student.id}>
@@ -214,13 +180,7 @@ export function DailySummaryModal({
                         {student.name}
                       </TableCell>
                       <TableCell className="text-center">
-                        <Badge
-                          variant="outline"
-                          className={`${config.className} px-2 py-0.5 text-xs font-normal gap-1 mx-auto`}
-                        >
-                          {config.icon}
-                          {config.label}
-                        </Badge>
+                        <AttendanceBadge status={status} className="mx-auto" />
                       </TableCell>
                       <TableCell className="text-center">
                         {pages > 0 ? (

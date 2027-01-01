@@ -14,8 +14,8 @@ import {
   Calendar,
   Award,
 } from "lucide-react";
-import { useParams, useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useParams } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
 
 import { StudentMemoryMap } from "@/components/memory/memory-map";
 import { ParentLinkCard } from "@/components/parents/parent-link-card";
@@ -30,7 +30,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth, useStudentProfile } from "@/hooks";
-import { initialsOf } from "@/lib/utils";
+import { useRouter } from "@/i18n/routing";
+import { formatDate, initialsOf } from "@/lib/utils";
 
 export default function StudentProfilePage() {
   const params = useParams();
@@ -38,6 +39,7 @@ export default function StudentProfilePage() {
   const studentId = params.id as string;
   const t = useTranslations("Students");
   const tCommon = useTranslations("Common");
+  const locale = useLocale();
   const tDash = useTranslations("Dashboard");
   const tMyCircle = useTranslations("MyCircle");
   const tStudentProfile = useTranslations("StudentProfile");
@@ -277,9 +279,7 @@ export default function StudentProfilePage() {
                   </div>
                   <div className="flex flex-col">
                     <span className="font-bold text-sm">
-                      {new Date(att.sessionDate).toLocaleDateString(
-                        params.locale === "ar" ? "ar-EG" : "en-US",
-                        {
+                      {formatDate(locale, att.sessionDate, {
                           weekday: "long",
                           year: "numeric",
                           month: "long",

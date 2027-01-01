@@ -27,20 +27,9 @@ import {
 import { UserFormDialog } from "@/components/users/user-form-dialog";
 import { useAdminStats, useTeacherPerformance, useUserProfile } from "@/hooks";
 import { useToast } from "@/hooks/use-toast";
+import { formatDate } from "@/lib/utils";
 
 import { AlertsCard } from "./alerts-card";
-
-/**
- * Format date for display
- */
-function formatDate(dateString: string | null, locale: string, never: string): string {
-  if (!dateString) return never;
-  const date = new Date(dateString);
-  return date.toLocaleDateString(locale === "ar" ? "ar-SA" : "en-US", {
-    month: "short",
-    day: "numeric",
-  });
-}
 
 /**
  * Calculate days ago from date
@@ -209,7 +198,9 @@ export function AdminDashboard() {
                         </TableCell>
                         <TableCell>
                           <span className={isInactive ? "text-red-600" : ""}>
-                            {formatDate(teacher.lastSessionDate, locale, tCommon("never"))}
+                            {teacher.lastSessionDate
+                              ? formatDate(locale, teacher.lastSessionDate, { month: "short", day: "numeric" })
+                              : tCommon("never")}
                           </span>
                         </TableCell>
                         <TableCell className="text-center">

@@ -15,28 +15,14 @@ import { CalendarCheck } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
+import { ATTENDANCE_CYCLE, ATTENDANCE_LOOK } from "@/components/attendance/attendance-status";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { type PreviousUnsaved, usePreviousUnsaved, useSavePreviousDay } from "@/hooks/use-today-session";
 import { useUserProfile } from "@/hooks/use-user-profile";
 import { readIds, writeStored } from "@/lib/stored-ids";
 
-/** The order a tap moves a student through, as on the register */
-const CYCLE = [AttendanceStatus.PRESENT, AttendanceStatus.ABSENT, AttendanceStatus.LATE, AttendanceStatus.EXCUSED];
 const RECITED_CYCLE = [AttendanceStatus.PRESENT, AttendanceStatus.LATE];
-const STATUS_LABEL = {
-  [AttendanceStatus.PRESENT]: "present",
-  [AttendanceStatus.ABSENT]: "absent",
-  [AttendanceStatus.LATE]: "late",
-  [AttendanceStatus.EXCUSED]: "excused",
-} as const;
-// The colour stays after a tap too (a phone keeps the hover style on the button tapped)
-const STATUS_COLOR = {
-  [AttendanceStatus.PRESENT]: "text-success hover:text-success",
-  [AttendanceStatus.ABSENT]: "text-destructive hover:text-destructive",
-  [AttendanceStatus.LATE]: "text-attention hover:text-attention",
-  [AttendanceStatus.EXCUSED]: "text-info hover:text-info",
-} as const;
 
 const hiddenKey = (userId: string, circleId: string) => `halaqat.previousDayHidden.${userId}.${circleId}`;
 
@@ -108,7 +94,7 @@ function PreviousDay({
   const toggle = (id: string, recited: boolean) =>
     setMarks((current) => {
       const next = new Map(current);
-      const cycle = recited ? RECITED_CYCLE : CYCLE;
+      const cycle = recited ? RECITED_CYCLE : ATTENDANCE_CYCLE;
       const status = cycle[(cycle.indexOf(current.get(id) ?? AttendanceStatus.PRESENT) + 1) % cycle.length]!;
       if (status === AttendanceStatus.PRESENT) next.delete(id);
       else next.set(id, status);
@@ -139,11 +125,11 @@ function PreviousDay({
                 <Button
                   variant="ghost"
                   size="sm"
-                  className={`min-w-[80px] ${STATUS_COLOR[status]}`}
+                  className={`min-w-[80px] ${ATTENDANCE_LOOK[status].text}`}
                   disabled={save.isPending}
                   onClick={() => toggle(student.id, student.recited)}
                 >
-                  {t(STATUS_LABEL[status])}
+                  {t(ATTENDANCE_LOOK[status].label)}
                 </Button>
               </li>
             );

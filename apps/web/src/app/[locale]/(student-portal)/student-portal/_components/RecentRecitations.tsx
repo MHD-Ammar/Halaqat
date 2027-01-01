@@ -5,6 +5,7 @@ import { useTranslations, useLocale } from "next-intl";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatDate } from "@/lib/utils";
 
 interface Recitation {
   date: string;
@@ -63,7 +64,7 @@ export function RecentRecitations({ recitations }: RecentRecitationsProps) {
         {recitations.map((recitation, index) => {
           const qMap = QUALITY_MAP[recitation.quality] || QUALITY_MAP["ACCEPTABLE"]!;
           const dateStr = recitation.date 
-            ? new Date(recitation.date).toLocaleDateString(locale === "ar" ? "ar-SA" : "en-US", { month: "short", day: "numeric" })
+            ? formatDate(locale, recitation.date, { month: "short", day: "numeric" })
             : t("unknown");
             
           return (

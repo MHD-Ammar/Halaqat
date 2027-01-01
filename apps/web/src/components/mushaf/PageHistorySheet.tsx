@@ -24,7 +24,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { usePageRecitationHistory } from "@/hooks/use-mushaf";
-import { cn } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
 
 import { getMistakeStyle, MISTAKE_TYPES_IN_ORDER } from "./mistake-style";
 
@@ -50,16 +50,8 @@ export const PageHistorySheet: React.FC<PageHistorySheetProps> = ({
     open, // only fetch while the panel is open
   );
 
-  const formatDate = (iso: string) => {
-    try {
-      return new Date(iso).toLocaleDateString(
-        locale === "ar" ? "ar-SA" : "en-US",
-        { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" },
-      );
-    } catch {
-      return iso;
-    }
-  };
+  const when = (iso: string) =>
+    formatDate(locale, iso, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -106,7 +98,7 @@ export const PageHistorySheet: React.FC<PageHistorySheetProps> = ({
                     <div className="flex items-center justify-between gap-2 mb-2.5">
                       <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                         <CalendarClock className="h-3.5 w-3.5" />
-                        {formatDate(attempt.recitedAt)}
+                        {when(attempt.recitedAt)}
                       </div>
                       <div className="flex items-center gap-1.5">
                         {attempt.type && (

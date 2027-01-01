@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, X, CheckCircle2, XCircle } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 import { Badge } from "@/components/ui/badge";
 import {
@@ -13,6 +13,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Link } from "@/i18n/routing";
+import { formatDate } from "@/lib/utils";
 
 interface ExamAttempt {
     date: string;
@@ -35,6 +36,7 @@ interface ExamMasteryGridProps {
 
 export function ExamMasteryGrid({ data, studentId }: ExamMasteryGridProps) {
     const t = useTranslations("Exams");
+    const locale = useLocale();
 
     // Helper to get data for a specific Juz
     const getJuzData = (juz: number) => {
@@ -58,7 +60,8 @@ export function ExamMasteryGrid({ data, studentId }: ExamMasteryGridProps) {
             variant = "secondary";
         }
 
-        const tooltipText = `${new Date(attempt.date).toLocaleDateString()} - ${attempt.status}`;
+        const result = attempt.passed === true ? t("passed") : attempt.passed === false ? t("failed") : t("pending");
+        const tooltipText = `${formatDate(locale, attempt.date)} - ${result}`;
 
         return (
             <Badge 

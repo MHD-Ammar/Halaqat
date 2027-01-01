@@ -69,6 +69,7 @@ export {
 export { useStudentPortal, type StudentPortalData } from "./use-student-portal";
 export {
   useStudentExams,
+  useStudentJuzExams,
   useExam,
   useSearchStudentsForExam,
   useRecentExams,

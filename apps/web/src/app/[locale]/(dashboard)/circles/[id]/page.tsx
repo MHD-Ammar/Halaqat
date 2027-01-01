@@ -8,7 +8,6 @@
  */
 
 import { ArrowLeft, Users, BookOpen, User } from "lucide-react";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { use } from "react";
 
@@ -19,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCircle } from "@/hooks";
+import { Link } from "@/i18n/routing";
 import { initialsOf } from "@/lib/utils";
 
 interface PageProps {

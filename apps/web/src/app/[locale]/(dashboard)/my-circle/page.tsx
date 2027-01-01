@@ -8,8 +8,6 @@
 
 import { AttendanceStatus, attendanceAfterScan } from "@halaqat/types";
 import {
-  Check,
-  X,
   Clock,
   AlertCircle,
   Save,
@@ -21,6 +19,7 @@ import {
 import { useTranslations, useFormatter } from "next-intl";
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 
+import { ATTENDANCE_CYCLE, ATTENDANCE_LOOK } from "@/components/attendance/attendance-status";
 import { PreviousDayCard } from "@/components/attendance/previous-day-card";
 import { QrAttendanceScanner } from "@/components/attendance/qr-attendance-scanner";
 import { CircleGoalSheet } from "@/components/circle-challenge/circle-goal-sheet";
@@ -48,17 +47,7 @@ import {
   useUpdateAttendance,
 } from "@/hooks/use-today-session";
 import { useRestDays } from "@/hooks/use-week";
-import { initialsOf } from "@/lib/utils";
-
-/**
- * Status cycle order for toggling
- */
-const STATUS_CYCLE: AttendanceStatus[] = [
-  AttendanceStatus.PRESENT,
-  AttendanceStatus.ABSENT,
-  AttendanceStatus.LATE,
-  AttendanceStatus.EXCUSED,
-];
+import { cn, initialsOf } from "@/lib/utils";
 
 export default function DashboardPage() {
   const { toast } = useToast();
@@ -130,50 +119,12 @@ export default function DashboardPage() {
     }
   };
 
-  /**
-   * Status display configuration
-   * Moved inside component to use translations
-   */
-  const getStatusConfig = (status: AttendanceStatus) => {
-    switch (status) {
-      case AttendanceStatus.PRESENT:
-        return {
-          label: t("present"),
-          color: "text-green-700",
-          bgColor: "bg-green-100 hover:bg-green-200",
-          icon: <Check className="w-4 h-4" />,
-        };
-      case AttendanceStatus.ABSENT:
-        return {
-          label: t("absent"),
-          color: "text-red-700",
-          bgColor: "bg-red-100 hover:bg-red-200",
-          icon: <X className="w-4 h-4" />,
-        };
-      case AttendanceStatus.LATE:
-        return {
-          label: t("late"),
-          color: "text-yellow-700",
-          bgColor: "bg-yellow-100 hover:bg-yellow-200",
-          icon: <Clock className="w-4 h-4" />,
-        };
-      case AttendanceStatus.EXCUSED:
-      default:
-        return {
-          label: t("excused"),
-          color: "text-gray-700",
-          bgColor: "bg-gray-200 hover:bg-gray-300",
-          icon: <AlertCircle className="w-4 h-4" />,
-        };
-    }
-  };
-
   // Toggle attendance status for a student
   const toggleStatus = useCallback(
     (studentId: string, currentStatus: AttendanceStatus) => {
-      const currentIndex = STATUS_CYCLE.indexOf(currentStatus);
-      const nextIndex = (currentIndex + 1) % STATUS_CYCLE.length;
-      const nextStatus = STATUS_CYCLE[nextIndex]!;
+      const currentIndex = ATTENDANCE_CYCLE.indexOf(currentStatus);
+      const nextIndex = (currentIndex + 1) % ATTENDANCE_CYCLE.length;
+      const nextStatus = ATTENDANCE_CYCLE[nextIndex]!;
 
       // Find the original status from the session data
       const originalStatus = session?.attendances.find(
@@ -516,7 +467,8 @@ export default function DashboardPage() {
             attendance.studentId,
             attendance.status,
           );
-          const config = getStatusConfig(effectiveStatus);
+          const look = ATTENDANCE_LOOK[effectiveStatus];
+          const StatusIcon = look.icon;
           const hasChange = localChanges[attendance.studentId] !== undefined;
 
           return (
@@ -563,14 +515,14 @@ export default function DashboardPage() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className={`min-w-[100px] h-11 ${config.bgColor} ${config.color}`}
+                    className={cn("h-11 min-w-[100px] border", look.soft)}
                     onClick={(e) => {
                       e.stopPropagation();
                       toggleStatus(attendance.studentId, effectiveStatus);
                     }}
                   >
-                    {config.icon}
-                    <span className="ms-2">{config.label}</span>
+                    <StatusIcon />
+                    {t(look.label)}
                   </Button>
                 </CardContent>
               </Card>

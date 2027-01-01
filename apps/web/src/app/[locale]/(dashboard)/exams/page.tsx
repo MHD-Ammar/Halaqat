@@ -25,7 +25,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useSearchStudentsForExam, useRecentExams } from "@/hooks";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { Link } from "@/i18n/routing";
-import { initialsOf } from "@/lib/utils";
+import { formatDate, initialsOf } from "@/lib/utils";
 
 export default function ExamsPage() {
   const [searchTerm, setSearchTerm] = useState("");
@@ -152,7 +152,7 @@ export default function ExamsPage() {
                         </Badge>
                       </div>
                       <CardDescription className="text-xs">
-                        {new Date(exam.date).toLocaleDateString(locale)}
+                        {formatDate(locale, exam.date)}
                       </CardDescription>
                     </CardHeader>
                     <CardContent className="pt-2 text-sm text-muted-foreground">

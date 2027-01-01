@@ -10,7 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useStudentAchievements } from "@/hooks/use-student-achievements";
 import { useUserProfile } from "@/hooks/use-user-profile";
 import { takeNewBadges } from "@/lib/badges-seen";
-import { localizedText } from "@/lib/utils";
+import { formatDate, localizedText } from "@/lib/utils";
 
 import { MyProgress } from "../_components/MyProgress";
 
@@ -205,9 +205,7 @@ export default function TrophyRoomPage() {
                     {isUnlocked && achievement.unlockedAt ? (
                       <div className={`text-xs font-medium ${rarityConfig.textColor}`}>
                         {t("unlockedAt", { 
-                          date: new Date(achievement.unlockedAt).toLocaleDateString(
-                            locale === "ar" ? "ar-SA" : "en-US"
-                          ) 
+                          date: formatDate(locale, achievement.unlockedAt) 
                         })}
                       </div>
                     ) : achievement.currentProgress === null ? null : (

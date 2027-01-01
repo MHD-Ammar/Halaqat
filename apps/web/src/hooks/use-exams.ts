@@ -66,6 +66,17 @@ export function useStudentExams(studentId: string | undefined) {
   });
 }
 
+/** A student's exams on one juz, newest first (the juz card's history) */
+export function useStudentJuzExams(studentId: string, juzNumber: number) {
+  return useQuery({
+    queryKey: ["exams", "student", studentId, "juz", juzNumber],
+    queryFn: async () => {
+      const response = await api.get<Exam[]>("/exams", { params: { studentId, juzNumber } });
+      return response.data;
+    },
+  });
+}
+
 /**
  * Fetch a single exam by ID
  */
