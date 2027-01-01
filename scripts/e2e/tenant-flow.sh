@@ -243,7 +243,7 @@ check "admin B unassigned hides A's" "$(curl -s "$API/students/unassigned" -H "$
 check "admin A unassigned shows own" "$(curl -s "$API/students/unassigned" -H "$(H $AA)" | jq "[.[]|select(.id==\"$UNA\")]|length")" 1
 check "admin B by-circle on A's circle is 404" "$(code "$API/students/by-circle/$CA" -H "$(H $AB)")" 404
 check "admin B cannot add a student to A's circle" "$(code -X POST $API/students -H "$(H $AB)" -H "$J" -d "{\"name\":\"x\",\"circleId\":\"$CA\"}")" 404
-check "admin B cannot bulk-add to A's circle" "$(code -X POST $API/students/bulk -H "$(H $AB)" -H "$J" -d "{\"circleId\":\"$CA\",\"names\":[\"x\"]}")" 404
+check "admin B cannot bulk-add to A's circle" "$(code -X POST $API/students/bulk -H "$(H $AB)" -H "$J" -d "{\"circleId\":\"$CA\",\"students\":[{\"name\":\"xx\"}]}")" 404
 check "admin B adds a student to own circle" "$(code -X POST $API/students -H "$(H $AB)" -H "$J" -d "{\"name\":\"New B student\",\"circleId\":\"$CB\"}")" 201
 
 # --- Circles ---
@@ -1053,9 +1053,10 @@ IMP=$(curl -s -X POST $API/students/bulk -H "$(H $AA)" -H "$J" -d "{\"circleId\"
 IMPID=$(echo "$IMP" | jq -r '.created[0].id')
 check "importing saves the students with their guardians and gives each a password once" "$(echo "$IMP" | jq -r '"\(.count)|\(.created[0].rawPassword|length > 0)|\(.created[0].username|length > 0)"')|$($PSQL "select guardian_name||'|'||guardian_phone||'|'||circle_id from student where id='$IMPID'")" "2|true|true|ولي أمر|0999 123 456|$CA"
 check "an import with a bad phone or another mosque's circle is refused" "$(code -X POST $API/students/bulk -H "$(H $AA)" -H "$J" -d "{\"circleId\":\"$CA\",\"students\":[{\"name\":\"طالب\",\"guardianPhone\":\"abc\"}]}")|$(code -X POST $API/students/bulk -H "$(H $AB)" -H "$J" -d "{\"circleId\":\"$CA\",\"students\":[{\"name\":\"طالب\"}]}")" "400|404"
-SAME=$(printf '"محمد",%.0s' $(seq 1 40)); SAME="[${SAME%,}]"
-check "a list with many students of the same name gets each a different username" "$(curl -s -X POST $API/students/bulk -H "$(H $AA)" -H "$J" -d "{\"circleId\":\"$CA\",\"names\":$SAME}" | jq '[.count, (.created|map(.username)|unique|length)]|tostring' -r)" "[40,40]"
-check "the older list of names still works" "$(curl -s -X POST $API/students/bulk -H "$(H $AA)" -H "$J" -d "{\"circleId\":\"$CA\",\"names\":[\"طالب بالاسم\"]}" | jq .count)" 1
+SAME=$(printf '{"name":"محمد"},%.0s' $(seq 1 40)); SAME="[${SAME%,}]"
+check "a list with many students of the same name gets each a different username" "$(curl -s -X POST $API/students/bulk -H "$(H $AA)" -H "$J" -d "{\"circleId\":\"$CA\",\"students\":$SAME}" | jq '[.count, (.created|map(.username)|unique|length)]|tostring' -r)" "[40,40]"
+check "a bare list of names is refused (one shape: students with their details)" "$(code -X POST $API/students/bulk -H "$(H $AA)" -H "$J" -d "{\"circleId\":\"$CA\",\"names\":[\"طالب بالاسم\"]}")" 400
+check "a new student's answer never holds the password hash" "$(echo "$IMP" | jq -r '.created[0] | has("passwordHash")')|$(curl -s -X POST $API/students -H "$(H $AA)" -H "$J" -d "{\"name\":\"طالب بلا بصمة\",\"circleId\":\"$CA\"}" | jq -r 'has("passwordHash")')" "false|false"
 
 # --- Memorization plan: next lesson and due review, per student and per circle ---
 STC=$($PSQL "select circle_id from student where id='$STA'")

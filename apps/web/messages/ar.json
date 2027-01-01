@@ -1049,14 +1049,9 @@
     "circleCreated": "تم إنشاء حلقة \"{name}\"",
     "continue": "تابع",
     "addStudentsTitle": "أضف الطلاب",
-    "quickAdd": "إضافة سريعة",
-    "bulkImport": "استيراد جماعي",
     "bulkImportPlaceholder": "الصق أسماء الطلاب هنا (اسم في كل سطر)",
     "bulkImportHint": "يمكنك نسخ القائمة من إكسل أو واتساب ولصقها هنا مباشرة",
     "parsedNames": "الطلاب المراد إضافتهم",
-    "studentName": "اسم الطالب",
-    "studentPhone": "الهاتف (اختياري)",
-    "addAnother": "أضف آخر",
     "skip": "تخطي الآن",
     "successTitle": "تم بنجاح!",
     "successMessage": "تم إضافة {count} طالب إلى حلقتك.",
@@ -1064,8 +1059,7 @@
     "startNow": "ابدأ التسميع الآن",
     "circleLabel": "الحلقة",
     "studentsLabel": "الطلاب",
-    "circleNameRequired": "اكتب اسم الحلقة (حرفان على الأقل)",
-    "studentNameRequired": "اكتب اسم طالب واحد على الأقل"
+    "circleNameRequired": "اكتب اسم الحلقة (حرفان على الأقل)"
   },
   "Settings": {
     "title": "الإعدادات",

@@ -83,7 +83,7 @@ export class StudentsController {
   }
 
   /**
-   * Bulk create students from an array of names
+   * Add many students at once (a class list, or the teacher's first-run list)
    * POST /api/students/bulk
    * Teachers can only add to their own circles
    */
@@ -92,7 +92,7 @@ export class StudentsController {
   @ApiOperation({
     summary: "Bulk create students",
     description:
-      "Create multiple students from an array of names. Teachers can only add to their circles.",
+      "Create many students, each with their guardian's details when known. Teachers can only add to their circles.",
   })
   @ApiResponse({
     status: 201,
@@ -114,8 +114,7 @@ export class StudentsController {
     @CurrentUser() user: { id: string; role: UserRole },
     @CurrentMosqueId() mosqueId: string,
   ) {
-    // An import sends students with their guardians; the older form sends names
-    const rows = bulkCreateDto.students ?? (bulkCreateDto.names ?? []).map((name) => ({ name }));
+    const rows = bulkCreateDto.students;
     // Admins can create for any circle in their mosque, teachers only for their own
     if (user.role === UserRole.ADMIN) {
       return this.studentsService.bulkCreate(bulkCreateDto.circleId, rows, mosqueId);

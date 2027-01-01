@@ -1049,14 +1049,9 @@
     "circleCreated": "\"{name}\" has been created!",
     "continue": "Continue",
     "addStudentsTitle": "Add Students",
-    "quickAdd": "Quick Add",
-    "bulkImport": "Bulk Import",
     "bulkImportPlaceholder": "Paste student names here (one per line)",
     "bulkImportHint": "You can copy names from Excel or WhatsApp and paste them directly.",
     "parsedNames": "Students to add",
-    "studentName": "Student Name",
-    "studentPhone": "Phone (Optional)",
-    "addAnother": "Add Another",
     "skip": "Skip for now",
     "successTitle": "All Done!",
     "successMessage": "{count} students have been added to your circle.",
@@ -1064,8 +1059,7 @@
     "startNow": "Start Teaching Now",
     "circleLabel": "Circle",
     "studentsLabel": "Students",
-    "circleNameRequired": "Type the circle's name (at least 2 letters)",
-    "studentNameRequired": "Type at least one student's name"
+    "circleNameRequired": "Type the circle's name (at least 2 letters)"
   },
   "Settings": {
     "title": "Settings",

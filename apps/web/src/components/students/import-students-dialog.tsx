@@ -12,7 +12,7 @@ import { FileSpreadsheet, Loader2, Upload } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
-import { LoginCards } from "@/components/students/login-cards";
+import { LoginCards, loginCardsOf } from "@/components/students/login-cards";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -94,17 +94,7 @@ export function ImportStudentsDialog() {
 
   const circleName = circles.find((c) => c.id === circleId)?.name;
   // Kept between renders, so the QR codes aren't drawn again on every render
-  const cards = useMemo(
-    () => (created ?? []).map((s) => ({
-        id: s.id,
-        name: s.name,
-        username: s.username,
-        password: s.rawPassword,
-        parentToken: s.parentToken,
-        parentCode: s.parentCode,
-      })),
-    [created],
-  );
+  const cards = useMemo(() => loginCardsOf(created ?? []), [created]);
 
   return (
     <>
@@ -243,9 +233,9 @@ export function ImportStudentsDialog() {
             <DialogFooter>
               <Button
                 onClick={onImport}
-                disabled={!circleId || !result || result.rows.length === 0 || importStudents.isPending}
+                disabled={!circleId || !result || result.rows.length === 0}
+                busy={importStudents.isPending}
               >
-                {importStudents.isPending && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
                 {t("add", { count: result?.rows.length ?? 0 })}
               </Button>
             </DialogFooter>

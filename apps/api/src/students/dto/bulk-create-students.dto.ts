@@ -2,7 +2,7 @@
  * Bulk Create Students DTO
  *
  * Data transfer object for bulk importing students.
- * Accepts a circle ID and array of student names.
+ * A circle and the students to add to it, each with their guardian's details when known.
  */
 
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
@@ -18,7 +18,6 @@ import {
   Matches,
   MaxLength,
   MinLength,
-  ValidateIf,
   ValidateNested,
 } from "class-validator";
 
@@ -32,28 +31,15 @@ export class BulkCreateStudentsDto {
   circleId!: string;
 
   @ApiProperty({
-    description: "Array of student names to create",
-    example: ["أحمد محمد", "علي عبدالله", "خالد سعد"],
-    type: [String],
-  })
-  @ValidateIf((dto: BulkCreateStudentsDto) => !dto.students)
-  @IsArray()
-  @ArrayMinSize(1, { message: "At least one student name is required" })
-  @IsString({ each: true })
-  @IsNotEmpty({ each: true })
-  names?: string[];
-
-  @ApiPropertyOptional({
-    description: "Students with their guardian's details (from an import); used instead of names",
+    description: "The students to add, each with their guardian's details when known",
     type: () => [BulkStudentRowDto],
   })
-  @IsOptional()
   @IsArray()
   @ArrayMinSize(1, { message: "At least one student name is required" })
   @ArrayMaxSize(300)
   @ValidateNested({ each: true })
   @Type(() => BulkStudentRowDto)
-  students?: BulkStudentRowDto[];
+  students!: BulkStudentRowDto[];
 }
 
 /** One student of an import */

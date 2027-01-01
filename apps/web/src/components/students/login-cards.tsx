@@ -16,6 +16,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { Button } from "@/components/ui/button";
+import type { ImportedStudent } from "@/hooks/use-student-import";
 
 export interface LoginCard {
   id: string;
@@ -25,6 +26,18 @@ export interface LoginCard {
   /** The parents' link secret and code, when the student has them */
   parentToken?: string | null;
   parentCode?: string | null;
+}
+
+/** The cards of students just added (their one-time passwords) */
+export function loginCardsOf(created: ImportedStudent[]): LoginCard[] {
+  return created.map((s) => ({
+    id: s.id,
+    name: s.name,
+    username: s.username,
+    password: s.rawPassword,
+    parentToken: s.parentToken,
+    parentCode: s.parentCode,
+  }));
 }
 
 export function LoginCards({ cards, circleName, onClose }: { cards: LoginCard[]; circleName?: string; onClose: () => void }) {

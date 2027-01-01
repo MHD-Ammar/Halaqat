@@ -63,6 +63,15 @@ const ARABIC_TO_LATIN: Record<string, string> = {
   'ئ': 'e', 'ؤ': 'o',
 };
 
+/** A student as an answer sends it: the saved entity keeps its password hash in memory */
+export type PublicStudent = Omit<Student, "passwordHash">;
+
+/** The student without the password hash (a freshly saved entity still holds it) */
+export function withoutPasswordHash(student: Student): PublicStudent {
+  const { passwordHash: _hash, ...rest } = student;
+  return rest;
+}
+
 @Injectable()
 export class StudentsService {
   constructor(
@@ -168,7 +177,7 @@ export class StudentsService {
   async create(
     createStudentDto: CreateStudentDto,
     mosqueId: string,
-  ): Promise<Student & { rawPassword: string }> {
+  ): Promise<PublicStudent & { rawPassword: string }> {
     // Verify the circle exists in this mosque
     await this.circlesService.assertInMosque(createStudentDto.circleId, mosqueId);
 
@@ -186,8 +195,8 @@ export class StudentsService {
 
     const saved = await this.studentsRepository.save(student);
 
-    // Return raw password once (not persisted in plaintext)
-    return { ...saved, rawPassword };
+    // Return raw password once (not persisted in plaintext); the hash never leaves
+    return { ...withoutPasswordHash(saved), rawPassword };
   }
 
   /**
@@ -197,7 +206,7 @@ export class StudentsService {
     createStudentDto: CreateStudentDto,
     teacherId: string,
     mosqueId: string,
-  ): Promise<Student & { rawPassword: string }> {
+  ): Promise<PublicStudent & { rawPassword: string }> {
     // Verify teacher owns the circle
     const isOwner = await this.circlesService.validateCircleOwnership(
       createStudentDto.circleId,
@@ -214,14 +223,14 @@ export class StudentsService {
   }
 
   /**
-   * Bulk create students from an array of names (Admin flow)
+   * Add many students to a circle in one go (a class list or a first-run list)
    * Returns each student with their one-time raw password.
    */
   async bulkCreate(
     circleId: string,
     rows: ImportRow[],
     mosqueId: string,
-  ): Promise<{ created: (Student & { rawPassword: string; parentToken: string | null; parentCode: string | null })[]; count: number }> {
+  ): Promise<{ created: (PublicStudent & { rawPassword: string; parentToken: string | null; parentCode: string | null })[]; count: number }> {
     // Verify the circle exists in this mosque
     await this.circlesService.assertInMosque(circleId, mosqueId);
 
@@ -259,7 +268,7 @@ export class StudentsService {
     });
 
     const results = savedStudents.map((saved, index) => ({
-      ...saved,
+      ...withoutPasswordHash(saved),
       rawPassword: passwordsToReturn[index] as string,
       parentToken: parentLinks.get(saved.id)?.token ?? null,
       parentCode: parentLinks.get(saved.id)?.code ?? null,
@@ -279,7 +288,7 @@ export class StudentsService {
     rows: ImportRow[],
     teacherId: string,
     mosqueId: string,
-  ): Promise<{ created: (Student & { rawPassword: string; parentToken: string | null; parentCode: string | null })[]; count: number }> {
+  ): Promise<{ created: (PublicStudent & { rawPassword: string; parentToken: string | null; parentCode: string | null })[]; count: number }> {
     // Verify teacher owns the circle
     const isOwner = await this.circlesService.validateCircleOwnership(
       circleId,
