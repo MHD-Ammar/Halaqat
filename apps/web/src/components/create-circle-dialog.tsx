@@ -14,6 +14,7 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
+import { TextField } from "@/components/shared/form-fields";
 import { GenericDialog } from "@/components/shared/generic-dialog";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
@@ -25,7 +26,6 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -189,22 +189,12 @@ export function CreateCircleDialog({
       <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             {/* Circle Name */}
-            <FormField
+            <TextField
               control={form.control}
               name="name"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("nameLabel")}</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder={t("namePlaceholder")}
-                      disabled={isLoading}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
+              label={t("nameLabel")}
+              placeholder={t("namePlaceholder")}
+              disabled={isLoading}
             />
 
             {/* Teacher Selection */}

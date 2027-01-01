@@ -13,13 +13,11 @@ import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
 
+import { NumberField, SelectField, SwitchField, TextField } from "@/components/shared/form-fields";
 import { GenericDialog } from "@/components/shared/generic-dialog";
 import { Button } from "@/components/ui/button";
-import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
-import { numberBoxValue, numberFromBox, wholeNumber } from "@/lib/number-box";
+import { Form } from "@/components/ui/form";
+import { wholeNumber } from "@/lib/number-box";
 
 const questSchema = z.object({
   title: z.string().trim().min(2, "required"),
@@ -84,158 +82,59 @@ export function QuestFormDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once each time the form opens
   }, [open]);
 
-  const numberBox = (name: "xpReward" | "target", label: string, hint?: string) => (
-    <FormField
-      control={form.control}
-      name={name}
-      render={({ field }) => (
-        <FormItem>
-          <FormLabel>{label}</FormLabel>
-          <FormControl>
-            <Input
-              type="number"
-              inputMode="numeric"
-              {...field}
-              value={numberBoxValue(field.value)}
-              onChange={(e) => field.onChange(numberFromBox(e.target))}
-            />
-          </FormControl>
-          {hint && <FormDescription>{hint}</FormDescription>}
-          <FormMessage />
-        </FormItem>
-      )}
-    />
-  );
-
   return (
     <GenericDialog open={open} onOpenChange={onOpenChange} title={quest ? t("editTitle") : t("createTitle")}>
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSave)} className="space-y-4">
-          <FormField
+          <TextField
             control={form.control}
             name="title"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t("form.title")}</FormLabel>
-                <FormControl>
-                  <Input placeholder={t("form.titlePlaceholder")} {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
+            label={t("form.title")}
+            placeholder={t("form.titlePlaceholder")}
           />
-          <FormField
+          <TextField
             control={form.control}
             name="description"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t("form.description")}</FormLabel>
-                <FormControl>
-                  <Input placeholder={t("form.descPlaceholder")} {...field} value={field.value ?? ""} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
+            label={t("form.description")}
+            placeholder={t("form.descPlaceholder")}
           />
           <div className="grid grid-cols-2 gap-4">
-            <FormField
+            <SelectField
               control={form.control}
               name="category"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("form.category")}</FormLabel>
-                  <Select onValueChange={field.onChange} value={field.value}>
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder={t("form.selectCategory")} />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {Object.values(QuestCategory).map((c) => (
-                        <SelectItem key={c} value={c}>
-                          {tCategory(c)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
+              label={t("form.category")}
+              placeholder={t("form.selectCategory")}
+              options={Object.values(QuestCategory).map((c) => ({ value: c, label: tCategory(c) }))}
             />
-            <FormField
+            <SelectField
               control={form.control}
               name="frequency"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("form.frequency")}</FormLabel>
-                  <Select onValueChange={field.onChange} value={field.value}>
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder={t("form.selectFrequency")} />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {Object.values(QuestFrequency).map((f) => (
-                        <SelectItem key={f} value={f}>
-                          {tFrequency(f)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
+              label={t("form.frequency")}
+              placeholder={t("form.selectFrequency")}
+              options={Object.values(QuestFrequency).map((f) => ({ value: f, label: tFrequency(f) }))}
             />
           </div>
           <div className="grid grid-cols-2 gap-4">
-            {numberBox("xpReward", t("form.xpReward"))}
-            <FormField
-              control={form.control}
-              name="icon"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("form.icon")}</FormLabel>
-                  <FormControl>
-                    <Input placeholder="⭐" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            <NumberField control={form.control} name="xpReward" label={t("form.xpReward")} />
+            <TextField control={form.control} name="icon" label={t("form.icon")} placeholder="⭐" />
           </div>
           {full && (
             <>
               <div className="grid grid-cols-2 gap-4">
-                {numberBox("target", tHub("form.target"), tHub("form.targetDesc"))}
-                <FormField
+                <NumberField control={form.control} name="target" label={tHub("form.target")} hint={tHub("form.targetDesc")} />
+                <TextField
                   control={form.control}
                   name="targetUnit"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{tHub("form.targetUnit")}</FormLabel>
-                      <FormControl>
-                        <Input placeholder={tHub("form.targetUnitPlaceholder")} {...field} value={field.value ?? ""} />
-                      </FormControl>
-                      <FormDescription>{tHub("form.targetUnitDesc")}</FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
+                  label={tHub("form.targetUnit")}
+                  hint={tHub("form.targetUnitDesc")}
+                  placeholder={tHub("form.targetUnitPlaceholder")}
                 />
               </div>
-              <FormField
+              <SwitchField
                 control={form.control}
                 name="isActive"
-                render={({ field }) => (
-                  <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
-                    <div className="space-y-0.5">
-                      <FormLabel className="text-base">{tHub("form.activeStatus")}</FormLabel>
-                      <FormDescription>{tHub("form.activeDesc")}</FormDescription>
-                    </div>
-                    <FormControl>
-                      <Switch checked={field.value} onCheckedChange={field.onChange} />
-                    </FormControl>
-                  </FormItem>
-                )}
+                label={tHub("form.activeStatus")}
+                hint={tHub("form.activeDesc")}
               />
             </>
           )}

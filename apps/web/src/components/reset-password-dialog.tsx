@@ -7,6 +7,7 @@ import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
+import { TextField } from "@/components/shared/form-fields";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -18,13 +19,7 @@ import {
 } from "@/components/ui/dialog";
 import {
   Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
 } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
 import { toast } from "@/hooks/use-toast";
 import { useResetPassword, type User } from "@/hooks/use-users";
 
@@ -101,22 +96,11 @@ export function ResetPasswordDialog({
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <FormField
+            <TextField
               control={form.control}
               name="password"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("newPassword")}</FormLabel>
-                  <FormControl>
-                    <Input
-                      type="text"
-                      placeholder={t("enterNewPassword")}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
+              label={t("newPassword")}
+              placeholder={t("enterNewPassword")}
             />
 
             <DialogFooter className="flex gap-2">

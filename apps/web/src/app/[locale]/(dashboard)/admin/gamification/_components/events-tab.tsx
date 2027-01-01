@@ -8,24 +8,16 @@ import { useForm } from "react-hook-form";
 import * as z from "zod";
 
 import { DataTable } from "@/components/shared/data-table";
+import { NumberField, SwitchField, TextField } from "@/components/shared/form-fields";
 import { GenericDialog } from "@/components/shared/generic-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import {
   Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
 } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
 import { useAdminEvents, useCreateEvent, useUpdateEvent, useDeleteEvent, type SeasonalEvent } from "@/hooks/use-admin-gamification";
 import { useToast } from "@/hooks/use-toast";
-import { numberBoxValue, numberFromBox } from "@/lib/number-box";
 import { formatDate } from "@/lib/utils";
 
 const eventSchema = z.object({
@@ -244,144 +236,53 @@ export function EventsTab() {
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
-              <FormField
+              <TextField
                 control={form.control}
                 name="name"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("form.nameEn")}</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Ramadan Event" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
+                label={t("form.nameEn")}
+                placeholder="Ramadan Event"
               />
-              <FormField
+              <TextField
                 control={form.control}
                 name="nameAr"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("form.nameAr")}</FormLabel>
-                    <FormControl>
-                      <Input placeholder={t("form.namePlaceholder")} {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
+                label={t("form.nameAr")}
+                placeholder={t("form.namePlaceholder")}
               />
             </div>
             
-            <FormField
+            <TextField
               control={form.control}
               name="descriptionAr"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("form.descriptionAr")}</FormLabel>
-                  <FormControl>
-                    <Input placeholder={t("form.descriptionPlaceholder")} {...field} value={field.value || ""} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
+              label={t("form.descriptionAr")}
+              placeholder={t("form.descriptionPlaceholder")}
             />
 
             <div className="grid grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="startsAt"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("form.startsAt")}</FormLabel>
-                    <FormControl>
-                      <Input type="date" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="endsAt"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("form.endsAt")}</FormLabel>
-                    <FormControl>
-                      <Input type="date" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <TextField control={form.control} name="startsAt" label={t("form.startsAt")} type="date" />
+              <TextField control={form.control} name="endsAt" label={t("form.endsAt")} type="date" />
             </div>
 
             <div className="grid grid-cols-3 gap-4">
-              <FormField
+              <NumberField
                 control={form.control}
                 name="xpMultiplier"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("form.multiplier")}</FormLabel>
-                    <FormControl>
-                      <Input 
-                        type="number" 
-                        step="0.1"
-                        {...field} 
-                        value={numberBoxValue(field.value)}
-                        onChange={(e) => field.onChange(numberFromBox(e.target))} 
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
+                label={t("form.multiplier")}
+                step="0.1"
               />
-              <FormField
-                control={form.control}
-                name="icon"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("form.icon")}</FormLabel>
-                    <FormControl>
-                      <Input placeholder="🎉" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
+              <TextField control={form.control} name="icon" label={t("form.icon")} placeholder="🎉" />
+              <TextField
                 control={form.control}
                 name="themeColor"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("form.themeColor")}</FormLabel>
-                    <FormControl>
-                      <Input placeholder="amber" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
+                label={t("form.themeColor")}
+                placeholder="amber"
               />
             </div>
 
-            <FormField
+            <SwitchField
               control={form.control}
               name="isActive"
-              render={({ field }) => (
-                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
-                  <div className="space-y-0.5">
-                    <FormLabel className="text-base">{t("form.activeStatus")}</FormLabel>
-                    <FormDescription>
-                      {t("form.activeDesc")}
-                    </FormDescription>
-                  </div>
-                  <FormControl>
-                    <Switch
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                    />
-                  </FormControl>
-                </FormItem>
-              )}
+              label={t("form.activeStatus")}
+              hint={t("form.activeDesc")}
             />
 
             <div className="flex justify-end gap-2 pt-4">

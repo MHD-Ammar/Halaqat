@@ -10,6 +10,7 @@ import * as z from "zod";
 
 import { RewardValueInput } from "@/components/gamification/reward-value-input";
 import { DataTable } from "@/components/shared/data-table";
+import { NumberField, SwitchField, TextField, TextareaField } from "@/components/shared/form-fields";
 import { GenericDialog } from "@/components/shared/generic-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,7 +18,6 @@ import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -32,7 +32,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
 import { useAdminStoreItems, useRereadStoreItems, useCreateStoreItem, useUpdateStoreItem, useDeleteStoreItem, useSetStoreItemActive, useItemsBeingSaved, type StoreItemChange, type StoreItem } from "@/hooks/use-admin-store-items";
 import { useAvatarFrames } from "@/hooks/use-avatar-frames";
 import { useToast } from "@/hooks/use-toast";
@@ -504,61 +503,23 @@ export function StoreTab() {
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit, onInvalid)} className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
-              <FormField
+              <TextField
                 control={form.control}
                 name="nameAr"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("form.nameAr")}</FormLabel>
-                    <FormControl>
-                      <Input placeholder={t("form.placeholderNameAr")} {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
+                label={t("form.nameAr")}
+                placeholder={t("form.placeholderNameAr")}
               />
-              <FormField
+              <TextField
                 control={form.control}
                 name="name"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("form.nameEn")}</FormLabel>
-                    <FormControl>
-                      <Input placeholder={t("form.placeholderNameEn")} {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
+                label={t("form.nameEn")}
+                placeholder={t("form.placeholderNameEn")}
               />
             </div>
 
             <div className="grid grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="descriptionAr"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("form.descAr")}</FormLabel>
-                    <FormControl>
-                      <Textarea {...field} value={field.value || ""} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="description"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("form.descEn")}</FormLabel>
-                    <FormControl>
-                      <Textarea {...field} value={field.value || ""} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <TextareaField control={form.control} name="descriptionAr" label={t("form.descAr")} />
+              <TextareaField control={form.control} name="description" label={t("form.descEn")} />
             </div>
 
             <div className="grid grid-cols-2 gap-4">
@@ -601,58 +562,12 @@ export function StoreTab() {
                   </FormItem>
                 )}
               />
-              <FormField
-                control={form.control}
-                name="icon"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("form.icon")}</FormLabel>
-                    <FormControl>
-                      <Input placeholder="🎁" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <TextField control={form.control} name="icon" label={t("form.icon")} placeholder="🎁" />
             </div>
 
             <div className="grid grid-cols-3 gap-4">
-              <FormField
-                control={form.control}
-                name="xpCost"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("form.xpCost")}</FormLabel>
-                    <FormControl>
-                      <Input 
-                        type="number"
-                        {...field}
-                        value={numberBoxValue(field.value)}
-                        onChange={(e) => field.onChange(numberFromBox(e.target))}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="minLevel"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("form.minLevel")}</FormLabel>
-                    <FormControl>
-                      <Input 
-                        type="number"
-                        {...field}
-                        value={numberBoxValue(field.value)}
-                        onChange={(e) => field.onChange(numberFromBox(e.target))}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <NumberField control={form.control} name="xpCost" label={t("form.xpCost")} />
+              <NumberField control={form.control} name="minLevel" label={t("form.minLevel")} />
               <FormField
                 control={form.control}
                 name="rewardValue"
@@ -720,26 +635,11 @@ export function StoreTab() {
               />
             </div>
 
-            <FormField
+            <SwitchField
               control={form.control}
               name="isActive"
-              render={({ field }) => (
-                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
-                  <div className="space-y-0.5">
-                    <FormLabel className="text-base">{t("form.status")}</FormLabel>
-                    <FormDescription>
-                      {t("form.activeDesc")}
-                    </FormDescription>
-                  </div>
-                  <FormControl>
-                    <Switch
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
+              label={t("form.status")}
+              hint={t("form.activeDesc")}
             />
 
             <div className="flex justify-end gap-2 pt-4">

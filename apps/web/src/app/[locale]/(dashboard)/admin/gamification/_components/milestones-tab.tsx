@@ -10,6 +10,7 @@ import * as z from "zod";
 
 import { RewardValueInput } from "@/components/gamification/reward-value-input";
 import { DataTable } from "@/components/shared/data-table";
+import { NumberField, TextField } from "@/components/shared/form-fields";
 import { GenericDialog } from "@/components/shared/generic-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,7 +23,6 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -36,14 +36,16 @@ import {
   useUpdateMilestone,
   useDeleteMilestone,
   type MilestoneReward,
-  type RewardType, useRereadMilestones } from "@/hooks/use-admin-gamification";
+  type RewardType,
+  useRereadMilestones,
+} from "@/hooks/use-admin-gamification";
 import { useAvatarFrames } from "@/hooks/use-avatar-frames";
 import { useToast } from "@/hooks/use-toast";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { limitValues } from "@/lib/form-limits";
 import { newSaveKey } from "@/lib/form-requests";
 import { changedSinceSent, followRow, offlineNow, rowNow, saveFailure, useSaveDialog, type PendingSave } from "@/lib/form-save";
-import { numberBoxValue, numberFromBox, numberIssue } from "@/lib/number-box";
+import { numberIssue } from "@/lib/number-box";
 import { localizedText, characterCount } from "@/lib/utils";
 
 import { ConfigRowActions } from "./config-row-actions";
@@ -390,36 +392,12 @@ export function MilestonesTab() {
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit, onInvalid)} className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="targetLevel"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("form.targetLevel")}</FormLabel>
-                    <FormControl>
-                      <Input 
-                        type="number" 
-                        {...field} 
-                        value={numberBoxValue(field.value)}
-                        onChange={(e) => field.onChange(numberFromBox(e.target))} 
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
+              <NumberField control={form.control} name="targetLevel" label={t("form.targetLevel")} />
+              <TextField
                 control={form.control}
                 name="title"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("form.title")}</FormLabel>
-                    <FormControl>
-                      <Input placeholder={t("form.titlePlaceholder")} {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
+                label={t("form.title")}
+                placeholder={t("form.titlePlaceholder")}
               />
             </div>
 

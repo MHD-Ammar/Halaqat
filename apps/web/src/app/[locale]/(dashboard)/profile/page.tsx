@@ -12,6 +12,7 @@ import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
+import { TextField } from "@/components/shared/form-fields";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,11 +25,6 @@ import {
 } from "@/components/ui/card";
 import {
   Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -202,18 +198,11 @@ export default function ProfilePage() {
               onSubmit={profileForm.handleSubmit(onProfileSubmit)}
               className="space-y-4"
             >
-              <FormField
+              <TextField
                 control={profileForm.control}
                 name="name"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{tCommon("name")}</FormLabel>
-                    <FormControl>
-                      <Input placeholder={tCommon("name")} {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
+                label={tCommon("name")}
+                placeholder={tCommon("name")}
               />
 
               <div className="space-y-2">
@@ -255,46 +244,28 @@ export default function ProfilePage() {
               onSubmit={passwordForm.handleSubmit(onPasswordSubmit)}
               className="space-y-4"
             >
-              <FormField
+              <TextField
                 control={passwordForm.control}
                 name="currentPassword"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("currentPassword")}</FormLabel>
-                    <FormControl>
-                      <Input type="password" placeholder="******" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
+                label={t("currentPassword")}
+                placeholder="******"
+                type="password"
               />
 
-              <FormField
+              <TextField
                 control={passwordForm.control}
                 name="newPassword"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("newPassword")}</FormLabel>
-                    <FormControl>
-                      <Input type="password" placeholder="******" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
+                label={t("newPassword")}
+                placeholder="******"
+                type="password"
               />
 
-              <FormField
+              <TextField
                 control={passwordForm.control}
                 name="confirmPassword"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("confirmPassword")}</FormLabel>
-                    <FormControl>
-                      <Input type="password" placeholder="******" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
+                label={t("confirmPassword")}
+                placeholder="******"
+                type="password"
               />
 
               <Button type="submit" busy={changePassword.isPending}>

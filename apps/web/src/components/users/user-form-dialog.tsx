@@ -13,6 +13,7 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
+import { PhoneField, TextField } from "@/components/shared/form-fields";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -24,8 +25,6 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { PhoneInput } from "@/components/ui/phone-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { useCreateUser, useUpdateUser, type User } from "@/hooks/use-users";
@@ -135,58 +134,38 @@ export function UserFormDialog(props: UserFormDialogProps) {
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <FormField
+            <TextField
               control={form.control}
               name="fullName"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("name")}</FormLabel>
-                  <FormControl>
-                    <Input placeholder={t("namePlaceholder")} disabled={saving} {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
+              label={t("name")}
+              placeholder={t("namePlaceholder")}
+              disabled={saving}
             />
-            <FormField
+            <TextField
               control={form.control}
               name="email"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("email")}</FormLabel>
-                  <FormControl>
-                    <Input type="email" dir="ltr" placeholder={t("emailPlaceholder")} disabled={saving} {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
+              label={t("email")}
+              placeholder={t("emailPlaceholder")}
+              type="email"
+              dir="ltr"
+              disabled={saving}
             />
-            <FormField
+            <PhoneField
               control={form.control}
               name="phoneNumber"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("phone")}</FormLabel>
-                  <FormControl>
-                    <PhoneInput placeholder={t("phonePlaceholder")} disabled={saving} {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
+              label={t("phone")}
+              placeholder={t("phonePlaceholder")}
+              disabled={saving}
             />
             {!editing && (
-              <FormField
+              <TextField
                 control={form.control}
                 name="password"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("password")}</FormLabel>
-                    <FormControl>
-                      <Input type="password" autoComplete="new-password" placeholder={t("passwordPlaceholder")} disabled={saving} {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
+                label={t("password")}
+                placeholder={t("passwordPlaceholder")}
+                type="password"
+                autoComplete="new-password"
+                disabled={saving}
               />
             )}
             <FormField

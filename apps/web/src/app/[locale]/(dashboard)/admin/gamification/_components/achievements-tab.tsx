@@ -9,6 +9,7 @@ import { useForm } from "react-hook-form";
 import * as z from "zod";
 
 import { DataTable } from "@/components/shared/data-table";
+import { NumberField, SelectField, TextField } from "@/components/shared/form-fields";
 import { GenericDialog } from "@/components/shared/generic-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,13 +17,11 @@ import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -39,7 +38,7 @@ import {
   type AchievementCriteriaType,
 } from "@/hooks/use-admin-gamification";
 import { useToast } from "@/hooks/use-toast";
-import { numberBoxValue, numberFromBox, wholeNumber } from "@/lib/number-box";
+import { wholeNumber } from "@/lib/number-box";
 
 import { ConfigRowActions } from "./config-row-actions";
 
@@ -234,96 +233,36 @@ export function AchievementsTab() {
       >
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <FormField
+            <TextField
               control={form.control}
               name="title"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("form.title")}</FormLabel>
-                  <FormControl>
-                    <Input placeholder={t("form.titlePlaceholder")} {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
+              label={t("form.title")}
+              placeholder={t("form.titlePlaceholder")}
             />
-            <FormField
+            <TextField
               control={form.control}
               name="description"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("form.description")}</FormLabel>
-                  <FormControl>
-                    <Input placeholder={t("form.descPlaceholder")} {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
+              label={t("form.description")}
+              placeholder={t("form.descPlaceholder")}
             />
 
             <div className="grid grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="badgeIcon"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("form.icon")}</FormLabel>
-                    <FormControl>
-                      <Input placeholder="🔥" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
+              <TextField control={form.control} name="badgeIcon" label={t("form.icon")} placeholder="🔥" />
+              <SelectField
                 control={form.control}
                 name="criteriaType"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("form.criteriaType")}</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder={t("form.selectType")} />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {CRITERIA_TYPES
-                          // No new streak badge: the daily streak is gone (ADR 0002);
-                          // an old one keeps its criterion when edited
-                          .filter((type) => type !== "STREAK_DAYS" || editingAchievement?.criteriaType === type)
-                          .map((type) => (
-                            <SelectItem key={type} value={type}>{t(`criteriaTypes.${type}`)}</SelectItem>
-                          ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
+                label={t("form.criteriaType")}
+                placeholder={t("form.selectType")}
+                options={CRITERIA_TYPES.map((type) => ({ value: type, label: t(`criteriaTypes.${type}`) }))}
               />
             </div>
 
             <div className="grid grid-cols-2 gap-4">
-              <FormField
+              <NumberField
                 control={form.control}
                 name="criteriaTarget"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("form.goalTarget")}</FormLabel>
-                    <FormControl>
-                      <Input 
-                        type="number" 
-                        {...field} 
-                        value={numberBoxValue(field.value)}
-                        onChange={(e) => field.onChange(numberFromBox(e.target))} 
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t("form.goalTargetDesc")}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
+                label={t("form.goalTarget")}
+                hint={t("form.goalTargetDesc")}
               />
               {selectedCriteriaType === "TOTAL_QUESTS_CATEGORY" && (
                 <FormField
