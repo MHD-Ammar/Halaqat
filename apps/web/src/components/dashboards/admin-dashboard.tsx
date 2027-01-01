@@ -78,28 +78,28 @@ export function AdminDashboard() {
           title={t("totalStudents")}
           value={adminStats?.totalStudents ?? 0}
           icon={Users}
-          iconColor="text-blue-500"
+          iconColor="text-info"
           isLoading={statsLoading}
         />
         <StatsCard
           title={t("attendanceRate")}
           value={`${adminStats?.attendanceRate ?? 0}%`}
           icon={Percent}
-          iconColor="text-green-500"
+          iconColor="text-success"
           isLoading={statsLoading}
         />
         <StatsCard
           title={t("pointsToday")}
           value={adminStats?.pointsAwardedToday ?? 0}
           icon={Star}
-          iconColor="text-yellow-500"
+          iconColor="text-attention"
           isLoading={statsLoading}
         />
         <StatsCard
           title={t("activeCircles")}
           value={adminStats?.activeCircles ?? 0}
           icon={Activity}
-          iconColor="text-purple-500"
+          iconColor="text-primary"
           isLoading={statsLoading}
         />
       </div>
@@ -186,7 +186,7 @@ export function AdminDashboard() {
                       <TableRow
                         key={teacher.teacherId}
                         className={
-                          isInactive ? "bg-red-50 dark:bg-red-950/20" : ""
+                          isInactive ? "bg-attention/10" : ""
                         }
                       >
                         <TableCell className="font-medium">
@@ -197,7 +197,7 @@ export function AdminDashboard() {
                           {teacher.studentCount}
                         </TableCell>
                         <TableCell>
-                          <span className={isInactive ? "text-red-600" : ""}>
+                          <span className={isInactive ? "font-medium" : ""}>
                             {teacher.lastSessionDate
                               ? formatDate(locale, teacher.lastSessionDate, { month: "short", day: "numeric" })
                               : tCommon("never")}
@@ -205,14 +205,14 @@ export function AdminDashboard() {
                         </TableCell>
                         <TableCell className="text-center">
                           {isInactive ? (
-                            <Badge variant="destructive" className="gap-1">
-                              <AlertTriangle className="h-3 w-3" />
+                            <Badge variant="outline" className="gap-1 border-attention/50 bg-attention/15 text-foreground">
+                              <AlertTriangle className="h-3 w-3 text-attention" />
                               {t("inactive")}
                             </Badge>
                           ) : (
                             <Badge
-                              variant="secondary"
-                              className="bg-green-100 text-green-700"
+                              variant="outline"
+                              className="border-success/40 bg-success/15 text-foreground"
                             >
                               {t("active")}
                             </Badge>

@@ -66,7 +66,7 @@ export function PointsItem({ amount, reason, createdAt }: PointsItemProps) {
       </div>
       <span
         className={`font-bold text-lg ${
-          isPositive ? "text-green-600" : "text-red-600"
+          isPositive ? "text-success" : "text-muted-foreground"
         }`}
       >
         {isPositive ? "+" : ""}

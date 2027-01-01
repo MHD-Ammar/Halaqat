@@ -346,7 +346,7 @@ export function MilestonesTab() {
             <span dir={row.rewardType === "TITLE" ? undefined : "ltr"}>{row.rewardValue}</span>
           )}
           {/* Set up before the rule: students see it as not ready until it's fixed */}
-          {levelGiftProblem(row.rewardType, row.rewardValue) && <Badge variant="destructive">{t("needsFixing")}</Badge>}
+          {levelGiftProblem(row.rewardType, row.rewardValue) && <Badge variant="outline" className="border-attention/50 bg-attention/15 text-foreground">{t("needsFixing")}</Badge>}
         </span>
       ),
     },

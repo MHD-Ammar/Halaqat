@@ -127,9 +127,9 @@ export function DailySummaryModal({
                 </div>
               </CardContent>
             </Card>
-            <Card className="bg-orange-50 border-orange-100 shadow-sm">
+            <Card className="border-info/20 bg-info/10 shadow-sm">
               <CardContent className="p-4 flex flex-col items-center justify-center text-center">
-                <div className="text-2xl font-bold text-orange-600">
+                <div className="text-2xl font-bold text-info">
                   {totalPages}
                 </div>
                 <div className="text-xs text-muted-foreground flex items-center gap-1 mt-1">
@@ -138,9 +138,9 @@ export function DailySummaryModal({
                 </div>
               </CardContent>
             </Card>
-            <Card className="bg-yellow-50 border-yellow-100 shadow-sm">
+            <Card className="bg-muted/60 shadow-sm">
               <CardContent className="p-4 flex flex-col items-center justify-center text-center">
-                <div className="text-2xl font-bold text-yellow-600">
+                <div className="text-2xl font-bold text-foreground">
                   {totalPoints}
                 </div>
                 <div className="text-xs text-muted-foreground flex items-center gap-1 mt-1">
@@ -197,7 +197,7 @@ export function DailySummaryModal({
                       <TableCell className="text-center">
                         {points !== 0 ? (
                           <div
-                            className={`font-semibold flex items-center justify-center gap-1 ${points > 0 ? "text-green-600" : "text-red-600"}`}
+                            className={`font-semibold flex items-center justify-center gap-1 ${points > 0 ? "text-success" : "text-muted-foreground"}`}
                           >
                             {points > 0 ? "+" : ""}
                             {points}

@@ -106,8 +106,8 @@ export const PageHistorySheet: React.FC<PageHistorySheetProps> = ({
                             className={cn(
                               "inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold",
                               attempt.type === "NEW_LESSON"
-                                ? "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400"
-                                : "bg-sky-500/15 text-sky-600 dark:text-sky-400",
+                                ? "bg-primary/15 text-primary"
+                                : "bg-info/15 text-info",
                             )}
                           >
                             {attempt.type === "NEW_LESSON" ? t("newLesson") : t("review")}
@@ -123,7 +123,7 @@ export const PageHistorySheet: React.FC<PageHistorySheetProps> = ({
                     </div>
 
                     {attempt.mistakeCount === 0 ? (
-                      <p className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+                      <p className="text-sm font-semibold text-success">
                         {t("noMistakes")}
                       </p>
                     ) : (

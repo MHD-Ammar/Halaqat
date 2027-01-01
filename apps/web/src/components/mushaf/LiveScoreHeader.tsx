@@ -22,20 +22,13 @@ import { ShieldAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 import React from "react";
 
+import { QUALITY_LOOK } from "@/components/recitations/recitation-quality";
 import { cn } from "@/lib/utils";
 
 import {
   MISTAKE_TYPES_IN_ORDER,
   getMistakeStyle,
 } from "./mistake-style";
-
-const QUALITY_TEXT_CLASS: Record<RecitationQuality, string> = {
-  [RecitationQuality.EXCELLENT]: "text-emerald-600 dark:text-emerald-400",
-  [RecitationQuality.VERY_GOOD]: "text-green-600 dark:text-green-400",
-  [RecitationQuality.GOOD]: "text-blue-600 dark:text-blue-400",
-  [RecitationQuality.ACCEPTABLE]: "text-amber-600 dark:text-amber-400",
-  [RecitationQuality.POOR]: "text-red-600 dark:text-red-400",
-};
 
 interface LiveScoreHeaderProps {
   /** Mistake counts the score was computed from (pending + saved combined). */
@@ -125,14 +118,14 @@ export const LiveScoreHeader: React.FC<LiveScoreHeaderProps> = ({
         <div className="flex items-center gap-1 mt-0.5">
           {result.triggeredHardRule && (
             <ShieldAlert
-              className="h-3 w-3 text-red-500"
+              className="h-3 w-3 text-attention"
               aria-label={result.triggeredHardRule.reason}
             />
           )}
           <span
             className={cn(
               "text-[11px] font-bold leading-none",
-              QUALITY_TEXT_CLASS[effectiveQuality],
+              QUALITY_LOOK[effectiveQuality].text,
               isOverridden && "underline decoration-dotted underline-offset-2",
             )}
           >

@@ -6,6 +6,7 @@
  * Comprehensive student profile with stats and tabbed content.
  */
 
+import { AttendanceStatus } from "@halaqat/types";
 import {
   ArrowLeft,
   Star,
@@ -17,6 +18,7 @@ import {
 import { useParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 
+import { AttendanceBadge } from "@/components/attendance/attendance-status";
 import { StudentMemoryMap } from "@/components/memory/memory-map";
 import { ParentLinkCard } from "@/components/parents/parent-link-card";
 import { StudentPlanCard } from "@/components/plans/student-plan-card";
@@ -46,40 +48,6 @@ export default function StudentProfilePage() {
 
   const { data: profile, isLoading, error } = useStudentProfile(studentId);
   const { hasRole } = useAuth();
-
-  /**
-   * Format attendance status with color and translation
-   */
-  function getStatusBadge(status: string) {
-    const config: Record<string, { label: string; className: string }> = {
-      PRESENT: {
-        label: tMyCircle("present"),
-        className:
-          "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400",
-      },
-      ABSENT: {
-        label: tMyCircle("absent"),
-        className:
-          "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
-      },
-      LATE: {
-        label: tMyCircle("late"),
-        className:
-          "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400",
-      },
-      EXCUSED: {
-        label: tMyCircle("excused"),
-        className:
-          "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400",
-      },
-    };
-    const info = config[status] || { label: status, className: "bg-gray-100" };
-    return (
-      <Badge variant="outline" className={info.className}>
-        {info.label}
-      </Badge>
-    );
-  }
 
   if (isLoading) {
     return (
@@ -148,7 +116,7 @@ export default function StudentProfilePage() {
         <div className="text-left sm:text-right flex sm:flex-col items-center sm:items-end justify-between sm:justify-center gap-2">
           <Badge
             variant="secondary"
-            className="text-xl px-5 py-2.5 bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-400 hover:bg-yellow-200"
+            className="text-xl px-5 py-2.5 bg-primary/10 text-primary hover:bg-primary/15"
           >
             <Star className="h-5 w-5 me-1.5 fill-current" />
             <span className="font-black">{stats.totalPoints}</span>
@@ -165,19 +133,19 @@ export default function StudentProfilePage() {
           title={tDash("attendanceRate")}
           value={`${stats.attendanceRate}%`}
           icon={Percent}
-          iconColor="text-emerald-500"
+          iconColor="text-success"
         />
         <StatsCard
           title={t("totalRecitations")}
           value={stats.totalRecitations}
           icon={BookOpen}
-          iconColor="text-sky-500"
+          iconColor="text-info"
         />
         <StatsCard
           title={tCommon("points")}
           value={stats.totalPoints}
           icon={Award}
-          iconColor="text-amber-500"
+          iconColor="text-primary"
         />
       </div>
 
@@ -277,7 +245,7 @@ export default function StudentProfilePage() {
                     </span>
                   </div>
                 </div>
-                {getStatusBadge(att.status)}
+                <AttendanceBadge status={att.status as AttendanceStatus} />
               </div>
             ))
           )}

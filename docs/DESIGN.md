@@ -56,6 +56,18 @@ tinted card). A celebration (a new level, a recitation's reward) is in
 Weakness is shown in `attention` with a kind word ("يناديك للمراجعة"), never in
 red and never as a loss.
 
+A filled `attention` button or chip takes `attention-foreground`, which is a
+dark text in both themes, because white on the calm orange is hard to read. A
+badge that only needs to be noticed is a tint (`bg-attention/15`, a
+`border-attention/50` frame) with the normal text colour.
+
+The five recitation grades have one look (`components/recitations/recitation-quality.ts`):
+the two best in `success`, "good" in `info`, and the two that ask for another
+try in `attention`. A deduction of points, a teacher with no recent session, a
+store item sold out or a setting that needs fixing is never red either: a
+deduction is plain text, the others `attention` or `muted`. Red stays on the
+button that deletes and on error messages.
+
 ## 4. Type, shape and spacing
 
 - **Font:** Cairo for Arabic (`font-cairo`, set in the locale layout), Uthmanic

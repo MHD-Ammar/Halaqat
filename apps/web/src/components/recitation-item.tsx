@@ -11,6 +11,7 @@ import { RecitationQuality } from "@halaqat/types";
 import { BookOpen } from "lucide-react";
 import { useTranslations, useLocale } from "next-intl";
 
+import { QUALITY_LABEL_KEY, qualityLook } from "@/components/recitations/recitation-quality";
 import { Badge } from "@/components/ui/badge";
 import { formatDate, localizedText } from "@/lib/utils";
 
@@ -23,13 +24,6 @@ interface RecitationItemProps {
   createdAt: string;
 }
 
-const qualityStyles: Record<string, string> = {
-  [RecitationQuality.EXCELLENT]: "bg-emerald-100 text-emerald-700 border-emerald-200",
-  [RecitationQuality.VERY_GOOD]: "bg-green-100 text-green-700 border-green-200",
-  [RecitationQuality.GOOD]: "bg-blue-100 text-blue-700 border-blue-200",
-  [RecitationQuality.ACCEPTABLE]: "bg-yellow-100 text-yellow-700 border-yellow-200",
-  [RecitationQuality.POOR]: "bg-red-100 text-red-700 border-red-200",
-};
 
 export function RecitationItem({
   pageNumber,
@@ -43,16 +37,9 @@ export function RecitationItem({
   const tCommon = useTranslations("Common");
   const locale = useLocale();
   
-  const qualityLabelMap: Record<string, string> = {
-    [RecitationQuality.EXCELLENT]: tStudentAction("excellent"),
-    [RecitationQuality.VERY_GOOD]: tStudentAction("veryGood"),
-    [RecitationQuality.GOOD]: tStudentAction("good"),
-    [RecitationQuality.ACCEPTABLE]: tStudentAction("acceptable"),
-    [RecitationQuality.POOR]: tStudentAction("poor"),
-  };
-
-  const label = qualityLabelMap[quality] || quality;
-  const className = qualityStyles[quality] || "bg-gray-100 text-gray-700";
+  const look = qualityLook(quality);
+  const label = look ? tStudentAction(QUALITY_LABEL_KEY[quality as RecitationQuality]) : quality;
+  const className = look?.tint ?? "bg-muted text-muted-foreground";
 
   const date = formatDate(locale, createdAt, { month: "short", day: "numeric" });
 

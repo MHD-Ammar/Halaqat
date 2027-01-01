@@ -1,8 +1,10 @@
 "use client";
 
+import { RecitationQuality } from "@halaqat/types";
 import { BookOpen, AlertCircle } from "lucide-react";
 import { useTranslations, useLocale } from "next-intl";
 
+import { QUALITY_LABEL_KEY, QUALITY_LOOK, qualityLook } from "@/components/recitations/recitation-quality";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,16 +27,14 @@ export function RecentRecitations({ recitations }: RecentRecitationsProps) {
   const ta = useTranslations("StudentAction");
   const locale = useLocale();
 
-  // Keys must match the RecitationQuality enum exactly
-  // (EXCELLENT / VERY_GOOD / GOOD / ACCEPTABLE / POOR). The previous map was
-  // missing VERY_GOOD and POOR and mislabelled GOOD/ACCEPTABLE, so e.g. a
-  // VERY_GOOD recitation fell through to the "good" label.
-  const QUALITY_MAP: Record<string, { label: string; color: string }> = {
-    EXCELLENT: { label: ta("excellent"), color: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800" },
-    VERY_GOOD: { label: ta("veryGood"), color: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400 border-green-200 dark:border-green-800" },
-    GOOD: { label: ta("good"), color: "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400 border-blue-200 dark:border-blue-800" },
-    ACCEPTABLE: { label: ta("acceptable"), color: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400 border-yellow-200 dark:border-yellow-800" },
-    POOR: { label: ta("notAccepted"), color: "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400 border-red-200 dark:border-red-800" },
+  // The grade's word and look; a page to read again gets a kind word, never a verdict (docs/DESIGN.md)
+  const gradeOf = (quality: string) => {
+    const look = qualityLook(quality) ?? QUALITY_LOOK[RecitationQuality.ACCEPTABLE];
+    const label =
+      quality === RecitationQuality.POOR
+        ? t("toRepeat")
+        : ta(QUALITY_LABEL_KEY[(qualityLook(quality) ? quality : RecitationQuality.ACCEPTABLE) as RecitationQuality]);
+    return { label, color: look.tint };
   };
 
   if (!recitations || recitations.length === 0) {
@@ -58,7 +58,7 @@ export function RecentRecitations({ recitations }: RecentRecitationsProps) {
       </CardHeader>
       <CardContent className="grid gap-3 pt-4">
         {recitations.map((recitation, index) => {
-          const qMap = QUALITY_MAP[recitation.quality] || QUALITY_MAP["ACCEPTABLE"]!;
+          const qMap = gradeOf(recitation.quality);
           const dateStr = recitation.date 
             ? formatDate(locale, recitation.date, { month: "short", day: "numeric" })
             : t("unknown");
@@ -70,13 +70,13 @@ export function RecentRecitations({ recitations }: RecentRecitationsProps) {
                 <div className="flex items-center gap-2 text-xs text-muted-foreground font-medium">
                   <span className="bg-muted px-2 py-0.5 rounded-md">{dateStr}</span>
                   {recitation.mistakesCount > 0 && (
-                    <span className="flex items-center gap-1 text-red-500/80 bg-red-50 dark:bg-red-950/20 px-2 py-0.5 rounded-md">
+                    <span className="flex items-center gap-1 text-muted-foreground bg-muted px-2 py-0.5 rounded-md">
                       <AlertCircle className="h-3 w-3" />
                       {t("mistakesCount", { count: recitation.mistakesCount })}
                     </span>
                   )}
                   {recitation.mistakesCount === 0 && (
-                    <span className="text-green-600/80 bg-green-50 dark:bg-green-950/20 px-2 py-0.5 rounded-md">{t("noMistakes")}</span>
+                    <span className="text-success bg-success/10 px-2 py-0.5 rounded-md">{t("noMistakes")}</span>
                   )}
                 </div>
               </div>

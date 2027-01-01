@@ -401,7 +401,7 @@ export function StoreTab() {
         <span className="flex items-center gap-2">
           <Badge variant="outline">{t(`types.${row.type}`)}</Badge>
           {/* Set up before the rule: students don't see it until it's fixed */}
-          {storeItemProblem(row.type, row.rewardValue) && <Badge variant="destructive">{t("needsFixing")}</Badge>}
+          {storeItemProblem(row.type, row.rewardValue) && <Badge variant="outline" className="border-attention/50 bg-attention/15 text-foreground">{t("needsFixing")}</Badge>}
         </span>
       ),
     },

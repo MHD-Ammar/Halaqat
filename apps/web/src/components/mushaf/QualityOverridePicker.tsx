@@ -16,6 +16,7 @@ import { RecitationQuality } from "@halaqat/types";
 import { useTranslations } from "next-intl";
 import React from "react";
 
+import { QUALITY_LOOK } from "@/components/recitations/recitation-quality";
 import { cn } from "@/lib/utils";
 
 interface QualityOption {
@@ -27,27 +28,15 @@ interface QualityOption {
 }
 
 const OPTIONS: ReadonlyArray<QualityOption> = [
-  {
-    value: RecitationQuality.EXCELLENT,
-    activeClass: "bg-emerald-500 text-white border-emerald-500",
-    inactiveClass: "hover:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
-  },
-  {
-    value: RecitationQuality.VERY_GOOD,
-    activeClass: "bg-green-500 text-white border-green-500",
-    inactiveClass: "hover:bg-green-500/10 text-green-700 dark:text-green-300",
-  },
-  {
-    value: RecitationQuality.GOOD,
-    activeClass: "bg-blue-500 text-white border-blue-500",
-    inactiveClass: "hover:bg-blue-500/10 text-blue-700 dark:text-blue-300",
-  },
-  {
-    value: RecitationQuality.POOR,
-    activeClass: "bg-red-500 text-white border-red-500",
-    inactiveClass: "hover:bg-red-500/10 text-red-700 dark:text-red-300",
-  },
-];
+  RecitationQuality.EXCELLENT,
+  RecitationQuality.VERY_GOOD,
+  RecitationQuality.GOOD,
+  RecitationQuality.POOR,
+].map((value) => ({
+  value,
+  activeClass: QUALITY_LOOK[value].solid,
+  inactiveClass: cn(QUALITY_LOOK[value].text, "hover:bg-muted"),
+}));
 
 interface QualityOverridePickerProps {
   /** The auto-suggested quality (from `calculatePageScore`). */

@@ -78,15 +78,15 @@ function AttendanceBar({
         title={`${t("present")}: ${present}, ${t("late")}: ${late}, ${t("absent")}: ${absent}`}
       >
         <div
-          className="bg-emerald-500 transition-all"
+          className="bg-success transition-all"
           style={{ height: `${presentPct}%` }}
         />
         <div
-          className="bg-amber-400 transition-all"
+          className="bg-attention transition-all"
           style={{ height: `${latePct}%` }}
         />
         <div
-          className="bg-red-400 transition-all"
+          className="bg-destructive/70 transition-all"
           style={{ height: `${absentPct}%` }}
         />
       </div>
@@ -260,15 +260,15 @@ export function TeacherDashboard() {
                     {/* Legend */}
                     <div className="flex gap-4 mt-3 text-xs text-muted-foreground">
                       <div className="flex items-center gap-1">
-                        <div className="h-2.5 w-2.5 rounded-sm bg-emerald-500" />
+                        <div className="h-2.5 w-2.5 rounded-sm bg-success" />
                         {t("present")}
                       </div>
                       <div className="flex items-center gap-1">
-                        <div className="h-2.5 w-2.5 rounded-sm bg-amber-400" />
+                        <div className="h-2.5 w-2.5 rounded-sm bg-attention" />
                         {t("late")}
                       </div>
                       <div className="flex items-center gap-1">
-                        <div className="h-2.5 w-2.5 rounded-sm bg-red-400" />
+                        <div className="h-2.5 w-2.5 rounded-sm bg-destructive/70" />
                         {t("absent")}
                       </div>
                     </div>
@@ -356,15 +356,15 @@ export function TeacherDashboard() {
                       </div>
                       <div className="flex items-center gap-4 text-sm text-muted-foreground">
                         <div className="flex items-center gap-1" title={t("present")}>
-                          <UserCheck className="h-3.5 w-3.5 text-emerald-500" />
+                          <UserCheck className="h-3.5 w-3.5 text-success" />
                           <span>{session.presentCount}</span>
                         </div>
                         <div className="flex items-center gap-1" title={t("absent")}>
-                          <UserX className="h-3.5 w-3.5 text-red-400" />
+                          <UserX className="h-3.5 w-3.5 text-destructive/80" />
                           <span>{session.absentCount}</span>
                         </div>
                         <div className="flex items-center gap-1" title={t("totalRecitations")}>
-                          <BookOpen className="h-3.5 w-3.5 text-blue-500" />
+                          <BookOpen className="h-3.5 w-3.5 text-info" />
                           <span>{session.recitationCount}</span>
                         </div>
                       </div>

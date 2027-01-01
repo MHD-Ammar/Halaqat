@@ -1,7 +1,5 @@
 "use client";
 
-import { format } from "date-fns";
-import { ar, enUS } from "date-fns/locale";
 import { Loader2, Package, Clock, CheckCircle2, XCircle } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 
@@ -10,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { usePurchaseHistory } from "@/hooks/use-student-store";
-import { localizedText } from "@/lib/utils";
+import { formatDate, localizedText } from "@/lib/utils";
 
 export function PurchaseHistory() {
   const { data: purchases, isLoading } = usePurchaseHistory();
@@ -35,21 +33,21 @@ export function PurchaseHistory() {
     switch (status) {
       case "pending":
         return (
-          <Badge variant="outline" className="bg-amber-50 text-amber-600 border-amber-200 flex items-center gap-1">
+          <Badge variant="outline" className="flex items-center gap-1 border-attention/40 bg-attention/10 text-foreground">
             <Clock className="h-3 w-3" />
             {t("statusPending")}
           </Badge>
         );
       case "fulfilled":
         return (
-          <Badge variant="outline" className="bg-emerald-50 text-emerald-600 border-emerald-200 flex items-center gap-1">
+          <Badge variant="outline" className="flex items-center gap-1 border-success/40 bg-success/10 text-foreground">
             <CheckCircle2 className="h-3 w-3" />
             {t("statusFulfilled")}
           </Badge>
         );
       case "cancelled":
         return (
-          <Badge variant="outline" className="bg-rose-50 text-rose-600 border-rose-200 flex items-center gap-1">
+          <Badge variant="outline" className="flex items-center gap-1 bg-muted text-muted-foreground">
             <XCircle className="h-3 w-3" />
             {t("statusCancelled")}
           </Badge>
@@ -74,7 +72,7 @@ export function PurchaseHistory() {
                   <div>
                     <h4 className="font-semibold text-lg">{localizedText(locale, purchase.itemNameEn, purchase.itemName)}</h4>
                     <p className="text-sm text-muted-foreground">
-                      {format(new Date(purchase.purchasedAt), "d MMMM yyyy", { locale: locale === "ar" ? ar : enUS })}
+                      {formatDate(locale, purchase.purchasedAt, { day: "numeric", month: "long", year: "numeric" })}
                     </p>
                   </div>
                 </div>

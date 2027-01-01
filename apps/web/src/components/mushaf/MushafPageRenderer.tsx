@@ -148,7 +148,7 @@ const WordItem = React.memo<WordItemProps>(
           mistake && "border-b-2",
           style?.borderColor,
           isSelected &&
-            "bg-indigo-500/20 outline outline-2 outline-indigo-500/70",
+            "bg-primary/15 outline outline-2 outline-primary/70",
         )}
         data-location={word.location}
         data-mistake-type={mistake ?? undefined}

@@ -94,9 +94,9 @@ export function StudentCredentialsDialog({
         {step === "confirm" && (
           <div className="space-y-4">
             {isReset && (
-              <div className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-900 dark:bg-amber-950/30">
-                <AlertTriangle className="h-5 w-5 text-amber-600 mt-0.5 shrink-0" />
-                <p className="text-sm text-amber-700 dark:text-amber-400">
+              <div className="flex items-start gap-3 rounded-lg border border-attention/40 bg-attention/10 p-3">
+                <AlertTriangle className="h-5 w-5 text-attention mt-0.5 shrink-0" />
+                <p className="text-sm text-foreground">
                   {t("credentialsWarning")}
                 </p>
               </div>
@@ -138,9 +138,9 @@ export function StudentCredentialsDialog({
             </div>
 
             {/* Warning */}
-            <div className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-900 dark:bg-amber-950/30">
-              <AlertTriangle className="h-5 w-5 text-amber-600 mt-0.5 shrink-0" />
-              <p className="text-sm text-amber-700 dark:text-amber-400">
+            <div className="flex items-start gap-3 rounded-lg border border-attention/40 bg-attention/10 p-3">
+              <AlertTriangle className="h-5 w-5 text-attention mt-0.5 shrink-0" />
+              <p className="text-sm text-foreground">
                 {t("credentialsWarning")}
               </p>
             </div>
@@ -153,7 +153,7 @@ export function StudentCredentialsDialog({
               <Button onClick={handleCopy} variant={copied ? "outline" : "default"}>
                 {copied ? (
                   <>
-                    <Check className="h-4 w-4 text-green-600" />
+                    <Check className="h-4 w-4 text-success" />
                     {t("copied")}
                   </>
                 ) : (

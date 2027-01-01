@@ -63,6 +63,7 @@ import React, {
   useState,
 } from "react";
 
+import { qualityLook } from "@/components/recitations/recitation-quality";
 import { SearchInput } from "@/components/shared/search-input";
 import {
   DropdownMenu,
@@ -143,15 +144,6 @@ interface MushafAssessorProps {
 }
 
 // ── Helpers ─────────────────────────────────────────────────────────────
-
-/** Text colour per quality bucket, matching the live score header palette. */
-const QUALITY_COLOR_AR: Record<string, string> = {
-  EXCELLENT: "text-emerald-600 dark:text-emerald-400",
-  VERY_GOOD: "text-green-600 dark:text-green-400",
-  GOOD: "text-blue-600 dark:text-blue-400",
-  ACCEPTABLE: "text-amber-600 dark:text-amber-400",
-  POOR: "text-red-600 dark:text-red-400",
-};
 
 /**
  * Parse a wordLocation string ("surah:ayah:position") into integer parts,
@@ -957,7 +949,7 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
       {/* Locked banner — this page already has a saved attempt, so it is
           read-only. Editing requires starting a fresh attempt. */}
       {pageLocked && (
-        <div className="flex-none flex items-center justify-between gap-2 px-3 py-1.5 bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 text-xs font-medium border-b border-amber-200 dark:border-amber-900">
+        <div className="flex-none flex items-center justify-between gap-2 px-3 py-1.5 bg-attention/10 text-foreground text-xs font-medium border-b border-attention/30">
           <span className="flex items-center gap-1.5">
             <History className="h-3.5 w-3.5" />
             {t("lockedBanner")}
@@ -1048,8 +1040,7 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
           <span
             className={cn(
               "font-bold",
-              QUALITY_COLOR_AR[pageHistory[0].quality as string] ??
-                "text-foreground",
+              qualityLook(pageHistory[0].quality)?.text ?? "text-foreground",
             )}
           >
             {tm(`quality.${pageHistory[0].quality}`)}
@@ -1063,14 +1054,14 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
           <div className="flex items-center justify-between px-4 py-2 bg-muted/40 border-b">
             <span className="text-sm font-bold">
               {t("pendingMistakes")}
-              <span className="mx-1.5 inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-red-500 px-1 text-[11px] font-bold text-white tabular-nums">
+              <span className="mx-1.5 inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-attention px-1 text-[11px] font-bold text-attention-foreground tabular-nums">
                 {pendingTotal}
               </span>
             </span>
             <div className="flex items-center gap-1">
               <button
                 onClick={clearPageMistakes}
-                className="text-xs text-red-500 hover:text-red-700 flex items-center gap-1 px-2 py-1 rounded hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors disabled:opacity-40"
+                className="text-xs text-destructive hover:text-destructive flex items-center gap-1 px-2 py-1 rounded hover:bg-destructive/10 transition-colors disabled:opacity-40"
                 disabled={pendingForPage.length === 0 || editsLocked}
               >
                 <Trash2 className="h-3.5 w-3.5" />
@@ -1140,7 +1131,7 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
                             return { ...prev, [m._page]: next };
                           })
                         }
-                        className="flex-none h-7 w-7 rounded flex items-center justify-center text-muted-foreground hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
+                        className="flex-none h-7 w-7 rounded flex items-center justify-center text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
                         title={t("remove")}
                         aria-label={t("remove")}
                       >
@@ -1173,9 +1164,9 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
 
             <button
               onClick={() => setShowReview((v) => !v)}
-              className="h-11 px-3 rounded-xl text-sm font-bold flex items-center gap-1.5 bg-red-100 text-red-700 hover:bg-red-200 dark:bg-red-950/40 dark:text-red-400 dark:hover:bg-red-950/60 active:scale-95 transition-all"
+              className="h-11 px-3 rounded-xl text-sm font-bold flex items-center gap-1.5 bg-attention/15 text-foreground hover:bg-attention/25 active:scale-95 transition-all"
             >
-              <span className="min-w-[1.5rem] h-5 rounded-full bg-red-500 text-white text-xs font-bold inline-flex items-center justify-center px-1 tabular-nums">
+              <span className="min-w-[1.5rem] h-5 rounded-full bg-attention text-attention-foreground text-xs font-bold inline-flex items-center justify-center px-1 tabular-nums">
                 {pendingTotal}
               </span>
               {showReview ? t("hideReview") : t("showReview")}

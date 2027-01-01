@@ -856,7 +856,8 @@
     "comebackCountsAfterClose": "A comeback counts once the teacher records that session's attendance or your recitation in it.",
     "giftNotReady": "The mosque needs to set this gift up before you can claim it.",
     "leagueResultNewSeasonTitle": "🌱 A new season: everyone starts in the {tier} league",
-    "leagueResultNewSeasonDesc": "Each season everyone starts the league again, and what you achieved stays in your seasons."
+    "leagueResultNewSeasonDesc": "Each season everyone starts the league again, and what you achieved stays in your seasons.",
+    "toRepeat": "To read again"
   },
   "Exams": {
     "title": "Exams",

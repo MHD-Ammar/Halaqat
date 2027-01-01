@@ -69,6 +69,17 @@ a tap moves through), `ATTENDANCE_LOOK` (word key, icon and colour of each
 status, in the app's status colours) and `AttendanceBadge`. Any screen that
 shows a status uses these.
 
+## Grades and results
+
+- `components/recitations/recitation-quality.ts`: `QUALITY_LOOK` (a filled,
+  tinted, text and ring look for each of the five recitation grades),
+  `qualityLook(value)` for a grade read from the API, and `QUALITY_LABEL_KEY`
+  (its word in `StudentAction`). The teacher's sheet, the Mushaf screen and the
+  student's recent recitations all use it; a student sees "تُعاد مرة أخرى"
+  for a page to repeat, never a verdict.
+- `components/exams/exam-result.tsx`: `ResultBadge` and `resultTextClass` for
+  an exam passed, not passed this time, or not marked yet.
+
 ## Helpers (`lib`)
 
 | Helper | What it does |

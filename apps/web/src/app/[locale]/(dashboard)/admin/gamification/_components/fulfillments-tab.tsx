@@ -1,8 +1,6 @@
 "use client";
 
 import { isAxiosError } from "axios";
-import { format } from "date-fns";
-import { ar } from "date-fns/locale";
 import { 
   Package, 
   CheckCircle2, 
@@ -11,7 +9,7 @@ import {
   ClipboardList, 
   MessageSquare
 } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { SearchInput } from "@/components/shared/search-input";
@@ -41,9 +39,11 @@ import {
   FulfillmentItem 
 } from "@/hooks/use-admin-gamification";
 import { useToast } from "@/hooks/use-toast";
+import { formatDate } from "@/lib/utils";
 
 export function FulfillmentsTab() {
   const t = useTranslations("AdminGamification");
+  const locale = useLocale();
   const { toast } = useToast();
   const { data: fulfillments, isLoading } = usePendingFulfillments();
   const updateFulfillment = useUpdateFulfillment();
@@ -159,19 +159,19 @@ export function FulfillmentsTab() {
                     </div>
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline" className="text-amber-600 bg-amber-50">
+                    <Badge variant="outline" className="bg-muted text-muted-foreground">
                       -{f.xpSpent} XP
                     </Badge>
                   </TableCell>
                   <TableCell className="text-muted-foreground text-sm">
-                    {format(new Date(f.purchasedAt), "d MMM yyyy", { locale: ar })}
+                    {formatDate(locale, f.purchasedAt, { day: "numeric", month: "short", year: "numeric" })}
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg h-8 px-2"
+                        className="text-success hover:text-success hover:bg-success/10 rounded-lg h-8 px-2"
                         onClick={() => openDialog(f, "fulfilled")}
                       >
                         <CheckCircle2 className="h-4 w-4 me-1" />
@@ -180,7 +180,7 @@ export function FulfillmentsTab() {
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg h-8 px-2"
+                        className="text-muted-foreground hover:text-foreground rounded-lg h-8 px-2"
                         onClick={() => openDialog(f, "cancelled")}
                       >
                         <XCircle className="h-4 w-4 me-1" />
@@ -238,7 +238,7 @@ export function FulfillmentsTab() {
               {t("cancel")}
             </Button>
             <Button
-              className={actionType === "fulfilled" ? "bg-emerald-600 hover:bg-emerald-700 rounded-xl" : "bg-rose-600 hover:bg-rose-700 rounded-xl"}
+              className="rounded-xl"
               onClick={handleAction}
               busy={updateFulfillment.isPending}
             >

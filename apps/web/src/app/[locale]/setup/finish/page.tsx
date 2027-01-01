@@ -57,8 +57,8 @@ export default function SetupFinishPage() {
     <Card className="shadow-xl">
       <CardHeader className="text-center space-y-4">
         {/* Success Icon */}
-        <div className="mx-auto w-20 h-20 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
-          <CheckCircle2 className="h-12 w-12 text-green-600 dark:text-green-400" />
+        <div className="mx-auto w-20 h-20 rounded-full bg-success/15 flex items-center justify-center">
+          <CheckCircle2 className="h-12 w-12 text-success" />
         </div>
 
         <CardTitle className="text-2xl">{t("successTitle")}</CardTitle>

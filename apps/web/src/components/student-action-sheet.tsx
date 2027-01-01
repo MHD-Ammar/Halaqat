@@ -28,6 +28,7 @@ import { MushafAssessor } from "@/components/mushaf";
 import { PlanDialog } from "@/components/plans/plan-dialog";
 import { pageRuns } from "@/components/plans/plan-format";
 import { PlanLines } from "@/components/plans/plan-lines";
+import { QUALITY_LOOK } from "@/components/recitations/recitation-quality";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -62,7 +63,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { extractApiMessage, getApiErrorMessage } from "@/lib/api-error";
 import { heldForResend, savedEarlier, unconfirmedMessage } from "@/lib/form-save";
-import { localizedText } from "@/lib/utils";
+import { cn, localizedText } from "@/lib/utils";
 
 interface StudentActionSheetProps {
   student: {
@@ -106,41 +107,33 @@ export function StudentActionSheet({
         value: RecitationQuality.EXCELLENT,
         label: t("excellent"),
         shortLabel: t("excellentShort"),
-        color: "bg-emerald-500 hover:bg-emerald-600 text-white",
-        selectedColor: "ring-2 ring-emerald-500 ring-offset-2",
-        badgeColor: "bg-emerald-100 text-emerald-700",
+        color: QUALITY_LOOK[RecitationQuality.EXCELLENT].solid,
+        selectedColor: cn("ring-2 ring-offset-2", QUALITY_LOOK[RecitationQuality.EXCELLENT].ring),
+        badgeColor: QUALITY_LOOK[RecitationQuality.EXCELLENT].tint,
       },
       {
         value: RecitationQuality.VERY_GOOD,
         label: t("veryGood"),
         shortLabel: t("veryGoodShort"),
-        color: "bg-green-500 hover:bg-green-600 text-white",
-        selectedColor: "ring-2 ring-green-500 ring-offset-2",
-        badgeColor: "bg-green-100 text-green-700",
+        color: QUALITY_LOOK[RecitationQuality.VERY_GOOD].solid,
+        selectedColor: cn("ring-2 ring-offset-2", QUALITY_LOOK[RecitationQuality.VERY_GOOD].ring),
+        badgeColor: QUALITY_LOOK[RecitationQuality.VERY_GOOD].tint,
       },
       {
         value: RecitationQuality.GOOD,
         label: t("good"),
         shortLabel: t("goodShort"),
-        color: "bg-blue-500 hover:bg-blue-600 text-white",
-        selectedColor: "ring-2 ring-blue-500 ring-offset-2",
-        badgeColor: "bg-blue-100 text-blue-700",
+        color: QUALITY_LOOK[RecitationQuality.GOOD].solid,
+        selectedColor: cn("ring-2 ring-offset-2", QUALITY_LOOK[RecitationQuality.GOOD].ring),
+        badgeColor: QUALITY_LOOK[RecitationQuality.GOOD].tint,
       },
-      // {
-      //   value: RecitationQuality.ACCEPTABLE,
-      //   label: t("acceptable"),
-      //   shortLabel: t("acceptableShort"),
-      //   color: "bg-yellow-500 hover:bg-yellow-600 text-white",
-      //   selectedColor: "ring-2 ring-yellow-500 ring-offset-2",
-      //   badgeColor: "bg-yellow-100 text-yellow-700",
-      // },
       {
         value: RecitationQuality.POOR,
         label: t("notAccepted"),
         shortLabel: t("notAcceptedShort"),
-        color: "bg-red-500 hover:bg-red-600 text-white",
-        selectedColor: "ring-2 ring-red-500 ring-offset-2",
-        badgeColor: "bg-red-100 text-red-700",
+        color: QUALITY_LOOK[RecitationQuality.POOR].solid,
+        selectedColor: cn("ring-2 ring-offset-2", QUALITY_LOOK[RecitationQuality.POOR].ring),
+        badgeColor: QUALITY_LOOK[RecitationQuality.POOR].tint,
       },
     ],
     [t],
@@ -835,11 +828,11 @@ export function StudentActionSheet({
               <div className="px-4 py-2 bg-muted/30 border-b flex items-center justify-between text-sm">
                 <span className="text-muted-foreground">{t("rewardsTab.budget")}:</span>
                 <div className="flex items-center gap-2">
-                  <span className={`font-medium ${budget.remaining === 0 ? "text-red-600" : ""}`}>
+                  <span className={`font-medium ${budget.remaining === 0 ? "text-attention" : ""}`}>
                     {budget.used}/{budget.limit}
                   </span>
                   {budget.remaining === 0 && (
-                    <span className="text-xs text-red-500 font-medium px-1.5 py-0.5 bg-red-100 rounded">
+                    <span className="text-xs text-foreground font-medium px-1.5 py-0.5 bg-attention/15 rounded">
                       {t("rewardsTab.budgetExceeded")}
                     </span>
                   )}
@@ -874,7 +867,7 @@ export function StudentActionSheet({
                             awardingRuleId === rule.id ? "opacity-50" : ""
                           } ${
                             isNegative 
-                              ? "border-red-200 text-red-700 hover:bg-red-50 hover:text-red-800 hover:border-red-300"
+                              ? "border-attention/40 hover:bg-attention/10"
                               : ""
                           }`}
                           disabled={awardingRuleId !== null || awardReward.isPending || (isBudgetBlocked && !isNegative)}
@@ -885,14 +878,14 @@ export function StudentActionSheet({
                           {awardingRuleId === rule.id ? (
                             <Loader2 className="h-5 w-5 animate-spin mb-1" />
                           ) : isNegative ? (
-                            <AlertTriangle className="h-5 w-5 mb-1 text-red-500" />
+                            <AlertTriangle className="h-5 w-5 mb-1 text-attention" />
                           ) : (
                             <Gift className="h-5 w-5 mb-1" />
                           )}
                           <span className="text-sm font-medium line-clamp-2">
                             {rule.description}
                           </span>
-                          <span className={`text-xs mt-1 ${isNegative ? "text-red-500 font-bold" : "opacity-70"}`}>
+                          <span className={`text-xs mt-1 ${isNegative ? "font-bold" : "opacity-70"}`}>
                             {rule.isCustomEntry
                               ? t("rewardsTab.upTo", { max: rule.maxCustomValue ?? 0 })
                               : `${rule.points > 0 ? "+" : ""}${rule.points} ${tCommon("points")}`}

@@ -54,7 +54,7 @@ export function StoreItemCard({ item, onPurchase, isPurchasing }: StoreItemCardP
            <Icon className="w-8 h-8" />
         </div>
         {item.stock !== null && (
-          <Badge variant={item.stock > 0 ? "secondary" : "destructive"}>
+          <Badge variant="secondary" className={item.stock > 0 ? undefined : "text-muted-foreground"}>
             {item.stock}
           </Badge>
         )}

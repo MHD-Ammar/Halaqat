@@ -53,7 +53,7 @@ export default function JuzHistoryPage({ params }: { params: Promise<{ id: strin
           title={t("timesPassed")}
           value={passedCount}
           icon={CheckCircle2}
-          iconColor="text-green-500"
+          iconColor="text-success"
           isLoading={isLoading}
         />
         <StatsCard title={t("bestScore")} value={`${Math.round(bestScore)}%`} icon={Trophy} isLoading={isLoading} />

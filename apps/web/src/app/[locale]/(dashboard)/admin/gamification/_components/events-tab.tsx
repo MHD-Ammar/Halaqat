@@ -154,7 +154,7 @@ export function EventsTab() {
       header: t("columns.multiplier"),
       cell: (row: SeasonalEvent) => (
         <Badge variant="secondary" className="flex items-center gap-1">
-          <Zap className="h-3 w-3 fill-amber-500 text-amber-500" />
+          <Zap className="h-3 w-3 fill-attention text-attention" />
           ×{row.xpMultiplier}
         </Badge>
       ),

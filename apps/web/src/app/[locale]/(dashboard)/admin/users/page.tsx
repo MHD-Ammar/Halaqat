@@ -26,10 +26,10 @@ import { STAFF_LIST_LIMIT } from "@/hooks/use-users";
 
 function getRoleBadgeVariant(
   role: string
-): "default" | "secondary" | "destructive" | "outline" {
+): "default" | "secondary" | "outline" {
+  // Red is kept for deleting and errors (docs/DESIGN.md), so the admin is the filled badge
   switch (role) {
     case "ADMIN":
-      return "destructive";
     case "SUPERVISOR":
       return "default";
     case "TEACHER":
