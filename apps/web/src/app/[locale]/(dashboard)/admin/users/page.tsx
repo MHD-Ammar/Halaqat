@@ -19,6 +19,7 @@ import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { UserFormDialog } from "@/components/users/user-form-dialog";
 import { useUsers, useDeleteUser, type User } from "@/hooks";
 import { useToast } from "@/hooks/use-toast";
+import { useUserProfile } from "@/hooks/use-user-profile";
 import { STAFF_LIST_LIMIT } from "@/hooks/use-users";
 
 
@@ -44,6 +45,7 @@ export default function AdminUsersPage() {
   const tRoles = useTranslations("Roles");
   // (every staff account: a mosque has far fewer than the largest page)
   const { data, isLoading } = useUsers({ limit: STAFF_LIST_LIMIT });
+  const { data: me } = useUserProfile();
   const users = data?.data || [];
   const { toast } = useToast();
 
@@ -153,7 +155,8 @@ export default function AdminUsersPage() {
                         <Lock className="h-4 w-4" />
                       </Button>
 
-                      {/* Delete Button */}
+                      {/* Delete Button (not on the admin's own account) */}
+                      {user.id !== me?.id && (
                       <Button
                         variant="outline"
                         size="icon"
@@ -163,6 +166,7 @@ export default function AdminUsersPage() {
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>
+                      )}
                     </div>
                   ),
                 },

@@ -4,7 +4,6 @@
  * Handles user CRUD operations with secure password hashing.
  */
 
-import { UserRole } from "@halaqat/types";
 import {
   Injectable,
   ConflictException,
@@ -159,19 +158,6 @@ export class UsersService {
       throw new NotFoundException("User not found");
     }
     return user;
-  }
-
-  /**
-   * Update user role (Admin only)
-   * @param userId - User ID
-   * @param role - New role
-   * @returns Updated user
-   */
-  async updateRole(userId: string, mosqueId: string, role: UserRole): Promise<User> {
-    const user = await this.findInMosqueOrFail(userId, mosqueId);
-
-    user.role = role;
-    return this.userRepository.save(user);
   }
 
   /**

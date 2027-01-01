@@ -2,16 +2,16 @@
  * Create User DTO
  */
 
-import { UserRole } from "@halaqat/types";
+import { STAFF_ROLES, StaffRole } from "@halaqat/types";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import {
   IsEmail,
-  IsString,
-  MinLength,
+  IsIn,
   IsOptional,
-  IsEnum,
+  IsString,
   Matches,
   MaxLength,
+  MinLength,
 } from "class-validator";
 
 export class CreateUserDto {
@@ -51,14 +51,13 @@ export class CreateUserDto {
 
   @ApiPropertyOptional({
     description: "User role (defaults to TEACHER if not specified)",
-    enum: UserRole,
+    enum: STAFF_ROLES,
     example: "TEACHER",
   })
   @IsOptional()
-  @IsEnum(UserRole, {
-    message: "Invalid role. Must be ADMIN, TEACHER, SUPERVISOR, or STUDENT",
-  })
-  role?: UserRole;
+  // A staff account only: students have their own accounts, made with the student
+  @IsIn(STAFF_ROLES, { message: "Invalid role. Must be ADMIN, TEACHER, SUPERVISOR, or EXAMINER" })
+  role?: StaffRole;
 
   @ApiPropertyOptional({
     description: "Mosque ID for multi-tenancy",

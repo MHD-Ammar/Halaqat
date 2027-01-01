@@ -7,19 +7,19 @@
 
 import { UserRole } from "@halaqat/types";
 import {
-  Controller,
-  Get,
-  Post,
-  Patch,
-  Delete,
-  Param,
+  BadRequestException,
   Body,
+  ClassSerializerInterceptor,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
   Query,
   UseGuards,
   UseInterceptors,
-  ClassSerializerInterceptor,
-  ParseUUIDPipe,
-  BadRequestException,
 } from "@nestjs/common";
 import {
   ApiTags,
@@ -31,10 +31,10 @@ import {
 } from "@nestjs/swagger";
 
 import { CreateUserDto } from "./dto/create-user.dto";
-import { UpdateRoleDto } from "./dto/update-role.dto";
 import { UpdateUserDto } from "./dto/update-user.dto";
 import { UsersService } from "./users.service";
 import { CurrentMosqueId } from "../auth/decorators/current-mosque-id.decorator";
+import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { RolesGuard } from "../auth/guards/roles.guard";
@@ -128,7 +128,12 @@ export class UsersController {
     @Param("id", ParseUUIDPipe) id: string,
     @Body() updateUserDto: UpdateUserDto,
     @CurrentMosqueId() mosqueId: string,
+    @CurrentUser() caller: { id: string },
   ) {
+    // An admin can't take away their own admin role (the mosque could be left with none)
+    if (id === caller.id && updateUserDto.role && updateUserDto.role !== UserRole.ADMIN) {
+      throw new BadRequestException("You can't change your own role");
+    }
     const user = await this.usersService.update(id, mosqueId, updateUserDto);
     return {
       message: "User updated successfully",
@@ -137,37 +142,6 @@ export class UsersController {
         email: user.email,
         fullName: user.fullName,
         phoneNumber: user.phoneNumber,
-        role: user.role,
-      },
-    };
-  }
-
-  /**
-   * Update user role (Admin only)
-   * PATCH /api/users/:id/role
-   */
-  @Patch(":id/role")
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.ADMIN)
-  @ApiOperation({
-    summary: "Update user role",
-    description: "Change a user's role (Admin only)",
-  })
-  @ApiResponse({ status: 200, description: "Role updated successfully" })
-  @ApiResponse({ status: 404, description: "User not found" })
-  @ApiResponse({ status: 403, description: "Forbidden - requires ADMIN role" })
-  async updateRole(
-    @Param("id", ParseUUIDPipe) id: string,
-    @Body() dto: UpdateRoleDto,
-    @CurrentMosqueId() mosqueId: string,
-  ) {
-    const user = await this.usersService.updateRole(id, mosqueId, dto.role);
-    return {
-      message: "Role updated successfully",
-      data: {
-        id: user.id,
-        email: user.email,
-        fullName: user.fullName,
         role: user.role,
       },
     };
@@ -220,7 +194,9 @@ export class UsersController {
   async remove(
     @Param("id", ParseUUIDPipe) id: string,
     @CurrentMosqueId() mosqueId: string,
+    @CurrentUser() caller: { id: string },
   ) {
+    if (id === caller.id) throw new BadRequestException("You can't remove your own account");
     await this.usersService.delete(id, mosqueId);
     return {
       message: "User deleted successfully",

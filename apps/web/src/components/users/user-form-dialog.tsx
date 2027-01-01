@@ -13,7 +13,7 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
-import { PhoneField, TextField } from "@/components/shared/form-fields";
+import { PhoneField, SelectField, TextField } from "@/components/shared/form-fields";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -24,10 +24,10 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Form } from "@/components/ui/form";
 import { useErrorToast } from "@/hooks/use-error-toast";
 import { useToast } from "@/hooks/use-toast";
+import { useUserProfile } from "@/hooks/use-user-profile";
 import { useCreateUser, useUpdateUser, type User } from "@/hooks/use-users";
 import { PHONE_PATTERN } from "@/lib/phone";
 
@@ -41,6 +41,8 @@ function isStaffRole(role: string | undefined): role is StaffRole {
 
 export function UserFormDialog(props: UserFormDialogProps) {
   const editing = props.user !== undefined;
+  const { data: me } = useUserProfile();
+  const isSelf = editing && !!me && props.user?.id === me.id;
   const t = useTranslations("Admin");
   const tCommon = useTranslations("Common");
   const tAuth = useTranslations("Auth");
@@ -164,29 +166,15 @@ export function UserFormDialog(props: UserFormDialogProps) {
                 disabled={saving}
               />
             )}
-            <FormField
+            <SelectField
               control={form.control}
               name="role"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("role")}</FormLabel>
-                  <Select onValueChange={field.onChange} value={field.value} disabled={saving}>
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder={t("selectRole")} />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {STAFF_ROLES.map((role) => (
-                        <SelectItem key={role} value={role}>
-                          {tRoles(role)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
+              label={t("role")}
+              placeholder={t("selectRole")}
+              // An admin keeps their own admin role (the mosque could be left with none)
+              disabled={saving || isSelf}
+              hint={isSelf ? t("ownRoleFixed") : undefined}
+              options={STAFF_ROLES.map((role) => ({ value: role, label: tRoles(role) }))}
             />
             <DialogFooter className="gap-2">
               <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={saving}>

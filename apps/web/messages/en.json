@@ -928,7 +928,8 @@
     "resetPasswordDesc": "Reset password for {name}",
     "newPassword": "New Password",
     "enterNewPassword": "Enter new password",
-    "passwordResetSuccess": "Password reset successfully"
+    "passwordResetSuccess": "Password reset successfully",
+    "ownRoleFixed": "You can't change your own role, so the mosque always keeps an admin."
   },
   "Mosque": {
     "inviteCode": "Mosque Invite Code",

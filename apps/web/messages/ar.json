@@ -928,7 +928,8 @@
     "resetPasswordDesc": "إعادة تعيين كلمة المرور لـ {name}",
     "newPassword": "كلمة المرور الجديدة",
     "enterNewPassword": "أدخل كلمة المرور الجديدة",
-    "passwordResetSuccess": "تم إعادة تعيين كلمة المرور بنجاح"
+    "passwordResetSuccess": "تم إعادة تعيين كلمة المرور بنجاح",
+    "ownRoleFixed": "لا يمكنك تغيير دورك بنفسك، حتى يبقى للمسجد مدير دائماً."
   },
   "Mosque": {
     "inviteCode": "كود الدعوة للمسجد",

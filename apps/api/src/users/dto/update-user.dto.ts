@@ -5,16 +5,16 @@
  * All fields are optional - only provided fields will be updated.
  */
 
-import { UserRole } from "@halaqat/types";
+import { STAFF_ROLES, StaffRole } from "@halaqat/types";
 import { ApiPropertyOptional } from "@nestjs/swagger";
 import {
   IsEmail,
-  IsString,
-  MinLength,
+  IsIn,
   IsOptional,
-  IsEnum,
+  IsString,
   Matches,
   MaxLength,
+  MinLength,
 } from "class-validator";
 
 export class UpdateUserDto {
@@ -48,12 +48,11 @@ export class UpdateUserDto {
 
   @ApiPropertyOptional({
     description: "User role",
-    enum: UserRole,
+    enum: STAFF_ROLES,
     example: "TEACHER",
   })
   @IsOptional()
-  @IsEnum(UserRole, {
-    message: "Invalid role. Must be ADMIN, TEACHER, SUPERVISOR, or EXAMINER",
-  })
-  role?: UserRole;
+  // A staff account only: students have their own accounts, made with the student
+  @IsIn(STAFF_ROLES, { message: "Invalid role. Must be ADMIN, TEACHER, SUPERVISOR, or EXAMINER" })
+  role?: StaffRole;
 }

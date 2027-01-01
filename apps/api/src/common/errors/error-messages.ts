@@ -125,6 +125,8 @@ export const KNOWN_MESSAGES_AR: Readonly<Record<string, string>> = {
   "A mistake's word doesn't match its surah, ayah and position": "موضع الكلمة لا يطابق السورة والآية والترتيب",
   "A word can have one mistake in an exam": "للكلمة خطأ واحد في الاختبار",
   "Email already registered": "البريد الإلكتروني مسجّل مسبقاً",
+  "You can't change your own role": "لا يمكنك تغيير دورك بنفسك",
+  "You can't remove your own account": "لا يمكنك حذف حسابك بنفسك",
   "Email already in use": "البريد الإلكتروني مستخدم مسبقاً",
   "Current password is incorrect": "كلمة المرور الحالية غير صحيحة",
   "Cannot move student to a circle you do not own": "لا يمكنك نقل الطالب إلى حلقة لست مسؤولاً عنها",
