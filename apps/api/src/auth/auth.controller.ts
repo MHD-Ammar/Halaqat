@@ -27,12 +27,10 @@ import { instanceToPlain } from "class-transformer";
 
 import { AuthService } from "./auth.service";
 import { CurrentUser } from "./decorators/current-user.decorator";
-import { Roles } from "./decorators/roles.decorator";
 import { LoginDto } from "./dto/login.dto";
 import { RegisterDto } from "./dto/register.dto";
 import { StudentLoginDto } from "./dto/student-login.dto";
 import { JwtAuthGuard } from "./guards/jwt-auth.guard";
-import { RolesGuard } from "./guards/roles.guard";
 import { AuthUser } from "./interfaces/auth-user.interface";
 import { loginThrottleLimit, signedInTracker, STUDENT_LOGIN_ADDRESS_FACTOR } from "../common/utils/http-config";
 import { StudentsService } from "../students/students.service";
@@ -229,28 +227,6 @@ export class AuthController {
     );
     return {
       message: "Password changed successfully",
-    };
-  }
-
-  /**
-   * Admin-only test endpoint (RBAC test)
-   * GET /auth/admin-only
-   */
-  @Get("admin-only")
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.ADMIN)
-  @ApiBearerAuth("JWT-auth")
-  @ApiOperation({
-    summary: "Admin test endpoint",
-    description: "Test endpoint for ADMIN role verification",
-  })
-  @ApiResponse({ status: 200, description: "Admin access confirmed" })
-  @ApiResponse({ status: 401, description: "Unauthorized" })
-  @ApiResponse({ status: 403, description: "Forbidden - requires ADMIN role" })
-  adminOnly(@CurrentUser() user: AuthUser) {
-    return {
-      message: "Welcome, Admin!",
-      user,
     };
   }
 }
