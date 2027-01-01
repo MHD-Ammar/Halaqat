@@ -8,7 +8,7 @@
 
 import { Key, MoreVertical, Pencil, Trash2, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
@@ -83,35 +83,22 @@ export function StudentsList({ view }: { view: "mosque" | "teacher" }) {
     }
   };
 
-  if (isLoading) {
-    return (
-      <div className="space-y-6 p-4 md:p-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <Skeleton className="h-8 w-32" />
-            <Skeleton className="mt-2 h-4 w-48" />
-          </div>
-          <Skeleton className="h-10 w-28" />
-        </div>
-        <Skeleton className="h-10 w-full max-w-sm" />
-        <div className="space-y-3">
-          {[1, 2, 3, 4, 5].map((i) => (
-            <Skeleton key={i} className="h-16" />
-          ))}
-        </div>
-      </div>
-    );
-  }
-
   const students = data?.data ?? [];
-  const totalPages = data?.totalPages ?? 1;
+  // The pager keeps the last known page count, so a page that fails to load can still be left
+  const knownPages = useRef(1);
+  if (data) knownPages.current = data.totalPages;
+  const totalPages = knownPages.current;
 
   return (
     <div className="space-y-6 p-4 md:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-foreground">{isAdmin ? t("title") : t("myStudents")}</h1>
-          <p className="text-muted-foreground">{t("totalStudents", { count: data?.total ?? 0 })}</p>
+          {data ? (
+            <p className="text-muted-foreground">{t("totalStudents", { count: data.total })}</p>
+          ) : (
+            <Skeleton className="mt-2 h-4 w-32" />
+          )}
         </div>
         <div className="flex flex-wrap gap-2">
           {isAdmin && <ImportStudentsDialog />}
@@ -121,9 +108,16 @@ export function StudentsList({ view }: { view: "mosque" | "teacher" }) {
 
       <SearchInput value={searchTerm} onChange={onSearch} busy={isFetching && !isLoading} />
 
-      {isError ? (
+      {isError && !data ? (
         // A failed load keeps the search box, with a way to try again
         <ErrorState onRetry={() => void refetch()} retrying={isFetching} />
+      ) : isLoading ? (
+        // Only the list waits (the header and the search box stay, so typing keeps its place)
+        <div className="space-y-3">
+          {[1, 2, 3, 4, 5].map((i) => (
+            <Skeleton key={i} className="h-16" />
+          ))}
+        </div>
       ) : students.length > 0 ? (
         // The last list stays while the next search loads, dimmed and not pressable
         <div className={cn("space-y-3 transition-opacity", isPlaceholderData && "pointer-events-none opacity-50")} aria-busy={isPlaceholderData}>
@@ -182,7 +176,12 @@ export function StudentsList({ view }: { view: "mosque" | "teacher" }) {
           ))}
         </div>
       ) : (
-        <EmptyState icon={Users} title={t("noStudents")} description={t("noStudentsDesc")}>
+        <EmptyState
+          icon={Users}
+          title={t("noStudents")}
+          description={t("noStudentsDesc")}
+          className={cn("transition-opacity", isPlaceholderData && "pointer-events-none opacity-50")}
+        >
           <StudentFormDialog />
         </EmptyState>
       )}

@@ -3,7 +3,7 @@
 import { Check, X, CheckCircle2, XCircle } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 
-import { Badge } from "@/components/ui/badge";
+import { ResultBadge, resultTextClass } from "@/components/exams/exam-result";
 import {
   Table,
   TableBody,
@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/table";
 import type { ExamAttempt } from "@/hooks";
 import { Link } from "@/i18n/routing";
-import { formatDate } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
 
 interface ExamCardItem {
     juz: number;
@@ -29,6 +29,7 @@ interface ExamMasteryGridProps {
 export function ExamMasteryGrid({ data, studentId }: ExamMasteryGridProps) {
     const t = useTranslations("Exams");
     const locale = useLocale();
+    const tLab = useTranslations("ExamLab");
 
     // Helper to get data for a specific Juz
     const getJuzData = (juz: number) => {
@@ -37,34 +38,18 @@ export function ExamMasteryGrid({ data, studentId }: ExamMasteryGridProps) {
 
     // Render badge for an attempt
     const renderAttemptBadge = (attempt: ExamAttempt) => {
-        let variant: "default" | "destructive" | "secondary" | "outline" = "outline";
-        let icon = null;
-        let colorClass = "";
+        const Icon = attempt.passed === true ? Check : attempt.passed === false ? X : null;
 
-        if (attempt.passed === true) {
-            variant = "default";
-            icon = <Check className="h-3 w-3 me-1" />;
-            colorClass = "bg-green-600 hover:bg-green-700";
-        } else if (attempt.passed === false) {
-            variant = "destructive";
-            icon = <X className="h-3 w-3 me-1" />;
-        } else {
-            variant = "secondary";
-        }
-
-        const result = attempt.passed === true ? t("passed") : attempt.passed === false ? t("failed") : t("pending");
+        const result = attempt.passed === true ? t("passed") : attempt.passed === false ? tLab("notYet") : t("pending");
         const tooltipText = `${formatDate(locale, attempt.date)} - ${result}`;
 
         return (
-            <Badge 
-                key={attempt.examId} 
-                variant={variant} 
-                className={`h-7 px-2 cursor-help ${colorClass}`}
-                title={tooltipText}
-            >
-                {icon}
-                {attempt.score !== null ? attempt.score : "-"}
-            </Badge>
+            <ResultBadge key={attempt.examId} passed={attempt.passed} className="h-7 cursor-help px-2">
+                <span title={tooltipText} className="inline-flex items-center gap-1">
+                    {Icon && <Icon className="h-3 w-3" />}
+                    {attempt.score !== null ? attempt.score : "-"}
+                </span>
+            </ResultBadge>
         );
     };
 
@@ -113,14 +98,14 @@ export function ExamMasteryGrid({ data, studentId }: ExamMasteryGridProps) {
                                 </TableCell>
                                 <TableCell className="text-center">
                                     {isPassed ? (
-                                        <div className="flex items-center justify-center gap-2 text-green-600 font-medium">
+                                        <div className={cn("flex items-center justify-center gap-2 font-medium", resultTextClass(true))}>
                                             <CheckCircle2 className="h-5 w-5" />
                                             <span>{t("passed")}</span>
                                         </div>
                                     ) : latestAttempt && latestAttempt.passed === false ? (
-                                         <div className="flex items-center justify-center gap-2 text-destructive font-medium">
+                                         <div className={cn("flex items-center justify-center gap-2 font-medium", resultTextClass(false))}>
                                             <XCircle className="h-5 w-5" />
-                                            <span>{t("failed")}</span>
+                                            <span>{tLab("notYet")}</span>
                                         </div>
                                     ) : (
                                         <span className="text-muted-foreground text-sm">-</span>
