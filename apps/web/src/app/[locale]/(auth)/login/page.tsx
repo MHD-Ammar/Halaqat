@@ -28,6 +28,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useRouter, Link } from "@/i18n/routing";
 import { TOKEN_COOKIE_NAME } from "@/lib/api";
 import { homePathForRole } from "@/lib/role-home";
+import { tokenClaims } from "@/lib/token-claims";
 import { authService } from "@/services/auth.service";
 
 export default function LoginPage() {
@@ -75,9 +76,7 @@ export default function LoginPage() {
       });
 
       // Decode token to get role for smart redirect
-      const tokenParts = response.accessToken.split(".");
-      const tokenPayload = JSON.parse(atob(tokenParts[1] as string));
-      const userRole = tokenPayload.role;
+      const userRole = tokenClaims(response.accessToken)?.role;
 
       // Each role starts on its own page
       const redirectPath = homePathForRole(userRole);

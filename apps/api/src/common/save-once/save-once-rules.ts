@@ -10,11 +10,6 @@ import { databaseCode } from "../utils/error-log";
 export const SAVE_METHODS: ReadonlySet<string> = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 
-/**
- * How long an unanswered save counts as still on its way, unless it ended
- * already: far longer than any save takes (the server stopped under one older)
- */
-export const SAVE_ON_ITS_WAY_MS = 15 * 60 * 1000;
 
 /**
  * Database failures that undo the statement they happen in: a deadlock, a lock

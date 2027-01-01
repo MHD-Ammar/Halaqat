@@ -41,6 +41,7 @@ import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { RolesGuard } from "../auth/guards/roles.guard";
+import { SaveOnce } from "../common/save-once/save-once.decorator";
 import { MAX_QUERY_LIMIT, queryInt } from "../common/utils/query-int";
 import { SessionCaller } from "../sessions/session-access";
 import { UsersService } from "../users/users.service";
@@ -181,6 +182,7 @@ export class PointsController {
    * POST /api/points/award-by-rule
    */
   @Post("award-by-rule")
+  @SaveOnce()
   @Roles(UserRole.TEACHER, UserRole.ADMIN)
   @ApiOperation({
     summary: "Award points by rule",
@@ -204,6 +206,7 @@ export class PointsController {
    * POST /api/points/manual
    */
   @Post("manual")
+  @SaveOnce()
   @Roles(UserRole.TEACHER, UserRole.ADMIN, UserRole.SUPERVISOR)
   @ApiOperation({
     summary: "Add manual points",

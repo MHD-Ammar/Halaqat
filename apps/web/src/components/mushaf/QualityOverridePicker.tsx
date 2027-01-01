@@ -56,6 +56,8 @@ interface QualityOverridePickerProps {
   override: RecitationQuality | null;
   /** Called when the teacher taps any quality. Pass `null` to revert. */
   onChange: (next: RecitationQuality | null) => void;
+  /** While the page's save is on its way, the grade waits still. */
+  disabled?: boolean;
   className?: string;
 }
 
@@ -63,6 +65,7 @@ export const QualityOverridePicker: React.FC<QualityOverridePickerProps> = ({
   suggested,
   override,
   onChange,
+  disabled = false,
   className,
 }) => {
   const t = useTranslations("Mushaf");
@@ -80,6 +83,7 @@ export const QualityOverridePicker: React.FC<QualityOverridePickerProps> = ({
         {override !== null && override !== suggested && (
           <button
             type="button"
+            disabled={disabled}
             onClick={() => onChange(null)}
             className="text-primary hover:underline"
             title={t("useSuggestedTitle")}
@@ -97,6 +101,7 @@ export const QualityOverridePicker: React.FC<QualityOverridePickerProps> = ({
             <button
               key={opt.value}
               type="button"
+              disabled={disabled}
               onClick={() =>
                 // Tapping the suggested value clears the override; tapping
                 // any other value sets it. This mirrors how a single button
@@ -104,7 +109,7 @@ export const QualityOverridePicker: React.FC<QualityOverridePickerProps> = ({
                 onChange(opt.value === suggested ? null : opt.value)
               }
               className={cn(
-                "relative h-9 rounded-md border text-xs font-bold transition-all duration-150 active:scale-95",
+                "relative h-9 rounded-md border text-xs font-bold transition-all duration-150 active:scale-95 disabled:pointer-events-none disabled:opacity-50",
                 isActive ? opt.activeClass : opt.inactiveClass,
                 !isActive && "border-transparent",
               )}

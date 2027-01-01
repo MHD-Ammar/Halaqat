@@ -13,6 +13,12 @@ export const SAVE_REPLAYED_HEADER = "Idempotency-Replayed";
 /** The error answer header that says the save's claim ended unanswered (it may have been made) */
 export const SAVE_ENDED_HEADER = "Idempotency-Ended";
 
+/**
+ * How long the server counts an unanswered save as still on its way, unless it
+ * ended already: far longer than any save takes (the server stopped under one older)
+ */
+export const SAVE_ON_ITS_WAY_MS = 15 * 60 * 1000;
+
 /** How long the server keeps a save key; a save waiting longer is never sent again */
 export const SAVE_KEY_KEPT_MS = 24 * 60 * 60 * 1000;
 

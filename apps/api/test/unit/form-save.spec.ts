@@ -1,4 +1,4 @@
-import { answeredAbout, changedSinceSent, followRow, rowNow, saveFailure, tooOldToResend } from "../../../web/src/lib/form-save";
+import { answeredAbout, changedSinceSent, followRow, retryFailure, retryOutcome, rowNow, saveFailure, tooOldToResend } from "../../../web/src/lib/form-save";
 
 const apiBody = (statusCode: number) => ({ statusCode, code: "X", message: "x", messageAr: "x" });
 const answered = (status: number, data?: unknown) => ({ isAxiosError: true, response: { status, data } });
@@ -31,6 +31,7 @@ describe("saveFailure", () => {
     expect(answeredAbout(answered(400, apiBody(400)))).toBe(true);
     expect(answeredAbout(answered(503, apiBody(503)))).toBe(false);
     expect(answeredAbout(answered(429, apiBody(429)))).toBe(false);
+    expect(answeredAbout(answered(401, apiBody(401)))).toBe(false);
     expect(answeredAbout(answered(502, "<html>"))).toBe(false);
     expect(answeredAbout({ isAxiosError: true, code: "ERR_NETWORK" })).toBe(false);
   });
@@ -97,5 +98,31 @@ describe("followRow", () => {
     const { form, set } = formWith({ value: "٢٠٠" });
     followRow(form, { value: "200" }, { value: "300" }, { asSent: (values) => ({ ...values, value: "200" }) });
     expect(set).toEqual({ value: "300" });
+  });
+});
+
+describe("retryOutcome", () => {
+  it("is another failure for an error no retry key judged", () => {
+    expect(retryOutcome(new Error("x"))).toBe("notSaved");
+    expect(retryOutcome(undefined)).toBe("notSaved");
+  });
+});
+
+describe("retryFailure", () => {
+  const offline = { isAxiosError: true, code: "ERR_NETWORK" };
+
+  it("keeps the key while nothing says how the first send ended", () => {
+    expect(retryFailure(offline, false, false)).toBe("unknown");
+    // (a re-press sent offline, or stopped at the proxy, says nothing of the first send)
+    expect(retryFailure(offline, true, true)).toBe("unknown");
+    expect(retryFailure(answered(503, apiBody(503)), false, true)).toBe("unknown");
+    expect(retryFailure(answered(429, apiBody(429)), false, true)).toBe("unknown");
+  });
+
+  it("lets it go once the API answered about the save, or says to check first", () => {
+    expect(retryFailure(offline, true, false)).toBe("notSaved");
+    expect(retryFailure(answered(400, apiBody(400)), false, true)).toBe("notSaved");
+    expect(retryFailure(answered(403, apiBody(403)), false, true)).toBe("unsettled");
+    expect(retryFailure({ ...answered(500, apiBody(500)), response: { status: 500, data: apiBody(500), headers: { "idempotency-ended": "true" } } }, false, false)).toBe("unsettled");
   });
 });

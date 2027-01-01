@@ -1,13 +1,12 @@
 import { randomUUID } from "crypto";
 
-import { SAVE_KEY_KEPT_MS, SAVE_KEY_MESSAGES } from "@halaqat/types";
+import { SAVE_KEY_KEPT_MS, SAVE_KEY_MESSAGES, SAVE_ON_ITS_WAY_MS } from "@halaqat/types";
 import { ConflictException, Injectable, Logger, UnprocessableEntityException } from "@nestjs/common";
 import { Cron } from "@nestjs/schedule";
 import { InjectRepository } from "@nestjs/typeorm";
 import { IsNull, LessThan, Repository } from "typeorm";
 
 import { SaveKey } from "./save-key.entity";
-import { SAVE_ON_ITS_WAY_MS } from "./save-once-rules";
 import { databaseDetail, stackWithCauses } from "../utils/error-log";
 import { isInScript } from "../utils/in-script";
 import { isUniqueViolation } from "../utils/unique-violation";

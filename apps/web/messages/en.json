@@ -48,7 +48,11 @@
     "juz": "Juz",
     "notification": "Notification",
     "retry": "Try again",
-    "unknownRole": "This account's role isn't known, so there's no dashboard for it."
+    "unknownRole": "This account's role isn't known, so there's no dashboard for it.",
+    "saveUnconfirmed": "The save wasn't confirmed. Pressing the same button again without changes sends the same save, so it's never recorded twice.",
+    "saveUnsettled": "It isn't known whether this save went through. Check the student's record before saving again.",
+    "savedEarlierTitle": "Already saved",
+    "savedEarlierDone": "This same save went through earlier, so it wasn't recorded again."
   },
   "ApiErrors": {
     "generic": "Something went wrong. Please try again.",
@@ -503,7 +507,6 @@
     "saveAll": "Save All ({count} pages)",
     "recitationRecorded": "Recitation Recorded!",
     "recitationSavedDescription": "{pageCount} pages saved. +{points} points awarded.",
-    "saveFailed": "Failed to save recitation. Please try again.",
     "recitationTab": "Recitation",
     "rewardsTab": {
       "title": "Rewards",
@@ -521,7 +524,10 @@
       "budgetExceeded": "Budget Exceeded",
       "budgetExceededError": "You have exceeded your weekly manual points limit",
       "undoSuccess": "Transaction undone successfully",
-      "pointsPlaceholder": "Enter points"
+      "pointsPlaceholder": "Enter points",
+      "undoFailed": "The undo didn't go through",
+      "undoUnsettled": "It isn't known whether the undo went through. Check the student's points history.",
+      "undoReason": "Undo: {name}"
     },
     "startPagePlaceholder": "Start page",
     "endPagePlaceholder": "End page",

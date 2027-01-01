@@ -54,5 +54,11 @@ export function savedRow<Row extends object>(response: AxiosResponse<Row>): Row 
   return response.data;
 }
 
+/** Marks a row as the answer of a save made earlier (a press that waited on it made nothing new) */
+export function markSavedEarlier<Row extends object>(row: Row): Row {
+  replayed.add(row);
+  return row;
+}
+
 /** Whether a saved row is an answer given back from the same save made earlier */
 export const isReplayedRow = (row: object) => replayed.has(row);

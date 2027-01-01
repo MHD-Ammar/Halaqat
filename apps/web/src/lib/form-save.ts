@@ -1,10 +1,13 @@
-import { changedFields, sameFieldValue, SAVE_ENDED_HEADER, SAVE_KEY_KEPT_MS, SAVE_KEY_MESSAGES, type FieldValue } from "@halaqat/types";
-import type { AxiosError } from "axios";
+import { changedFields, sameFieldValue, SAVE_ENDED_HEADER, SAVE_KEY_KEPT_MS, SAVE_KEY_MESSAGES, SAVE_ON_ITS_WAY_MS, type FieldValue } from "@halaqat/types";
+import type { AxiosError, AxiosRequestConfig, AxiosResponse } from "axios";
+import Cookies from "js-cookie";
 import { useRef, useState } from "react";
 import type { FieldValues, Path, UseFormReturn } from "react-hook-form";
 
+import { TOKEN_COOKIE_NAME } from "./api";
 import { apiStatus, extractApiMessage } from "./api-error";
-import type { Reread } from "./form-requests";
+import { markSavedEarlier, newSaveKey, savedRow, withSaveKey, type Reread } from "./form-requests";
+import { tokenClaims } from "./token-claims";
 
 /**
  * How a failed save (or delete, or change) ended: the row is gone (the API
@@ -46,19 +49,19 @@ export function saveFailure(error: unknown, sentOffline: boolean): SaveFailure {
 
 /**
  * Whether a save sent again was answered about itself: by the API, past its
- * door (not its proxy check or rate limit). Anything else (offline, no
+ * door (not its proxy check, rate limit or sign-in check). Anything else (offline, no
  * answer, a gateway) says nothing of the first send, so the save still waits.
  */
 export function answeredAbout(error: unknown): boolean {
   const failed = error as AxiosError | undefined;
   const status = apiStatus(error);
-  return fromApi(failed) && status !== 503 && status !== 429;
+  return fromApi(failed) && status !== 503 && status !== 429 && status !== 401;
 }
 
 /** Whether a failed keyed save's claim ended unanswered on the server (its answer's header says so): it may have been made */
 function endedUnanswered(error: unknown): boolean {
   const failed = error as AxiosError | undefined;
-  return fromApi(failed) && failed?.response?.headers[SAVE_ENDED_HEADER.toLowerCase()] === "true";
+  return fromApi(failed) && failed?.response?.headers?.[SAVE_ENDED_HEADER.toLowerCase()] === "true";
 }
 
 /**
@@ -197,8 +200,8 @@ export function useSaveDialog<V extends FieldValues, Row>(form: UseFormReturn<V>
     } catch (error) {
       // (a save whose claim ended unanswered may have been made; a resend refused for what changed
       // since leaves the first send unknown)
-      const failure = endedUnanswered(error) || (again && refusedForSince(error)) ? "unsettled" : saveFailure(error, sentOffline);
-      const unanswered = failure === "unknown" || (again && failure === "notSaved" && !answeredAbout(error));
+      const failure = retryFailure(error, sentOffline, again);
+      const unanswered = failure === "unknown";
       pending.current = unanswered ? save : null;
       if (unanswered) outcomes.noAnswer();
       else if (failure === "unsettled") uncertainNow(again ? "unsettled" : "unsettledNow", save);
@@ -245,3 +248,181 @@ export function useSaveDialog<V extends FieldValues, Row>(form: UseFormReturn<V>
 
   return { isDialogOpen, showDialog, closeDialog, sendSave, resendPending };
 }
+
+/**
+ * How long a key is held for a save pressed again: longer than the server
+ * counts a save as on its way; past it, the same save pressed again is checked first
+ */
+export const RETRY_KEY_HELD_MS = SAVE_ON_ITS_WAY_MS + 5 * 60 * 1000;
+
+// (how each failed save sent with a retry key ended, as it was judged when it failed)
+const retryOutcomes = new WeakMap<object, SaveFailure>();
+
+/**
+ * How a save sent with a retry key ended when it failed: unknown (pressing
+ * again unchanged sends the same save, made once), unsettled (it may have
+ * been made: check before saving again), or another failure
+ */
+export function retryOutcome(error: unknown): SaveFailure {
+  return (typeof error === "object" && error !== null && retryOutcomes.get(error)) || "notSaved";
+}
+
+/** The Common message a save that wasn't confirmed shows (pressing again is safe, or check first), or null */
+export function unconfirmedMessage(error: unknown): "saveUnconfirmed" | "saveUnsettled" | null {
+  const outcome = retryOutcome(error);
+  return outcome === "unknown" ? "saveUnconfirmed" : outcome === "unsettled" ? "saveUnsettled" : null;
+}
+
+/**
+ * How a failed save sent with a retry key ended, and so whether its key is
+ * kept for the next press: unknown keeps it. A key sent before (a re-press)
+ * stays kept unless the API answered about the save itself; a claim that
+ * ended unanswered, or a re-press refused for what changed since, is unsettled.
+ */
+export function retryFailure(error: unknown, sentOffline: boolean, pressedAgain: boolean): SaveFailure {
+  if (endedUnanswered(error) || (pressedAgain && refusedForSince(error))) return "unsettled";
+  const failure = saveFailure(error, sentOffline);
+  return pressedAgain && failure === "notSaved" && !answeredAbout(error) ? "unknown" : failure;
+}
+
+/** The signed-in account's id, from its sign-in token (null when none can be read) */
+const signedInAccount = () => tokenClaims(Cookies.get(TOKEN_COOKIE_NAME))?.sub ?? null;
+
+/**
+ * A held retry key, and when its save was first sent, by the device's clock:
+ * a clock set wrong between presses can shorten or lengthen the time held
+ */
+interface HeldKey {
+  key: string;
+  at: number;
+}
+
+const HELD_KEYS = "halaqat.retryKeys";
+
+// (sends still on their way in this page, by save: the same save pressed again waits for its send, also with no storage)
+const sendsOnTheirWay = new Map<string, Promise<unknown>>();
+
+// (held keys kept in this page too, for a browser that keeps no storage)
+let keysInPage: Record<string, HeldKey> = {};
+// (once the tab's storage refuses a write, what it holds is stale and the page's copy is the true one)
+let storageRefused = false;
+
+// (held keys outlive a reload, when the page is how a hung save is left: kept in the tab's session)
+function heldKeys(): Record<string, HeldKey> {
+  if (storageRefused) return { ...keysInPage };
+  try {
+    const kept = sessionStorage.getItem(HELD_KEYS);
+    if (kept === null) return { ...keysInPage };
+    const stored: unknown = JSON.parse(kept);
+    if (typeof stored !== "object" || stored === null || Array.isArray(stored)) return { ...keysInPage };
+    // (only entries in the shape this page writes count)
+    return Object.fromEntries(
+      Object.entries(stored).filter(
+        (entry): entry is [string, HeldKey] =>
+          typeof entry[1] === "object" && entry[1] !== null && typeof (entry[1] as HeldKey).key === "string" && typeof (entry[1] as HeldKey).at === "number",
+      ),
+    );
+  } catch {
+    return { ...keysInPage };
+  }
+}
+
+/**
+ * Holds a save's key, or lets it go. A send settling late changes the entry
+ * only while it still holds that send's own key (`ownKey`), so it never
+ * writes over a newer save of the same thing, or brings back a key let go.
+ */
+function holdKey(save: string, held: HeldKey | null, ownKey?: string) {
+  try {
+    const keys = heldKeys();
+    const now = Date.now();
+    // (only keys the server no longer keeps go: an older held one still says to check first)
+    for (const [name, one] of Object.entries(keys)) if (now - one.at > SAVE_KEY_KEPT_MS) delete keys[name];
+    if (ownKey !== undefined && keys[save]?.key !== ownKey) return;
+    if (held) keys[save] = held;
+    else delete keys[save];
+    keysInPage = keys;
+    sessionStorage.setItem(HELD_KEYS, JSON.stringify(keys));
+  } catch {
+    // (no storage, or it's full: the key is held in this page alone from now on, and what storage held
+    // goes, so a reload doesn't find keys this page let go)
+    storageRefused = true;
+    try {
+      sessionStorage.removeItem(HELD_KEYS);
+    } catch {
+      // (no storage at all)
+    }
+  }
+}
+
+/** A failure the retry key says itself (no request went out), such as a re-press past the held time */
+function retryFailureOf(failure: SaveFailure): Error {
+  const error = new Error(failure);
+  retryOutcomes.set(error, failure);
+  return error;
+}
+
+/** The payloads of this account's saves of one kind that weren't confirmed and are held for pressing again */
+export function heldForResend(kind: string): unknown[] {
+  const account = signedInAccount();
+  const now = Date.now();
+  return Object.entries(heldKeys()).flatMap(([save, held]) => {
+    if (now - held.at > RETRY_KEY_HELD_MS) return [];
+    try {
+      const [who, what, payload] = JSON.parse(save) as unknown[];
+      return who === account && what === kind ? [payload] : [];
+    } catch {
+      return [];
+    }
+  });
+}
+
+/**
+ * Sends a save that is pressed again when its answer doesn't come, such as a
+ * recitation or a reward, with a save key: pressed again unchanged within
+ * twenty minutes, even after a reload, it goes with the same key, so the server makes
+ * it once. Once answered or refused, the next press is a new save (the same
+ * reward given twice on purpose is two rewards). Pressed again past the held
+ * time, it isn't sent: the user checks first, and the press after is new.
+ * `kind` names what is saved (recitation, reward, undo of one award), so
+ * different saves never share a key.
+ */
+export async function sendOnce<T extends object>(kind: string, payload: unknown, post: (config: AxiosRequestConfig) => Promise<AxiosResponse<T>>): Promise<T> {
+  // (kept under the signed-in account, so another account on the same device never shares a key)
+  const save = JSON.stringify([signedInAccount(), kind, payload]);
+  const earlier = heldKeys()[save] as HeldKey | undefined;
+  // (the same save already on its way in this page: this press waits for it, so it's sent once, and
+  // its answer says this press made nothing new)
+  const going = sendsOnTheirWay.get(save) as Promise<T> | undefined;
+  if (going) return going.then((row) => markSavedEarlier({ ...row }));
+  if (earlier && Date.now() - earlier.at > RETRY_KEY_HELD_MS) {
+    holdKey(save, null);
+    throw retryFailureOf("unsettled");
+  }
+  // (a key found held is a re-press, also after a reload cut its first send short)
+  const held: HeldKey = earlier ?? { key: newSaveKey(), at: Date.now() };
+  holdKey(save, held);
+  const sending = (async () => {
+    const sentOffline = offlineNow();
+    try {
+      const response = await post(withSaveKey(held.key));
+      holdKey(save, null, held.key);
+      // (an answer given back from the earlier save is marked, so the screen says so)
+      return savedRow(response);
+    } catch (error) {
+      const failure = retryFailure(error, sentOffline, earlier !== undefined);
+      if (typeof error === "object" && error !== null) retryOutcomes.set(error, failure);
+      holdKey(save, failure === "unknown" ? held : null, held.key);
+      throw error;
+    }
+  })();
+  sendsOnTheirWay.set(save, sending);
+  try {
+    return await sending;
+  } finally {
+    sendsOnTheirWay.delete(save);
+  }
+}
+
+/** Whether a save's answer was given back from the same save made earlier, so nothing new was recorded */
+export { isReplayedRow as savedEarlier } from "./form-requests";

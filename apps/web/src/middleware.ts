@@ -12,6 +12,8 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import createMiddleware from "next-intl/middleware";
 
+import { tokenClaims } from "@/lib/token-claims";
+
 import { routing } from "./i18n/routing";
 import { homePathForRole } from "./lib/role-home";
 
@@ -102,18 +104,7 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  let userRole: string | null = null;
-  if (token) {
-    try {
-      const tokenParts = token.split(".");
-      if (tokenParts.length === 3) {
-        const payload = JSON.parse(atob(tokenParts[1] as string));
-        userRole = payload.role;
-      }
-    } catch {
-      // If decode fails, ignore
-    }
-  }
+  const userRole = tokenClaims(token)?.role ?? null;
 
   // Logged-in user on auth routes → their role's start page
   if (isAuthRoute && token) {

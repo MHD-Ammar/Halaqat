@@ -22,7 +22,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { useTranslations, useLocale } from "next-intl";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef } from "react";
 
 import { MushafAssessor } from "@/components/mushaf";
 import { PlanDialog } from "@/components/plans/plan-dialog";
@@ -60,6 +60,8 @@ import {
   type AwardByRuleDto,
 } from "@/hooks/use-teacher-rewards";
 import { useToast } from "@/hooks/use-toast";
+import { extractApiMessage, getApiErrorMessage } from "@/lib/api-error";
+import { heldForResend, savedEarlier, unconfirmedMessage } from "@/lib/form-save";
 import { localizedText } from "@/lib/utils";
 
 interface StudentActionSheetProps {
@@ -91,6 +93,7 @@ export function StudentActionSheet({
   const addManualPoints = useAddManualPoints();
   const t = useTranslations("StudentAction");
   const tCommon = useTranslations("Common");
+  const tErr = useTranslations("ApiErrors");
   const locale = useLocale();
   const dir = locale === "ar" ? "rtl" : "ltr";
 
@@ -147,6 +150,12 @@ export function StudentActionSheet({
   const [step, setStep] = useState<WizardStep>("INPUT");
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<"recitation" | "mushaf" | "rewards">("recitation");
+  // (once opened, the Mushaf stays mounted behind other tabs, so its marks outlast a look at another tab)
+  const [mushafOpened, setMushafOpened] = useState(false);
+  // (the Mushaf holds marks or a save: a recitation saved beside it leaves the sheet open)
+  const [mushafBusy, setMushafBusy] = useState(false);
+  const mushafBusyNow = useRef(false);
+  mushafBusyNow.current = mushafBusy;
 
   // Step 1: Range input state
   const [startPage, setStartPage] = useState<number | "">("");
@@ -174,10 +183,47 @@ export function StudentActionSheet({
   // Rewards tab state
   const [selectedRule, setSelectedRule] = useState<number | null>(null);
   const [customAmount, setCustomAmount] = useState<number>(0);
+  // (the custom entry open now, read when an award comes back)
+  const entryNow = useRef({ rule: selectedRule, amount: customAmount });
+  entryNow.current = { rule: selectedRule, amount: customAmount };
+  // (an award that wasn't confirmed is held for pressing again, also after a reload: that press sends the
+  // same award, so the budget read back, which may already count it, doesn't block it)
+  // (read once a render; a rule's held award by its amount, or the first held for that rule)
+  const heldRewards = isOpen
+    ? (heldForResend("reward") as Partial<AwardByRuleDto>[]).filter(
+        (award) => award.studentId === student.id && award.sessionId === sessionId,
+      )
+    : [];
+  const rewardHeld = (ruleId: number, amount?: number) =>
+    heldRewards.find((award) => award.ruleId === ruleId && (amount === undefined || (award.customAmount ?? 0) === amount));
+  // (an award being sent: a second tap before the screen catches up waits for its answer)
+  const awardSending = useRef(false);
+  // (a recitation that wasn't confirmed: its pages wait still until it's pressed again, so that press
+  // sends the same recitation; its answer, a refusal or closing the sheet lets them go)
+  const [recitationHeld, setRecitationHeld] = useState(false);
+  const savingRecitation = useRef(false);
+  // (counts resets of the form: a recitation answered after the sheet was reset leaves the new entry alone)
+  const formVersion = useRef(0);
+  // (counts award presses: an award coming back clears the spinner only if no press came after it)
+  const lastAwardPress = useRef(0);
+  // (awards whose undo is on its way or done: each award is undone once, and others meanwhile still can be)
+  const undoing = useRef(new Set<string>());
   const [awardingRuleId, setAwardingRuleId] = useState<number | null>(null);
 
   // Reset form
+  /** Clears the recitation entry, leaving the rest of the sheet as it is */
+  const resetRecitationEntry = () => {
+    setStep("INPUT");
+    setStartPage("");
+    setEndPage("");
+    setGlobalQuality(RecitationQuality.EXCELLENT);
+    setLessonType(RecitationType.NEW_LESSON);
+    setPageDetails([]);
+    setRecitationHeld(false);
+  };
+
   const resetForm = () => {
+    setActiveTab("recitation");
     setStep("INPUT");
     setStartPage("");
     setEndPage("");
@@ -187,6 +233,9 @@ export function StudentActionSheet({
     setSelectedRule(null);
     setCustomAmount(0);
     setAwardingRuleId(null);
+    setRecitationHeld(false);
+    setMushafOpened(false);
+    formVersion.current += 1;
   };
 
   // Helper for handling numeric input
@@ -270,6 +319,9 @@ export function StudentActionSheet({
       return;
     }
 
+    if (savingRecitation.current) return;
+    savingRecitation.current = true;
+    const version = formVersion.current;
     try {
       const result = await recordRecitation.mutateAsync({
         studentId: student.id,
@@ -277,22 +329,42 @@ export function StudentActionSheet({
         details: pageDetails,
       });
 
-      toast({
-        title: t("recitationRecorded"),
-        description: t("recitationSavedDescription", {
-          pageCount: result.pageCount,
-          points: result.totalPointsAwarded,
-        }),
-      });
+      // (given back from the earlier save: those pages were that save, so the sheet closes as on any save)
+      toast(
+        savedEarlier(result)
+          ? { title: tCommon("savedEarlierTitle"), description: tCommon("savedEarlierDone") }
+          : {
+              title: t("recitationRecorded"),
+              description: t("recitationSavedDescription", {
+                pageCount: result.pageCount,
+                points: result.totalPointsAwarded,
+              }),
+            },
+      );
 
-      handleOpenChange(false);
-    } catch {
+      // (closed only if it still shows this recitation: a sheet reset meanwhile holds a new entry)
+      // (with Mushaf marks or a Mushaf save held beside it, only the recitation entry clears)
+      if (formVersion.current === version) {
+        if (mushafBusyNow.current) resetRecitationEntry();
+        else handleOpenChange(false);
+      }
+    } catch (error) {
+      if (formVersion.current === version) setRecitationHeld(unconfirmedMessage(error) === "saveUnconfirmed");
       toast({
         title: tCommon("error"),
-        description: t("saveFailed"),
+        // (no answer: saving again sends the same recitation, recorded once; unsettled: check first)
+        description: unconfirmedText(error) ?? getApiErrorMessage(error, tErr),
         variant: "destructive",
       });
+    } finally {
+      savingRecitation.current = false;
     }
+  };
+
+  /** What a save that wasn't confirmed says (pressing again is safe, or check first), or null for any other failure */
+  const unconfirmedText = (error: unknown) => {
+    const message = unconfirmedMessage(error);
+    return message ? tCommon(message) : null;
   };
 
   // Handle awarding a reward
@@ -314,7 +386,8 @@ export function StudentActionSheet({
     // For custom entry rules, show input first
     if (isCustomEntry && selectedRule !== ruleId) {
       setSelectedRule(ruleId);
-      setCustomAmount(0);
+      // (an award of this rule held for pressing again opens with its amount)
+      setCustomAmount(rewardHeld(ruleId)?.customAmount ?? 0);
       return;
     }
 
@@ -328,7 +401,8 @@ export function StudentActionSheet({
         });
         return;
       }
-      if (maxCustomValue && customAmount > maxCustomValue) {
+      // (an award held for pressing again goes as it was sent, and the server judges it)
+      if (maxCustomValue && customAmount > maxCustomValue && !rewardHeld(ruleId, customAmount)) {
         toast({
           variant: "destructive",
           title: tCommon("error"),
@@ -338,7 +412,10 @@ export function StudentActionSheet({
       }
     }
 
+    if (awardSending.current) return;
+    awardSending.current = true;
     setAwardingRuleId(ruleId);
+    const press = ++lastAwardPress.current;
 
     const finalAmount = customAmountOverride ?? (isCustomEntry ? customAmount : 0);
     
@@ -352,65 +429,93 @@ export function StudentActionSheet({
       payload.customAmount = finalAmount;
     }
 
-    awardReward.mutate(payload, {
-      onSuccess: () => {
+    // (awaited on its own promise, so each award says how it ended, even beside another or after the sheet closed)
+    void awardReward.mutateAsync(payload).then(
+      (award) => {
+        awardSending.current = false;
         const rule = rewardRules.find((r) => r.id === ruleId);
-        const pointsAwarded = isCustomEntry ? customAmount : rule?.points || 0;
+        // (what the server gave, which undo takes back exactly)
+        const pointsAwarded = award.amount;
 
         toast({
-          title: t("rewardsTab.awarded"),
-          description: t("rewardsTab.awardedDesc", {
-            name: rule?.description || "",
-            points: pointsAwarded,
-          }),
+          // (given back from the earlier award: nothing new was given, and it can still be undone)
+          ...(savedEarlier(award)
+            ? { title: tCommon("savedEarlierTitle"), description: tCommon("savedEarlierDone") }
+            : {
+                title: t("rewardsTab.awarded"),
+                description: t("rewardsTab.awardedDesc", {
+                  name: rule?.description || "",
+                  points: pointsAwarded,
+                }),
+              }),
           action: (
             <ToastAction
               altText={tCommon("undo")}
               onClick={() => {
-                const undoReason = `Undo: ${rule?.description}`;
-                addManualPoints.mutate(
-                  {
+                // (a second tap on the same award's undo while the first is on its way does nothing)
+                if (undoing.current.has(award.id)) return;
+                undoing.current.add(award.id);
+                const undoReason = t("rewardsTab.undoReason", { name: rule?.description ?? "" });
+                // (awaited on its own promise, so each undo says how it ended, even beside another or after the sheet closed)
+                void addManualPoints
+                  .mutateAsync({
                     studentId: student.id,
                     sessionId,
                     amount: -pointsAwarded,
                     reason: undoReason,
-                  },
-                  {
-                    onSuccess: () => {
-                      toast({ description: t("rewardsTab.undoSuccess") });
+                    undoes: award.id,
+                  })
+                  .then(
+                    () => toast({ description: t("rewardsTab.undoSuccess") }),
+                    // (the undo button is gone with its toast, so a doubtful undo is checked in the points history)
+                    (error: unknown) => {
+                      // (a doubtful undo isn't called failed: it may have gone through)
+                      toast({
+                        variant: "destructive",
+                        ...(unconfirmedMessage(error)
+                          ? { title: tCommon("error"), description: t("rewardsTab.undoUnsettled") }
+                          : { title: t("rewardsTab.undoFailed"), description: getApiErrorMessage(error, tErr) }),
+                      });
+                      throw error;
                     },
-                  }
-                );
+                  )
+                  // (undone, or perhaps undone: it stays blocked; refused outright, it may be tried again)
+                  .catch((error: unknown) => {
+                    if (!unconfirmedMessage(error)) undoing.current.delete(award.id);
+                  });
               }}
             >
               {tCommon("undo")}
             </ToastAction>
           ),
         });
-        setAwardingRuleId(null);
-        if (isCustomEntry) {
+        if (lastAwardPress.current === press) setAwardingRuleId(null);
+        // (an award given back from the earlier one was that award, so the entry clears as on any award)
+        // (only while the entry still holds what this press sent: one changed meanwhile stays as typed)
+        if (isCustomEntry && entryNow.current.rule === ruleId && entryNow.current.amount === finalAmount) {
           setCustomAmount(0);
           setSelectedRule(null);
         }
       },
-      onError: (error: unknown) => {
-        const err = error as { response?: { data?: { message?: string } }; message?: string };
-        const errorMessage = err.response?.data?.message || err.message;
-        let displayMessage = errorMessage || t("saveFailed");
-
-        // improved error mapping for budget limit
-        if (errorMessage && errorMessage.includes("limit")) {
-             displayMessage = t("rewardsTab.budgetExceededError");
+      (error: unknown) => {
+        awardSending.current = false;
+        const unconfirmed = unconfirmedText(error);
+        if (unconfirmed) {
+          toast({ variant: "destructive", title: tCommon("error"), description: unconfirmed });
+          if (lastAwardPress.current === press) setAwardingRuleId(null);
+          return;
         }
-
+        // (the weekly budget has its own line; anything else, offline included, says why in the screen's language)
         toast({
           variant: "destructive",
           title: tCommon("error"),
-          description: displayMessage,
+          description: extractApiMessage(error, true)?.includes("weekly manual points limit")
+            ? t("rewardsTab.budgetExceededError")
+            : getApiErrorMessage(error, tErr),
         });
-        setAwardingRuleId(null);
+        if (lastAwardPress.current === press) setAwardingRuleId(null);
       },
-    });
+    );
   };
 
   /**
@@ -471,7 +576,10 @@ export function StudentActionSheet({
         <Tabs
           dir={dir}
           value={activeTab}
-          onValueChange={(v) => setActiveTab(v as "recitation" | "mushaf" | "rewards")}
+          onValueChange={(v) => {
+            setActiveTab(v as "recitation" | "mushaf" | "rewards");
+            if (v === "mushaf") setMushafOpened(true);
+          }}
           className="flex-1 min-h-0 flex flex-col overflow-hidden"
         >
           <TabsList className="grid w-full grid-cols-3">
@@ -490,13 +598,11 @@ export function StudentActionSheet({
           </TabsList>
 
           {/* Mushaf Assessor Tab Content */}
-          <TabsContent value="mushaf" className="flex-1 min-h-0 flex flex-col overflow-hidden mt-0 data-[state=inactive]:hidden">
+          <TabsContent value="mushaf" forceMount={mushafOpened || undefined} className="flex-1 min-h-0 flex flex-col overflow-hidden mt-0 data-[state=inactive]:hidden">
             <MushafAssessor
               student={student}
               sessionId={sessionId}
-              onSaved={(_count: number) => {
-                // Handle post-save actions if any
-              }}
+              onBusyChange={setMushafBusy}
             />
           </TabsContent>
 
@@ -675,6 +781,8 @@ export function StudentActionSheet({
                                   ? option.badgeColor + " font-semibold"
                                   : "text-muted-foreground hover:text-foreground"
                               }`}
+                              // (the pages wait still while their save is on its way)
+                              disabled={recordRecitation.isPending || recitationHeld}
                               onClick={() =>
                                 updatePageQuality(page.pageNumber, option.value)
                               }
@@ -703,7 +811,7 @@ export function StudentActionSheet({
                 </Button>
               ) : (
                 <>
-                  <Button variant="outline" className="h-12" onClick={handleBack}>
+                  <Button variant="outline" className="h-12" disabled={recordRecitation.isPending || recitationHeld} onClick={handleBack}>
                     <ArrowLeft className="me-2 h-4 w-4" />
                     {tCommon("back")}
                   </Button>
@@ -763,7 +871,9 @@ export function StudentActionSheet({
                 <div className="grid grid-cols-2 gap-3 p-4 pt-1">
                   {rewardRules.map((rule) => {
                     const isNegative = rule.points < 0;
-                    const isBudgetBlocked = !isNegative && budget && budget.remaining === 0;
+                    const isBudgetBlocked = !isNegative && budget && budget.remaining === 0 && !rewardHeld(rule.id);
+                    // (a custom award held for pressing again keeps its amount, so pressing again sends the same award)
+                    const heldAmount = rule.isCustomEntry ? rewardHeld(rule.id)?.customAmount : undefined;
                     
                     return (
                       <div key={rule.id} className="space-y-2">
@@ -776,7 +886,7 @@ export function StudentActionSheet({
                               ? "border-red-200 text-red-700 hover:bg-red-50 hover:text-red-800 hover:border-red-300"
                               : ""
                           }`}
-                          disabled={awardingRuleId !== null || (isBudgetBlocked && !isNegative)}
+                          disabled={awardingRuleId !== null || awardReward.isPending || (isBudgetBlocked && !isNegative)}
                           onClick={() =>
                             handleAwardReward(rule.id, rule.isCustomEntry, rule.maxCustomValue)
                           }
@@ -806,6 +916,7 @@ export function StudentActionSheet({
                               inputMode="numeric"
                               pattern="[0-9]*"
                               value={customAmount || ""}
+                              disabled={heldAmount !== undefined}
                               onChange={(e) =>
                                 handleNumericInput(e.target.value, setCustomAmount, 0)
                               }
@@ -818,7 +929,7 @@ export function StudentActionSheet({
                               disabled={
                                 awardReward.isPending || 
                                 customAmount <= 0 || 
-                                (budget && customAmount > budget.remaining)
+                                (budget && customAmount > budget.remaining && !rewardHeld(rule.id, customAmount))
                               }
                               onClick={() =>
                                 handleAwardReward(

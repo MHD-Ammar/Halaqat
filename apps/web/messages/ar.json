@@ -48,7 +48,11 @@
     "juz": "الجزء",
     "notification": "إشعار",
     "retry": "إعادة المحاولة",
-    "unknownRole": "دور الحساب غير معروف، فلا يمكن عرض لوحة له."
+    "unknownRole": "دور الحساب غير معروف، فلا يمكن عرض لوحة له.",
+    "saveUnconfirmed": "لم يتأكّد الحفظ. إذا ضغطت الزر نفسه مرة أخرى دون تغيير يُرسل الحفظ نفسه، فلا يُسجّل مرتين.",
+    "saveUnsettled": "لا يُعرف هل تمّ هذا الحفظ. راجع سجل الطالب قبل أن تحفظ مرة أخرى.",
+    "savedEarlierTitle": "كان محفوظاً من قبل",
+    "savedEarlierDone": "هذا الحفظ نفسه تمّ سابقاً، فلم يُسجّل مرة ثانية."
   },
   "ApiErrors": {
     "generic": "حدث خطأ ما. حاول مرة أخرى.",
@@ -503,7 +507,6 @@
     "saveAll": "حفظ الكل ({count} صفحات)",
     "recitationRecorded": "تم تسجيل التسميع!",
     "recitationSavedDescription": "تم حفظ {pageCount} صفحات. +{points} نقاط.",
-    "saveFailed": "فشل حفظ التسميع. يرجى المحاولة مرة أخرى.",
     "recitationTab": "التسميع",
     "rewardsTab": {
       "title": "المكافآت",
@@ -521,7 +524,10 @@
       "budgetExceeded": "تم تجاوز الميزانية",
       "budgetExceededError": "لقد تجاوزت الحد الأسبوعي للنقاط اليدوية",
       "undoSuccess": "تم التراجع عن العملية بنجاح",
-      "pointsPlaceholder": "أدخل النقاط"
+      "pointsPlaceholder": "أدخل النقاط",
+      "undoFailed": "لم يتمّ التراجع",
+      "undoUnsettled": "لا يُعرف هل تمّ التراجع. راجع سجل نقاط الطالب.",
+      "undoReason": "تراجع: {name}"
     },
     "startPagePlaceholder": "صفحة البداية",
     "endPagePlaceholder": "صفحة النهاية",

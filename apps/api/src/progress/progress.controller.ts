@@ -34,6 +34,7 @@ import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { RolesGuard } from "../auth/guards/roles.guard";
+import { SaveOnce } from "../common/save-once/save-once.decorator";
 import { SessionCaller } from "../sessions/session-access";
 
 @ApiTags("Progress")
@@ -70,6 +71,7 @@ export class ProgressController {
    * POST /api/progress/recitations/bulk
    */
   @Post("recitations/bulk")
+  @SaveOnce()
   @Roles(UserRole.TEACHER, UserRole.ADMIN, UserRole.SUPERVISOR)
   @ApiOperation({
     summary: "Record bulk recitation",
@@ -95,6 +97,7 @@ export class ProgressController {
    * POST /api/progress/recitations/assess
    */
   @Post("recitations/assess")
+  @SaveOnce()
   @Roles(UserRole.TEACHER, UserRole.ADMIN, UserRole.SUPERVISOR)
   @ApiOperation({
     summary: "Record Mushaf assessment",

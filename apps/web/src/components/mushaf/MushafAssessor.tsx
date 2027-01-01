@@ -60,6 +60,7 @@ import React, {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -85,6 +86,7 @@ import {
 import { useSurahsWithPages } from "@/hooks/use-surahs-with-pages";
 import { useToast } from "@/hooks/use-toast";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { savedEarlier, unconfirmedMessage } from "@/lib/form-save";
 import { cn } from "@/lib/utils";
 
 import { LiveScoreHeader } from "./LiveScoreHeader";
@@ -136,6 +138,8 @@ interface MushafAssessorProps {
    * Useful for the parent (e.g. action sheet) to react.
    */
   onSaved?: (count: number) => void;
+  /** Told whether the Mushaf holds marks, or a save on its way or waiting to be pressed again */
+  onBusyChange?: (busy: boolean) => void;
 }
 
 // ── Helpers ─────────────────────────────────────────────────────────────
@@ -174,9 +178,11 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
   recitationId: _recitationId,
   initialPage,
   onSaved,
+  onBusyChange,
 }) => {
   const { toast } = useToast();
   const tErr = useTranslations("ApiErrors");
+  const tCommon = useTranslations("Common");
   const t = useTranslations("MushafAssessor");
   const tm = useTranslations("Mushaf");
   const locale = useLocale();
@@ -301,15 +307,30 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
     lessonTypeByPage[currentPage] ??
     (hasSavedAttempt ? RecitationType.REVIEW : RecitationType.NEW_LESSON);
 
+  // (while a save is on its way the marks, types and picks wait still, so the save clears exactly
+  // what it sent and, not confirmed, pressing again sends the same save)
+  const savingNow = useRef(false);
+  // (after a save that wasn't confirmed, its marks wait still too until it's pressed again, so that press
+  // sends the same save; its answer, or a refusal, lets them go)
+  const [resendOnly, setResendOnly] = useState(false);
+  const resendOnlyNow = useRef(false);
+  const holdForResend = (hold: boolean) => {
+    resendOnlyNow.current = hold;
+    setResendOnly(hold);
+  };
+
   /** Manual pick — stored against the current page. */
   const chooseLessonType = useCallback(
     (next: RecitationType) => {
+      if (savingNow.current || resendOnlyNow.current) return;
       setLessonTypeByPage((prev) => ({ ...prev, [currentPage]: next }));
     },
     [currentPage],
   );
 
   const assessMushaf = useRecordMushafAssessment();
+  // (marks, types and picks wait still while a save is on its way, and after one that wasn't confirmed)
+  const editsLocked = assessMushaf.isPending || resendOnly;
 
   // ── Derived: page-level mistake set + map ────────────────────────────
 
@@ -356,14 +377,21 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
    * re-recite the saved attempt is excluded so the score reflects only the
    * fresh attempt being marked.
    */
+  // (saved mistakes on this page that aren't also pending: after a doubtful save is read back, the
+  // same words are both saved and still pending, and count once, as the save to resend has them)
+  const savedNotPending = useMemo(() => {
+    const pending = new Set(pendingForPage.map((m) => m.wordLocation));
+    return (existingMistakes ?? []).filter((m) => !pending.has(m.wordLocation));
+  }, [existingMistakes, pendingForPage]);
+
   const liveCounts = useMemo<MistakeCounts>(() => {
     return tallyMistakes([
       ...(isReReciting
         ? []
-        : (existingMistakes ?? []).map((m) => ({ mistakeType: m.mistakeType }))),
+        : savedNotPending.map((m) => ({ mistakeType: m.mistakeType }))),
       ...pendingForPage,
     ]);
-  }, [existingMistakes, pendingForPage, isReReciting]);
+  }, [savedNotPending, pendingForPage, isReReciting]);
 
   const liveResult = useMemo<PageScoreResult>(
     () => calculatePageScore(liveCounts),
@@ -389,9 +417,10 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
       // saved mistakes only for the *current* page where we have them
       // loaded. The session score is therefore an estimate when pending
       // mistakes exist on multiple pages.
+      // (during a re-recite the saved attempt is left out, as in the live header)
       const saved =
-        p === currentPage
-          ? (existingMistakes ?? []).map((m) => ({
+        p === currentPage && !isReReciting
+          ? savedNotPending.map((m) => ({
               mistakeType: m.mistakeType,
             }))
           : [];
@@ -400,7 +429,7 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
       );
     }
     return averagePageScores(perPageResults);
-  }, [pendingMistakesByPage, existingMistakes, currentPage]);
+  }, [pendingMistakesByPage, savedNotPending, currentPage, isReReciting]);
 
   // Auto-close review panel when nothing pending.
   useEffect(() => {
@@ -425,6 +454,7 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
       // through the API) instead.
       if (savedHighlightMap.has(word.location)) return;
       if (word.char_type_name === "end") return;
+      if (savingNow.current || resendOnlyNow.current) return;
 
       const { surah, ayah, position } = parseLocation(word.location);
 
@@ -494,7 +524,7 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
     (e: WordPointerEvent) => {
       // A page with a saved attempt is read-only until the teacher starts a
       // re-recite, so marking is disabled entirely here.
-      if (pageLocked) return;
+      if (pageLocked || savingNow.current || resendOnlyNow.current) return;
       // Tapping a saved mistake is a no-op; we still cancel the system
       // long-press menu via the renderer's onContextMenu.
       if (savedHighlightMap.has(e.word.location)) return;
@@ -532,6 +562,7 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
 
   /** Start a fresh attempt on the current page (unlocks the saved words). */
   const startReRecite = useCallback(() => {
+    if (savingNow.current || resendOnlyNow.current) return;
     setReRecitePages((prev) => {
       const next = new Set(prev);
       next.add(currentPage);
@@ -554,6 +585,7 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
 
   /** Cancel a re-recite, restoring the saved attempt as the overlay. */
   const cancelReRecite = useCallback(() => {
+    if (savingNow.current || resendOnlyNow.current) return;
     setReRecitePages((prev) => {
       const next = new Set(prev);
       next.delete(currentPage);
@@ -607,6 +639,12 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
     [pendingMistakesByPage],
   );
 
+  // (the sheet around it keeps it open while it holds anything; leaving, it holds nothing)
+  useEffect(() => {
+    onBusyChange?.(pendingTotal > 0 || editsLocked);
+  }, [pendingTotal, editsLocked, onBusyChange]);
+  useEffect(() => () => onBusyChange?.(false), [onBusyChange]);
+
   const allPendingFlat = useMemo(() => {
     const all: PendingMistake[] = [];
     for (const list of Object.values(pendingMistakesByPage)) {
@@ -657,6 +695,8 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
         };
       });
 
+    if (savingNow.current) return;
+    savingNow.current = true;
     try {
       const result = await assessMushaf.mutateAsync({
         studentId: student.id,
@@ -665,30 +705,50 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
       });
 
       const count = allPendingFlat.length;
-      toast({
-        title: t("saved"),
-        description: t("savedDescription", { pages: result.pageCount, mistakes: count, points: result.totalPointsAwarded }),
-      });
+      // (given back from the earlier save: these marks were that save, so they clear as on any save,
+      // and a new attempt starts through re-recite)
+      toast(
+        savedEarlier(result)
+          ? { title: tCommon("savedEarlierTitle"), description: tCommon("savedEarlierDone") }
+          : { title: t("saved"), description: t("savedDescription", { pages: result.pageCount, mistakes: count, points: result.totalPointsAwarded }) },
+      );
 
-      // Reset all pending state on successful save. Clearing the lesson-type
-      // map lets each page re-derive its default next time (the just-saved
+      // Reset all pending state on successful save (nothing changed while it was on its way).
+      // Clearing the lesson-type map lets each page re-derive its default next time (the just-saved
       // pages now have history, so they'll default to REVIEW).
       setPendingMistakesByPage({});
       setQualityOverridesByPage({});
       setLessonTypeByPage({});
       setReRecitePages(new Set());
       setShowReview(false);
+      holdForResend(false);
       onSaved?.(count);
     } catch (error) {
+      // (not confirmed: the lesson types this save used stay pinned, so pressing again sends the same save)
+      holdForResend(unconfirmedMessage(error) === "saveUnconfirmed");
+      if (unconfirmedMessage(error) === "saveUnconfirmed") {
+        // (the types sent win over any the page seeded meanwhile from its history)
+        setLessonTypeByPage((prev) => ({
+          ...prev,
+          ...Object.fromEntries(pages.map((page) => [page.pageNumber, page.type])),
+        }));
+      }
       toast({
         variant: "destructive",
         title: t("saveError"),
-        description: getApiErrorMessage(error, tErr),
+        // (no answer: saving again sends the same assessment, recorded once; unsettled: check first)
+        description: (() => {
+          const message = unconfirmedMessage(error);
+          return message ? tCommon(message) : getApiErrorMessage(error, tErr);
+        })(),
       });
+    } finally {
+      savingNow.current = false;
     }
   };
 
   const undoLastOnPage = () => {
+    if (savingNow.current || resendOnlyNow.current) return;
     setPendingMistakesByPage((prev) => {
       const cur = prev[currentPage] ?? [];
       if (cur.length === 0) return prev;
@@ -697,6 +757,7 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
   };
 
   const clearPageMistakes = () => {
+    if (savingNow.current || resendOnlyNow.current) return;
     setPendingMistakesByPage((prev) => {
       if (!(currentPage in prev)) return prev;
       const next = { ...prev };
@@ -827,12 +888,12 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
 
               {hasSavedAttempt &&
                 (isReReciting ? (
-                  <DropdownMenuItem onClick={cancelReRecite}>
+                  <DropdownMenuItem disabled={editsLocked} onClick={cancelReRecite}>
                     <X className="h-4 w-4 me-2" />
                     {t("cancelReRecite")}
                   </DropdownMenuItem>
                 ) : (
-                  <DropdownMenuItem onClick={startReRecite}>
+                  <DropdownMenuItem disabled={editsLocked} onClick={startReRecite}>
                     <RotateCcw className="h-4 w-4 me-2" />
                     {t("reRecitePage")}
                   </DropdownMenuItem>
@@ -843,6 +904,7 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
                 {t("lessonType")}
               </DropdownMenuLabel>
               <DropdownMenuItem
+                disabled={editsLocked}
                 onClick={() => chooseLessonType(RecitationType.REVIEW)}
               >
                 {currentLessonType === RecitationType.REVIEW && (
@@ -857,6 +919,7 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
                 </span>
               </DropdownMenuItem>
               <DropdownMenuItem
+                disabled={editsLocked}
                 onClick={() => chooseLessonType(RecitationType.NEW_LESSON)}
               >
                 {currentLessonType === RecitationType.NEW_LESSON && (
@@ -900,6 +963,7 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
             {t("lockedBanner")}
           </span>
           <button
+            disabled={editsLocked}
             onClick={startReRecite}
             className="flex items-center gap-1 rounded-lg bg-primary/10 text-primary px-2 py-1 font-bold hover:bg-primary/20 active:scale-95 transition-all shrink-0"
           >
@@ -946,7 +1010,7 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
         ) : pageData ? (
           <MushafPageRenderer
             page={pageData}
-            interactive={!pageLocked}
+            interactive={!pageLocked && !editsLocked}
             onWordPointerDown={handleWordPointerDown}
             selectedWords={selectedWords}
             highlightedWords={combinedHighlightMap}
@@ -964,12 +1028,14 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
         <QualityOverridePicker
           suggested={liveResult.suggestedQuality}
           override={qualityOverridesByPage[currentPage] ?? null}
-          onChange={(next) =>
+          disabled={editsLocked}
+          onChange={(next) => {
+            if (savingNow.current || resendOnlyNow.current) return;
             setQualityOverridesByPage((prev) => ({
               ...prev,
               [currentPage]: next,
-            }))
-          }
+            }));
+          }}
           className="flex-none mx-3 mb-1"
         />
       )}
@@ -1005,7 +1071,7 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
               <button
                 onClick={clearPageMistakes}
                 className="text-xs text-red-500 hover:text-red-700 flex items-center gap-1 px-2 py-1 rounded hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors disabled:opacity-40"
-                disabled={pendingForPage.length === 0}
+                disabled={pendingForPage.length === 0 || editsLocked}
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 {t("clearPage", { page: currentPage })}
@@ -1059,6 +1125,7 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
                         </span>
                       </div>
                       <button
+                        disabled={editsLocked}
                         onClick={() =>
                           setPendingMistakesByPage((prev) => {
                             const arr = prev[m._page] ?? [];
@@ -1096,7 +1163,7 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
           <>
             <button
               onClick={undoLastOnPage}
-              disabled={pendingForPage.length === 0}
+              disabled={pendingForPage.length === 0 || editsLocked}
               className="h-11 w-11 rounded-xl bg-muted flex items-center justify-center disabled:opacity-30 hover:bg-muted/70 transition-colors active:scale-95"
               title={t("undoLast")}
               aria-label={t("undoLast")}

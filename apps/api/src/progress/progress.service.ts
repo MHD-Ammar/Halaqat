@@ -158,12 +158,11 @@ export class ProgressService {
       );
       if (recitation.xpAwarded > 0) await awardXp(manager, student.id, recitation.xpAwarded);
       await refreshPageMemory(manager, student.id, student.mosqueId, [recitation.pageNumber]);
-      return recitation;
+      // (read with its relations in the same transaction, so nothing after the save can fail it)
+      return this.loadRecitation(recitation.id, mosqueId, manager);
     });
     await this.afterRecitationSaved(dto.studentId, mosqueId, dto.sessionId);
-
-    // Load full recitation with relations
-    return this.loadRecitation(saved.id, mosqueId);
+    return saved;
   }
 
   /**
@@ -342,8 +341,8 @@ export class ProgressService {
   }
 
   /** The recitation with its student, session and surah, for a caller already checked. */
-  private loadRecitation(id: string, mosqueId: string): Promise<Recitation> {
-    return findInMosqueOrFail(this.recitationRepository, id, mosqueId, "Recitation", {
+  private loadRecitation(id: string, mosqueId: string, manager: EntityManager = this.recitationRepository.manager): Promise<Recitation> {
+    return findInMosqueOrFail(manager.getRepository(Recitation), id, mosqueId, "Recitation", {
       student: true,
       session: true,
       surah: true,

@@ -104,6 +104,24 @@ red and never as a loss.
   stays waiting). A delete or switch says it isn't confirmed and reads the
   list. If a connection hangs, reloading the page is the way out. Only the re-
   read just before a save gives up (after 20 s).
+- A teacher's recitation, Mushaf assessment and reward go with a save key too:
+  pressed again unchanged within twenty minutes after no answer (even after a
+  reload, under the same account), the same save goes with the same key and is
+  recorded once; once answered, the next press is a new save (the same reward
+  given twice on purpose is two rewards). Pressed again past twenty minutes,
+  it isn't sent: the screen says to check the student's record first. The
+  screen says when a save wasn't confirmed (pressing again unchanged is safe)
+  or may have been made (check first); a doubtful undo is checked in the
+  points history. A press answered with the earlier save's answer says it was
+  already saved (nothing new recorded) and clears the recitation sheet, reward
+  entry or Mushaf marks as any save does, since they were that save. The
+  student's record is read again after every save, confirmed or not. Offline,
+  the press fails at once with a message. While a recitation or Mushaf
+  assessment is on its way, its pages wait still (no new marks, types or
+  picks) until it's answered; after a save that wasn't confirmed they wait
+  still until it's pressed again. Closing the student's sheet lets them go,
+  with any Mushaf marks not saved, as closing always has. A reward that wasn't confirmed can be
+  pressed again even when the week's budget reads used up.
 - Phone sheets (`Sheet side="bottom"`) for per-student actions in the circle;
   dialogs for forms on desktop.
 - One feature, one folder: `components/<feature>/` (for example `plans/`,

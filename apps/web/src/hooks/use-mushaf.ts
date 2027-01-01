@@ -19,6 +19,8 @@ import type {
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/lib/api";
+import { SEND_EVEN_OFFLINE } from "@/lib/form-requests";
+import { sendOnce } from "@/lib/form-save";
 import { fetchMushafPage, prefetchAdjacentPages } from "@/services/qurani.service";
 
 import { PLANS_KEY } from "./use-memorization-plan";
@@ -268,6 +270,9 @@ interface AssessMushafResponse {
   pageCount: number;
 }
 
+/** Plain text order, the same in every browser and language (unlike localeCompare) */
+const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
 /**
  * Record a full Mushaf assessment in one call: creates a recitation per page
  * (awarding points / XP / achievements) AND saves the linked word-level
@@ -278,18 +283,29 @@ export function useRecordMushafAssessment() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    // (offline, a press fails at once with a message, rather than waiting to go out later on its own)
+    ...SEND_EVEN_OFFLINE,
     mutationFn: async (dto: {
       studentId: string;
       sessionId: string;
       pages: AssessPagePayload[];
     }) => {
-      const response = await api.post<AssessMushafResponse>(
-        "/progress/recitations/assess",
-        dto,
-      );
-      return response.data;
+      // (in a fixed order, so the same assessment marked again in another order is the same save)
+      const body = {
+        ...dto,
+        pages: [...dto.pages]
+          .sort((a, b) => a.pageNumber - b.pageNumber)
+          .map((page) => ({
+            ...page,
+            mistakes: [...page.mistakes].sort(
+              (a, b) => byText(a.wordLocation, b.wordLocation) || byText(a.mistakeType, b.mistakeType) || a.wordPosition - b.wordPosition,
+            ),
+          })),
+      };
+      return sendOnce("assessment", body, (config) => api.post<AssessMushafResponse>("/progress/recitations/assess", body, config));
     },
-    onSuccess: (_, variables) => {
+    // Read again either way: an assessment that wasn't confirmed is checked in the student's record
+    onSettled: (_data, _error, variables) => {
       // Mistakes changed → refresh the highlight overlays.
       queryClient.invalidateQueries({
         queryKey: ["mushaf", "mistakes", variables.studentId],
@@ -304,6 +320,7 @@ export function useRecordMushafAssessment() {
       queryClient.invalidateQueries({
         queryKey: ["student", "profile", variables.studentId],
       });
+      queryClient.invalidateQueries({ queryKey: ["student", variables.studentId] });
       queryClient.invalidateQueries({ queryKey: ["session"] });
       queryClient.invalidateQueries({ queryKey: ["recitations"] });
     },

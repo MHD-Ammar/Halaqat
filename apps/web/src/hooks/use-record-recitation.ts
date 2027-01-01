@@ -10,6 +10,8 @@ import { RecitationType, RecitationQuality } from "@halaqat/types";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/lib/api";
+import { SEND_EVEN_OFFLINE } from "@/lib/form-requests";
+import { sendOnce } from "@/lib/form-save";
 
 import { PLANS_KEY } from "./use-memorization-plan";
 
@@ -47,6 +49,8 @@ export function useRecordRecitation() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    // (offline, a press fails at once with a message, rather than waiting to go out later on its own)
+    ...SEND_EVEN_OFFLINE,
     mutationFn: async (dto: BulkRecitationDto) => {
       // Guard against invalid IDs
       if (!dto.studentId || dto.studentId === "undefined")
@@ -54,17 +58,15 @@ export function useRecordRecitation() {
       if (!dto.sessionId || dto.sessionId === "undefined")
         throw new Error("Invalid sessionId");
 
-      const response = await api.post<BulkRecitationResponse>(
-        "/progress/recitations/bulk",
-        dto,
-      );
-      return response.data;
+      // (pressed again after no answer, the same recitation is recorded once)
+      return sendOnce("recitation", dto, (config) => api.post<BulkRecitationResponse>("/progress/recitations/bulk", dto, config));
     },
-    onSuccess: (_, variables) => {
-      // Invalidate student-related queries
+    // Read again either way: a save that wasn't confirmed is checked in the student's record
+    onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({
         queryKey: ["student", "profile", variables.studentId],
       });
+      queryClient.invalidateQueries({ queryKey: ["student", variables.studentId] });
       queryClient.invalidateQueries({ queryKey: ["session"] });
       queryClient.invalidateQueries({ queryKey: ["recitations"] });
       queryClient.invalidateQueries({ queryKey: [PLANS_KEY] });
