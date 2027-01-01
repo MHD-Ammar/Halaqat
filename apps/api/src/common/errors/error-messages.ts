@@ -1,6 +1,9 @@
 import { LEVEL_GIFT_MAX_XP, LEVEL_GIFT_MESSAGES, MILESTONE_FORM_MESSAGES, RECALL_AIM, REMINDER_MESSAGES, REWARD_FIELD_LIMITS as LIMITS, SAVE_KEY_MESSAGES, STORE_FORM_MESSAGES } from "@halaqat/types";
 
 import { ERROR_CODES, ErrorCode } from "./error-codes";
+import { MAX_CHALLENGE_DAYS } from "../../circle-challenge/challenge-rules";
+import { MAX_REST_DAYS } from "../../commitment/commitment-rules";
+
 
 
 /** Arabic message for each code, used when a message has no exact translation. */
@@ -42,8 +45,6 @@ export const KNOWN_MESSAGES_AR: Readonly<Record<string, string>> = {
   "Item not found": "الغرض غير موجود",
   "Rule not found": "القاعدة غير موجودة",
   "Mosque not found": "الجامع غير موجود",
-  "You have already submitted for today!": "سلّمت تحدي اليوم مسبقاً",
-  "This student already has today's challenge recorded": "تحدي اليوم مسجّل لهذا الطالب من قبل",
   "You do not have access to this circle": "ليس لديك صلاحية على هذه الحلقة",
   "You do not have permission to view this student": "ليس لديك صلاحية لعرض هذا الطالب",
   "You do not have permission to view or manage this session": "ليس لديك صلاحية على هذه الجلسة",
@@ -137,7 +138,7 @@ export const KNOWN_MESSAGES_AR: Readonly<Record<string, string>> = {
   "The data changed while saving, please try again": "تعذّر الحفظ لأن البيانات تغيّرت، حاول مرة أخرى",
   "The challenge's dates must be real dates": "تواريخ التحدي يجب أن تكون تواريخ صحيحة",
   "The challenge can't end before it starts": "لا يمكن أن ينتهي التحدي قبل أن يبدأ",
-  "A challenge can last up to 62 days": "يمكن أن يستمر التحدي 62 يوماً بالأكثر",
+  [`A challenge can last up to ${MAX_CHALLENGE_DAYS} days`]: `يمكن أن يستمر التحدي ${MAX_CHALLENGE_DAYS} يوماً بالأكثر`,
   "A challenge can't end in the past": "لا يمكن أن ينتهي التحدي في يوم مضى",
   "A challenge starts today or later": "يبدأ التحدي من اليوم أو بعده",
   "Pick at least one page you reviewed": "اختر صفحة واحدة على الأقل مما راجعت",
@@ -172,7 +173,7 @@ export const KNOWN_MESSAGES_AR: Readonly<Record<string, string>> = {
   "endDate must be a date like 2027-01-02": "اختر تاريخ نهاية التحدي",
   "Rest days must be real dates": "أيام الراحة يجب أن تكون تواريخ صحيحة",
   "The last rest day can't be before the first": "آخر يوم راحة لا يمكن أن يكون قبل أوله",
-  "Rest days can be up to 60 days at a time": "يمكن تحديد 60 يوم راحة بالأكثر في المرة الواحدة",
+  [`Rest days can be up to ${MAX_REST_DAYS} days at a time`]: `يمكن تحديد ${MAX_REST_DAYS} يوم راحة بالأكثر في المرة الواحدة`,
   "Rest days start this week or later": "تبدأ أيام الراحة من هذا الأسبوع أو بعده",
   "Rest days can be set up to a year ahead": "يمكن تحديد أيام الراحة قبل سنة بالأكثر",
   "Rest days not found": "أيام الراحة غير موجودة",

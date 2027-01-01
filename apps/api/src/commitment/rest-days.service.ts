@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from "@nestjs/comm
 import { InjectRepository } from "@nestjs/typeorm";
 import { MoreThanOrEqual, Repository } from "typeorm";
 
+import { MAX_REST_DAYS } from "./commitment-rules";
 import { CreateRestDaysDto } from "./dto/create-rest-days.dto";
 import { CircleRestDay } from "./entities/circle-rest-day.entity";
 import { Circle } from "../circles/entities/circle.entity";
@@ -9,8 +10,7 @@ import { addDays, daysBetween, isRealDay, mosqueToday, weekStartOf } from "../co
 import { findInMosqueOrFail } from "../common/utils/tenant-scope";
 import { assertCallerOwnsCircle, SessionCaller } from "../sessions/session-access";
 
-/** The longest run of rest days at a time */
-export const MAX_REST_DAYS = 60;
+
 
 /**
  * Rest days the teacher declares for a circle. A teacher works only on the

@@ -22,6 +22,9 @@ export const ATTENDED_SQL = ATTENDED.map((status) => `'${status}'`).join(", ");
 /** Days back to learn which weekdays a circle meets */
 export const CIRCLE_DAYS_LOOKBACK = 28;
 
+/** The longest run of rest days a teacher can mark at a time */
+export const MAX_REST_DAYS = 60;
+
 /** A rest day range the teacher declared for the circle (both ends included) */
 export interface RestRange {
   startDate: string;
