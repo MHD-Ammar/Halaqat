@@ -7,36 +7,16 @@
  * Teachers can create, edit, and delete quests that only their students see.
  */
 
-import { QuestCategory, QuestFrequency } from "@halaqat/types";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
-import * as z from "zod";
 
 import { CircleSwitcher } from "@/components/circle-switcher";
+import { QuestFormDialog, type QuestFormValues } from "@/components/quests/quest-form-dialog";
 import { DataTable } from "@/components/shared/data-table";
-import { GenericDialog } from "@/components/shared/generic-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { useSelectedCircle } from "@/hooks/use-selected-circle";
 import {
   useTeacherQuests,
@@ -47,16 +27,6 @@ import {
 } from "@/hooks/use-teacher-quests";
 import { useToast } from "@/hooks/use-toast";
 
-const questSchema = z.object({
-  title: z.string().min(2, "required"),
-  description: z.string().optional().nullable(),
-  category: z.nativeEnum(QuestCategory),
-  frequency: z.nativeEnum(QuestFrequency),
-  xpReward: z.number().min(0, "minZero"),
-  icon: z.string().min(1, "required"),
-});
-
-type QuestFormValues = z.infer<typeof questSchema>;
 
 export default function CircleQuestsPage() {
   const t = useTranslations("CircleQuests");
@@ -80,51 +50,26 @@ export default function CircleQuestsPage() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [questToDelete, setQuestToDelete] = useState<string | null>(null);
 
-  const form = useForm<QuestFormValues>({
-    resolver: zodResolver(questSchema),
-    defaultValues: {
-      title: "",
-      description: "",
-      category: QuestCategory.GENERAL,
-      frequency: QuestFrequency.DAILY,
-      xpReward: 10,
-      icon: "⭐",
-    },
-  });
-
   const handleOpenCreate = () => {
     setEditingQuest(null);
-    form.reset({
-      title: "",
-      description: "",
-      category: QuestCategory.GENERAL,
-      frequency: QuestFrequency.DAILY,
-      xpReward: 10,
-      icon: "⭐",
-    });
     setIsDialogOpen(true);
   };
 
   const handleOpenEdit = (quest: TeacherQuest) => {
     setEditingQuest(quest);
-    form.reset({
-      title: quest.title,
-      description: quest.description,
-      category: quest.category,
-      frequency: quest.frequency,
-      xpReward: quest.xpReward,
-      icon: quest.icon,
-    });
     setIsDialogOpen(true);
   };
 
   const onSubmit = async (values: QuestFormValues) => {
     try {
+      // (a teacher's quest has no target or on/off switch)
+      const { title, description, category, frequency, xpReward, icon } = values;
+      const dto = { title, description, category, frequency, xpReward, icon };
       if (editingQuest) {
-        await updateQuest.mutateAsync({ id: editingQuest.id, dto: values });
+        await updateQuest.mutateAsync({ id: editingQuest.id, dto });
         toast({ title: t("toast.updated") });
       } else {
-        await createQuest.mutateAsync({ ...values, circleId });
+        await createQuest.mutateAsync({ ...dto, circleId });
         toast({ title: t("toast.created") });
       }
       setIsDialogOpen(false);
@@ -219,163 +164,15 @@ export default function CircleQuestsPage() {
         }}
       />
 
-      <GenericDialog
+      <QuestFormDialog
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
-        title={editingQuest ? t("editTitle") : t("createTitle")}
-      >
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <FormField
-              control={form.control}
-              name="title"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("form.title")}</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder={t("form.titlePlaceholder")}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="description"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("form.description")}</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder={t("form.descPlaceholder")}
-                      {...field}
-                      value={field.value || ""}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <div className="grid grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="category"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("form.category")}</FormLabel>
-                    <Select
-                      onValueChange={field.onChange}
-                      defaultValue={field.value}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue
-                            placeholder={t("form.selectCategory")}
-                          />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {Object.values(QuestCategory).map((c) => (
-                          <SelectItem key={c} value={c}>
-                            {tCategory(c)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="frequency"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("form.frequency")}</FormLabel>
-                    <Select
-                      onValueChange={field.onChange}
-                      defaultValue={field.value}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue
-                            placeholder={t("form.selectFrequency")}
-                          />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {Object.values(QuestFrequency).map((f) => (
-                          <SelectItem key={f} value={f}>
-                            {tFrequency(f)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="xpReward"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("form.xpReward")}</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="number"
-                        {...field}
-                        onChange={(e) =>
-                          field.onChange(
-                            e.target.value ? Number(e.target.value) : 0,
-                          )
-                        }
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="icon"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("form.icon")}</FormLabel>
-                    <FormControl>
-                      <Input placeholder="⭐" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-
-            <div className="flex justify-end gap-2 pt-4">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setIsDialogOpen(false)}
-              >
-                {t("form.cancel")}
-              </Button>
-              <Button
-                type="submit"
-                disabled={createQuest.isPending || updateQuest.isPending}
-              >
-                {editingQuest ? t("form.save") : t("form.create")}
-              </Button>
-            </div>
-          </form>
-        </Form>
-      </GenericDialog>
+        quest={editingQuest}
+        onSave={onSubmit}
+        saving={createQuest.isPending || updateQuest.isPending}
+        namespace="CircleQuests"
+        full={false}
+      />
 
       <ConfirmationDialog
         open={deleteDialogOpen}

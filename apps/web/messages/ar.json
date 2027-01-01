@@ -169,7 +169,8 @@
         "status": "الحالة",
         "active": "نشط",
         "inactive": "غير نشط",
-        "actions": "الإجراءات"
+        "actions": "الإجراءات",
+        "targetLine": "الهدف: {target} {unit}"
       },
       "delete": {
         "title": "حذف المهمة",

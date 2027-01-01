@@ -169,7 +169,8 @@
         "status": "Status",
         "active": "Active",
         "inactive": "Inactive",
-        "actions": "Actions"
+        "actions": "Actions",
+        "targetLine": "Target: {target} {unit}"
       },
       "delete": {
         "title": "Delete Quest",
