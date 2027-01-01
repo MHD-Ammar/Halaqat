@@ -292,6 +292,40 @@ test.describe("teacher on a phone", () => {
     expect(problems).toEqual([]);
   });
 
+  test("opens the circle's page from the phone's copy when the connection drops", async ({ page, context }) => {
+    await staffLogin(page, "teacher@halaqat.test");
+    await page.goto("/ar/my-circle");
+    const worker = await page.evaluate(() =>
+      Promise.race([
+        navigator.serviceWorker.ready.then((ready) => ready.active?.scriptURL ?? ""),
+        new Promise<string>((resolve) => setTimeout(() => resolve(""), 10_000)),
+      ]),
+    );
+    // (only a built app keeps pages: the check is for `pnpm build && pnpm start`, as in CI)
+    test.skip(!worker.includes("build="), "the web app runs in development, where nothing is kept");
+    // (the first visit came before the service worker: this one is kept, and the copy says when)
+    const reloadedAt = Date.now();
+    await page.reload();
+    const keptAt = () =>
+      page.evaluate(async () => {
+        const name = (await caches.keys()).find((n) => n.startsWith("halaqat-pages-"));
+        const kept = name ? await (await caches.open(name)).match(`${location.origin}/ar/my-circle`) : undefined;
+        return Number(kept?.headers.get("x-halaqat-kept-at") ?? 0);
+      });
+    await expect.poll(keptAt).toBeGreaterThanOrEqual(reloadedAt);
+    await context.setOffline(true);
+    try {
+      // (with nothing kept, the browser's own "no connection" page would make this reload fail)
+      const reloaded = await page.reload();
+      // (the copy kept since this visit opened, not the network's answer)
+      expect(Number(reloaded?.headers()["x-halaqat-kept-at"] ?? 0)).toBeGreaterThanOrEqual(reloadedAt);
+      await expect(page).toHaveURL(/\/ar\/my-circle/);
+      await shot(page, "53-teacher-page-without-connection");
+    } finally {
+      await context.setOffline(false);
+    }
+  });
+
   test("can take attendance by scanning the students' cards", async ({ page }) => {
     const problems = watchForErrors(page);
     await staffLogin(page, "teacher@halaqat.test");

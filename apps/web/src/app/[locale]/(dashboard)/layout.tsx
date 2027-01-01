@@ -20,6 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth, useMyCircles } from "@/hooks";
 import { useRouter } from "@/i18n/routing";
 import { TOKEN_COOKIE_NAME } from "@/lib/api";
+import { forgetKeptPages } from "@/lib/pwa";
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -32,6 +33,8 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
     if (!token) {
       // No token, redirect to login
+      // (the sign-in ended: screens kept on this phone go with it)
+      void forgetKeptPages();
       router.replace("/login");
     } else {
       setHasToken(true);

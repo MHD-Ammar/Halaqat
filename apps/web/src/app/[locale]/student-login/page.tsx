@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "@/i18n/routing";
 import { TOKEN_COOKIE_NAME } from "@/lib/api";
+import { forgetKeptPages } from "@/lib/pwa";
 import { authService } from "@/services/auth.service";
 
 export default function StudentLoginPage() {
@@ -60,6 +61,8 @@ export default function StudentLoginPage() {
     try {
       const response = await authService.studentLogin(data);
 
+      // (screens an earlier person on this phone kept go, whoever signs in now)
+      void forgetKeptPages();
       Cookies.set(TOKEN_COOKIE_NAME, response.accessToken, {
         expires: 7,
         secure: window.location.protocol === "https:",

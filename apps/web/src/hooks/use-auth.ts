@@ -13,6 +13,7 @@ import { useCallback } from "react";
 
 import { TOKEN_COOKIE_NAME } from "@/lib/api";
 import { signOutPushHere } from "@/lib/push";
+import { forgetKeptPages } from "@/lib/pwa";
 
 import { useUserProfile } from "./use-user-profile";
 
@@ -47,6 +48,7 @@ export function useAuth() {
     const isStudentUser = profile?.role === "STUDENT";
     // A student's phone stops getting their reminders (the token is kept for that one request)
     if (isStudentUser) void signOutPushHere(Cookies.get(TOKEN_COOKIE_NAME));
+    void forgetKeptPages();
 
     // Remove the auth token cookie
     Cookies.remove(TOKEN_COOKIE_NAME);

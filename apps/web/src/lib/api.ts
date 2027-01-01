@@ -7,6 +7,8 @@
 import axios from "axios";
 import Cookies from "js-cookie";
 
+import { forgetKeptPages } from "./pwa";
+
 // Create axios instance
 export const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api",
@@ -59,8 +61,9 @@ api.interceptors.response.use(
 
     // Handle 401 Unauthorized - token expired or invalid
     if (error.response?.status === 401) {
-      // Remove invalid token
+      // Remove invalid token, and the screens kept on this phone with it
       Cookies.remove(TOKEN_COOKIE_NAME);
+      void forgetKeptPages();
 
       // Redirect to login if we're in the browser
       if (typeof window !== "undefined") {

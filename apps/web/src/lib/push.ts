@@ -5,7 +5,7 @@
  */
 
 import { api, publicApi } from "@/lib/api";
-import { isAppleMobile, isInstalled } from "@/lib/pwa";
+import { isAppleMobile, isInstalled, registerServiceWorker } from "@/lib/pwa";
 
 /** What this browser can do about notifications now */
 export type PushSupport = "unsupported" | "needsInstall" | "denied" | "ready";
@@ -40,7 +40,8 @@ export async function askForNotifications(): Promise<boolean> {
  * whether this phone's subscription is new.
  */
 export async function turnOnPush(publicKey: string, locale: string): Promise<{ made: boolean }> {
-  const registration = await navigator.serviceWorker.register("/sw.js");
+  // (the worker the app registered, of the build that's live; a page left open from an earlier build mustn't bring its own back)
+  const registration = (await navigator.serviceWorker.getRegistration()) ?? (await registerServiceWorker());
   await navigator.serviceWorker.ready;
   const key = keyBytes(publicKey);
   let subscription = await registration.pushManager.getSubscription();

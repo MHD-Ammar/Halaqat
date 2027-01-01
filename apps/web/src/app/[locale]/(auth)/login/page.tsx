@@ -27,6 +27,7 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter, Link } from "@/i18n/routing";
 import { TOKEN_COOKIE_NAME } from "@/lib/api";
+import { forgetKeptPages } from "@/lib/pwa";
 import { homePathForRole } from "@/lib/role-home";
 import { tokenClaims } from "@/lib/token-claims";
 import { authService } from "@/services/auth.service";
@@ -64,6 +65,8 @@ export default function LoginPage() {
       const response = await authService.login(data);
 
       // Store token in cookie (7 days expiry)
+      // (screens an earlier person on this phone kept go, whoever signs in now)
+      void forgetKeptPages();
       Cookies.set(TOKEN_COOKIE_NAME, response.accessToken, {
         expires: 7,
         secure: window.location.protocol === "https:", // Only secure if actually using HTTPS TODO: Change to true after add ssl

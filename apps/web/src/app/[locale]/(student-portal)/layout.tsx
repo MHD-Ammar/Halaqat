@@ -24,6 +24,7 @@ import { useUserProfile } from "@/hooks/use-user-profile";
 import { Link, useRouter } from "@/i18n/routing";
 import { TOKEN_COOKIE_NAME } from "@/lib/api";
 import { signOutPushHere } from "@/lib/push";
+import { forgetKeptPages } from "@/lib/pwa";
 
 import { StudentBottomNav } from "./_components/StudentBottomNav";
 import { GiftCelebrationProvider } from "./student-portal/_components/gift-celebration";
@@ -62,6 +63,8 @@ export default function StudentPortalLayout({
   useEffect(() => {
     const token = Cookies.get(TOKEN_COOKIE_NAME);
     if (!token) {
+      // (the sign-in ended: screens kept on this phone go with it)
+      void forgetKeptPages();
       router.replace("/student-login");
       return;
     }
@@ -78,6 +81,7 @@ export default function StudentPortalLayout({
   const handleLogout = useCallback(() => {
     // The phone stops getting this student's reminders (the token is kept for that one request)
     void signOutPushHere(Cookies.get(TOKEN_COOKIE_NAME));
+    void forgetKeptPages();
     Cookies.remove(TOKEN_COOKIE_NAME);
     queryClient.clear();
     router.push("/student-login");

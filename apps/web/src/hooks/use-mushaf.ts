@@ -4,7 +4,7 @@
  * useMushaf Hooks
  *
  * React Query hooks for:
- * 1. Fetching Mushaf pages from QuraniHub (with localStorage cache)
+ * 1. Fetching Mushaf pages from QuraniHub (kept in the browser's cache)
  * 2. Reading/writing student Mushaf state from our backend
  * 3. Reading/writing recitation mistakes from our backend
  */
@@ -29,7 +29,7 @@ import { PLANS_KEY } from "./use-memorization-plan";
 
 /**
  * Fetch a single Mushaf page with word-level data.
- * Uses QuraniHub API with localStorage cache for offline PWA support.
+ * Uses QuraniHub API; pages are kept in the browser's cache (ADR 0005).
  *
  * @param pageNumber - Page number (1-604)
  */

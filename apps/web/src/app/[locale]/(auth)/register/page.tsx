@@ -26,6 +26,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { Link, useRouter } from "@/i18n/routing"; // Use locale-aware Link and router
+import { TOKEN_COOKIE_NAME } from "@/lib/api";
+import { forgetKeptPages } from "@/lib/pwa";
 import { authService } from "@/services/auth.service";
 
 export default function RegisterPage() {
@@ -73,9 +75,11 @@ export default function RegisterPage() {
       const { accessToken, user } = await authService.register(data);
 
       // Save the token for immediate authentication
-      Cookies.set("token", accessToken, {
+      // (screens an earlier person on this phone kept go, whoever signs in now)
+      void forgetKeptPages();
+      Cookies.set(TOKEN_COOKIE_NAME, accessToken, {
         expires: 7, // 7 days
-        secure: process.env.NODE_ENV === "production",
+        secure: window.location.protocol === "https:",
         sameSite: "lax",
       });
 

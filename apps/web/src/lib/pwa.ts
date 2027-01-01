@@ -10,6 +10,42 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
+/**
+ * Registers the service worker: the reminder's pushes, and in a built app the
+ * app's own files kept for a weak connection, apart for each build (ADR 0005;
+ * in development it keeps nothing, so a change shows at once). The same
+ * address for the whole build, so registering again changes nothing; a new
+ * build's address starts a new worker, which drops the earlier build's copies.
+ */
+export function registerServiceWorker(): Promise<ServiceWorkerRegistration> {
+  const build = process.env.NEXT_PUBLIC_BUILD_ID;
+  return navigator.serviceWorker.register(
+    process.env.NODE_ENV === "production" && build ? `/sw.js?build=${encodeURIComponent(build)}` : "/sw.js",
+  );
+}
+
+/**
+ * Drops the pages this phone kept (on signing out, so the next person on a
+ * shared phone doesn't open the last one's screens without a connection).
+ */
+export async function forgetKeptPages(): Promise<void> {
+  try {
+    if (typeof window === "undefined" || !("caches" in window)) return;
+    // (the worker drops them in its own line, so a copy it was keeping at that moment isn't kept;
+    // with no worker in charge of this page, the page drops them itself)
+    // (told at once when it's in charge: a sign-out that leaves the page right after doesn't wait)
+    const worker = navigator.serviceWorker?.controller ?? (await navigator.serviceWorker?.getRegistration())?.active;
+    if (worker) {
+      worker.postMessage({ type: "forget" });
+      return;
+    }
+    const names = await caches.keys();
+    await Promise.all(names.filter((name) => name.startsWith("halaqat-pages-")).map((name) => caches.delete(name)));
+  } catch {
+    // (a browser that refuses: nothing was kept there)
+  }
+}
+
 /** Where the small script in the page head keeps an offer that came before React loaded */
 const EARLY_OFFER = "__halaqatInstallOffer";
 

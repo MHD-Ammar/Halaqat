@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 
 import { ar, DEMO_STUDENT_ID, shot, staffLogin, watchForErrors } from "./helpers";
+import { MUSHAF_CACHE } from "../src/services/qurani.service";
+
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
@@ -23,6 +25,8 @@ test("an examiner asks on the weakest pages, marks a mistake on the mushaf, and 
   await word.click();
   await expect(page.locator("[data-mistake-type]").first()).toBeVisible();
   await shot(page, "61-exam-mark-mushaf");
+  // The page shown is kept in the browser's cache, so the Mushaf opens again on a weak connection (ADR 0005)
+  expect(await page.evaluate(async (name) => ((await caches.has(name)) ? (await (await caches.open(name)).keys()).length : 0), MUSHAF_CACHE)).toBeGreaterThan(0);
   await page.getByRole("button", { name: ar.ExamLab.doneMarking }).click();
 
   await page.getByRole("button", { name: ar.ExamLab.send }).click();
