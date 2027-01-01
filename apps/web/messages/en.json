@@ -118,7 +118,8 @@
     "gamification": "Gamification Hub",
     "circleQuests": "Circle Quests",
     "mosqueRequests": "Mosque requests",
-    "more": "More"
+    "more": "More",
+    "moreDesc": "The other pages"
   },
   "GamificationHub": {
     "title": "Gamification Hub",

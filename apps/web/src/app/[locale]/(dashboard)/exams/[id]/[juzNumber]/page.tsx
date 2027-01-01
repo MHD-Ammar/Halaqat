@@ -50,17 +50,20 @@ export default function JuzHistoryPage({ params }: { params: Promise<{ id: strin
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-        <StatsCard title={t("totalAttempts")} value={exams.length} icon={Clock} isLoading={isLoading} />
-        <StatsCard
-          title={t("timesPassed")}
-          value={passedCount}
-          icon={CheckCircle2}
-          iconColor="text-success"
-          isLoading={isLoading}
-        />
-        <StatsCard title={t("bestScore")} value={`${Math.round(bestScore)}%`} icon={Trophy} isLoading={isLoading} />
-      </div>
+      {/* (no figures when the attempts failed to load: zeros would read as "never passed") */}
+      {!(isError && !data) && (
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+          <StatsCard title={t("totalAttempts")} value={exams.length} icon={Clock} isLoading={isLoading} />
+          <StatsCard
+            title={t("timesPassed")}
+            value={passedCount}
+            icon={CheckCircle2}
+            iconColor="text-success"
+            isLoading={isLoading}
+          />
+          <StatsCard title={t("bestScore")} value={`${Math.round(bestScore)}%`} icon={Trophy} isLoading={isLoading} />
+        </div>
+      )}
 
       <Card>
         <CardHeader>

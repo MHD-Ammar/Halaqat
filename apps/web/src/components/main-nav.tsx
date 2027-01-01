@@ -13,7 +13,7 @@
 import { LogOut, MoreHorizontal, User, type LucideIcon } from "lucide-react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { Button } from "@/components/ui/button";
@@ -25,7 +25,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getNavItemsForRole } from "@/config/nav";
 import { useAuth } from "@/hooks";
@@ -74,6 +74,8 @@ export function MainNav() {
   const barItems = navItems.length > BAR_PLACES ? navItems.slice(0, BAR_PLACES - 1) : navItems;
   const moreItems = navItems.slice(barItems.length);
   const [moreOpen, setMoreOpen] = useState(false);
+  // A page change by any way (the phone's Back button, a redirect) closes the sheet too
+  useEffect(() => setMoreOpen(false), [pathname]);
 
   // Check if a nav item is active, accounting for sibling sub-routes
   // e.g. /my-circle should NOT be active when /my-circle/quests is open
@@ -259,6 +261,7 @@ export function MainNav() {
               <SheetContent side="bottom" className="rounded-t-2xl pb-safe">
                 <SheetHeader>
                   <SheetTitle>{t("more")}</SheetTitle>
+                  <SheetDescription>{t("moreDesc")}</SheetDescription>
                 </SheetHeader>
                 <div className="mt-4 grid gap-1">
                   {moreItems.map((item) => {

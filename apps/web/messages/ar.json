@@ -118,7 +118,8 @@
     "gamification": "مركز التحفيز",
     "circleQuests": "مهام الحلقة",
     "mosqueRequests": "طلبات الجوامع",
-    "more": "المزيد"
+    "more": "المزيد",
+    "moreDesc": "باقي الصفحات"
   },
   "GamificationHub": {
     "title": "مركز التحفيز",

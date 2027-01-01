@@ -63,6 +63,8 @@ export function AttendanceBadge({ status, className }: { status?: AttendanceStat
   const t = useTranslations("MyCircle");
   if (!status) return <span className="text-muted-foreground">-</span>;
   const look = ATTENDANCE_LOOK[status];
+  // (a status this page doesn't know yet shows as plain text rather than breaking the page)
+  if (!look) return <Badge variant="outline" className={cn("px-2 py-0.5 text-xs font-normal", className)}>{status}</Badge>;
   const Icon = look.icon;
   return (
     <Badge variant="outline" className={cn("gap-1 px-2 py-0.5 text-xs font-normal", look.soft, className)}>

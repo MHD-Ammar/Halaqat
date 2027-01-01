@@ -99,9 +99,6 @@ export function useStudents(params?: StudentQueryParams) {
   });
 }
 
-/**
- * Fetch students by circle
- */
 /** One student (GET /students/:id): staff who may read them */
 export function useStudent(studentId: string | undefined) {
   return useQuery({
@@ -111,6 +108,9 @@ export function useStudent(studentId: string | undefined) {
   });
 }
 
+/**
+ * Fetch students by circle
+ */
 export function useStudentsByCircle(circleId: string | undefined) {
   return useQuery({
     queryKey: ["students", "by-circle", circleId],

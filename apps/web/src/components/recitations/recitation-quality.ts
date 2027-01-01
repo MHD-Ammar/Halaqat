@@ -26,7 +26,8 @@ export const QUALITY_LOOK: Record<RecitationQuality, QualityLook> = {
     ring: "ring-success",
   },
   [RecitationQuality.VERY_GOOD]: {
-    solid: "border-success/75 bg-success/75 text-success-foreground hover:bg-success/65",
+    // (the same fill as "excellent": a lighter green would not keep its white text readable)
+    solid: "border-success bg-success text-success-foreground hover:bg-success/90",
     tint: "border-success/25 bg-success/10 text-foreground",
     text: "text-success",
     ring: "ring-success/75",
