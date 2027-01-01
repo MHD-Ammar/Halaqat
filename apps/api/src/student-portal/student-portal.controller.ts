@@ -30,6 +30,7 @@ import {
 } from "@nestjs/swagger";
 
 import { StudentPortalService } from "./student-portal.service";
+import { StudentQuestsService } from "./student-quests.service";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
@@ -55,6 +56,7 @@ import { SeasonsService } from "../seasons/seasons.service";
 export class StudentPortalController {
   constructor(
     private readonly studentPortalService: StudentPortalService,
+    private readonly studentQuestsService: StudentQuestsService,
     private readonly storeService: StoreService,
     private readonly notificationService: NotificationService,
     private readonly plansService: PlansService,
@@ -82,7 +84,7 @@ export class StudentPortalController {
   @ApiResponse({ status: 401, description: "Unauthorized" })
   @ApiResponse({ status: 403, description: "Forbidden - STUDENT role required" })
   async getQuests(@CurrentUser() user: { id: string; studentId: string }) {
-    return this.studentPortalService.getQuests(user.studentId);
+    return this.studentQuestsService.getQuests(user.studentId);
   }
 
   /**
@@ -105,7 +107,7 @@ export class StudentPortalController {
     @CurrentUser() user: { id: string; studentId: string },
     @Param("questId") questId: string,
   ) {
-    return this.studentPortalService.completeQuest(user.studentId, questId);
+    return this.studentQuestsService.completeQuest(user.studentId, questId);
   }
 
   /**
@@ -127,7 +129,7 @@ export class StudentPortalController {
     @Param("questId") questId: string,
     @Body() body: { amount?: number },
   ) {
-    return this.studentPortalService.logQuestProgress(user.studentId, questId, body.amount);
+    return this.studentQuestsService.logQuestProgress(user.studentId, questId, body.amount);
   }
 
   /**

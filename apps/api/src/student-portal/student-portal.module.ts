@@ -11,6 +11,7 @@ import { TypeOrmModule } from "@nestjs/typeorm";
 import { LeaderboardController } from "./leaderboard.controller";
 import { StudentPortalController } from "./student-portal.controller";
 import { StudentPortalService } from "./student-portal.service";
+import { StudentQuestsService } from "./student-quests.service";
 import { CircleChallengeModule } from "../circle-challenge/circle-challenge.module";
 import { CommitmentModule } from "../commitment/commitment.module";
 import { Achievement } from "../gamification/entities/achievement.entity";
@@ -50,7 +51,7 @@ import { Student } from "../students/entities/student.entity";
     RemindersModule,
   ],
   controllers: [StudentPortalController, LeaderboardController],
-  providers: [StudentPortalService],
+  providers: [StudentPortalService, StudentQuestsService],
   exports: [StudentPortalService],
 })
 export class StudentPortalModule {}
