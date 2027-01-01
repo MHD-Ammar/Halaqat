@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { API, apiToken, ar, DEMO_STUDENT_ID, en, shot, watchForErrors } from "./helpers";
+import { API, apiToken, ar, DEMO_STUDENT_ID, en, shot, studentLogin, watchForErrors } from "./helpers";
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
@@ -145,5 +145,35 @@ test("a student signs in and sees their next lesson and review at home", async (
     await expect(page.getByRole("dialog").getByText(ar.StudentPortal.congratulations)).toBeVisible();
     await shot(page, "42c-student-level-gift-claimed");
   }
+  expect(problems).toEqual([]);
+});
+
+test("a student buys from the store: the balance goes down and the level stays", async ({ page, request }) => {
+  const problems = watchForErrors(page);
+  await studentLogin(page, request);
+  const token = (await page.context().cookies()).find((cookie) => cookie.name === "token")?.value;
+  const dashboard = async () =>
+    (await request.get(`${API}/student-portal/dashboard`, { headers: { authorization: `Bearer ${token}` } })).json();
+  const before = await dashboard();
+
+  await page.goto("/ar/student-portal/store");
+  for (let i = 0; i < 3 && (await page.getByRole("dialog").first().isVisible()); i++) await page.keyboard.press("Escape");
+  await expect(page.getByText(ar.Store.xpBalance.replace("{xp}", String(before.totalXp)))).toBeVisible();
+  // "XP boost" costs 400 and has no limit per student
+  const card = page.locator("div.rounded-2xl", { has: page.getByRole("heading", { name: "تعزيز النقاط" }) }).last();
+  await card.getByRole("button", { name: ar.Store.buyNow }).click();
+  const confirm = page.getByRole("alertdialog");
+  await expect(confirm.getByText(ar.Store.confirmPurchase)).toBeVisible();
+  await shot(page, "47b-student-store-confirm");
+  await confirm.getByRole("button", { name: ar.Store.confirm }).click();
+  await expect(page.getByText(ar.Store.purchaseSuccess).first()).toBeVisible();
+  await expect(page.getByText(ar.Store.xpBalance.replace("{xp}", String(before.totalXp - 400)))).toBeVisible();
+  await shot(page, "47c-student-store-bought");
+
+  // The store spends the balance only: what was earned, and the level, stay
+  const after = await dashboard();
+  expect(after.totalXp).toBe(before.totalXp - 400);
+  expect(after.earnedXp).toBe(before.earnedXp);
+  expect(after.currentLevel).toBe(before.currentLevel);
   expect(problems).toEqual([]);
 });

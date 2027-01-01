@@ -44,3 +44,17 @@ export async function apiToken(request: APIRequestContext, email: string): Promi
   const body = await response.json();
   return body.accessToken ?? body.access_token ?? body.token;
 }
+
+/** Sign in as the demo student through the student login page (fresh credentials from the admin) */
+export async function studentLogin(page: Page, request: APIRequestContext): Promise<void> {
+  const token = await apiToken(request, "admin@halaqat.test");
+  const credentials = await (
+    await request.post(`${API}/students/${DEMO_STUDENT_ID}/generate-credentials`, {
+      headers: { authorization: `Bearer ${token}` },
+    })
+  ).json();
+  await page.goto(`/ar/student-login?u=${encodeURIComponent(credentials.username)}`);
+  await page.locator("#password").fill(credentials.password);
+  await page.locator('button[type="submit"]').click();
+  await page.waitForURL(/student-portal/);
+}

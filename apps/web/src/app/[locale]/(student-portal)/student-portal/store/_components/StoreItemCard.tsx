@@ -81,7 +81,7 @@ export function StoreItemCard({ item, onPurchase, isPurchasing }: StoreItemCardP
             {t("Store.buyNow")}
           </Button>
         ) : (
-          <div className="flex items-center text-xs font-semibold text-destructive px-2 py-1 bg-destructive/10 rounded-md">
+          <div className="flex items-center text-xs font-semibold text-muted-foreground px-2 py-1 bg-muted rounded-md">
             <Lock className="w-3 h-3 me-1" />
             {statusText}
           </div>

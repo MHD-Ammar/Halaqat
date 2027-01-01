@@ -267,6 +267,26 @@ test.describe("teacher on a phone", () => {
     expect(problems).toEqual([]);
   });
 
+  test("rewards a student from the sheet and takes it back with undo", async ({ page }) => {
+    const problems = watchForErrors(page);
+    await staffLogin(page, "teacher@halaqat.test");
+    await page.goto("/ar/my-circle");
+    const start = page.getByRole("button", { name: ar.DailySession.startAction });
+    if (await start.isVisible().catch(() => false)) await start.click();
+    await page.getByText(`${ar.Plan.lesson}:`).first().click();
+    const sheet = page.getByRole("dialog");
+    await sheet.getByRole("tab", { name: ar.StudentAction.rewardsTab.title }).click();
+    // A reward with a set number of points (not a custom amount, not a deduction)
+    const reward = sheet.getByRole("button", { name: /\+\d+/ }).first();
+    await expect(reward).toBeVisible();
+    await shot(page, "24b-teacher-rewards");
+    await reward.click();
+    await expect(page.getByText(ar.StudentAction.rewardsTab.awarded).first()).toBeVisible();
+    await page.getByRole("button", { name: ar.Common.undo }).first().click();
+    await expect(page.getByText(ar.StudentAction.rewardsTab.undoSuccess).first()).toBeVisible();
+    expect(problems).toEqual([]);
+  });
+
   test("after saving the absences, asks whether everyone else came", async ({ page }) => {
     const problems = watchForErrors(page);
     await staffLogin(page, "teacher@halaqat.test");

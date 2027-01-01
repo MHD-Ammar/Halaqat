@@ -1183,7 +1183,7 @@
     },
     "insufficientBalance": "رصيد غير كافٍ",
     "requiresLevel": "يتطلب المستوى {level}",
-    "buyNow": "اشتري الآن",
+    "buyNow": "اشترِ الآن",
     "confirmPurchase": "تأكيد الشراء",
     "confirmPurchaseDesc": "هل تود شراء {item} مقابل {xp} نقطة خبرة؟",
     "limitReached": "تم الحد الأقصى",

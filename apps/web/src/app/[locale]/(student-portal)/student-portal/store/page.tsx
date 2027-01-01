@@ -115,7 +115,7 @@ export default function StudentStorePage() {
         </div>
 
         {/* Tabs and Grid */}
-        <Tabs defaultValue="all" className="w-full" dir="rtl">
+        <Tabs defaultValue="all" className="w-full" dir={locale === "ar" ? "rtl" : "ltr"}>
           <TabsList className="grid w-full grid-cols-3 sm:flex sm:overflow-x-auto h-auto sm:h-12 rounded-2xl bg-muted/50 p-1 mb-6 sm:no-scrollbar justify-start sm:justify-center gap-1">
             {categories.map((cat) => (
               <TabsTrigger 
