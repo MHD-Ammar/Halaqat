@@ -139,14 +139,15 @@ export function useCreateStudent() {
 /**
  * DTO for updating a student
  */
+/** A change to a student; null clears a detail */
 export interface UpdateStudentDto {
   name?: string;
-  phone?: string;
-  dob?: string;
-  address?: string;
-  notes?: string;
-  guardianName?: string;
-  guardianPhone?: string;
+  phone?: string | null;
+  dob?: string | null;
+  address?: string | null;
+  notes?: string | null;
+  guardianName?: string | null;
+  guardianPhone?: string | null;
   circleId?: string;
 }
 

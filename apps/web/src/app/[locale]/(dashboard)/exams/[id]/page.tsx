@@ -24,6 +24,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useStudentExamCard } from "@/hooks";
 import { Link } from "@/i18n/routing";
 import { api } from "@/lib/api";
+import { initialsOf } from "@/lib/utils";
 
 
 interface Student {
@@ -34,10 +35,6 @@ interface Student {
     id: string;
     name: string;
   };
-}
-
-function getInitials(name: string): string {
-  return name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2);
 }
 
 export default function StudentExamHistoryPage({
@@ -92,7 +89,7 @@ export default function StudentExamHistoryPage({
             <div className="flex flex-col md:flex-row items-start md:items-center gap-6">
               {/* Avatar */}
               <div className="w-20 h-20 rounded-full bg-background border-2 border-primary flex items-center justify-center text-primary font-bold text-3xl shadow-sm">
-                {getInitials(student.name)}
+                {initialsOf(student.name)}
               </div>
 
               {/* Info */}

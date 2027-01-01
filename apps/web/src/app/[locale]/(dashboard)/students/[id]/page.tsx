@@ -30,18 +30,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth, useStudentProfile } from "@/hooks";
-
-/**
- * Get initials from name
- */
-function getInitials(name: string): string {
-  return name
-    .split(" ")
-    .map((n) => n[0])
-    .join("")
-    .toUpperCase()
-    .slice(0, 2);
-}
+import { initialsOf } from "@/lib/utils";
 
 export default function StudentProfilePage() {
   const params = useParams();
@@ -143,7 +132,7 @@ export default function StudentProfilePage() {
       <div className="flex flex-col sm:flex-row sm:items-center gap-6 bg-card p-6 rounded-xl border">
         <Avatar className="h-24 w-24 text-3xl border-2 border-primary/20">
           <AvatarFallback className="bg-primary/5 text-primary font-bold">
-            {getInitials(student.name)}
+            {initialsOf(student.name)}
           </AvatarFallback>
         </Avatar>
         <div className="flex-1 space-y-1">

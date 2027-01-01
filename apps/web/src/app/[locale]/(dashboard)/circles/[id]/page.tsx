@@ -19,21 +19,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCircle } from "@/hooks";
+import { initialsOf } from "@/lib/utils";
 
 interface PageProps {
   params: Promise<{ id: string }>;
-}
-
-/**
- * Get initials from a name
- */
-function getInitials(name: string): string {
-  return name
-    .split(" ")
-    .map((n) => n[0])
-    .join("")
-    .toUpperCase()
-    .slice(0, 2);
 }
 
 export default function CircleDetailsPage({ params }: PageProps) {
@@ -135,7 +124,7 @@ export default function CircleDetailsPage({ params }: PageProps) {
             {circle.teacher ? (
               <div className="flex items-center gap-4">
                 <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center text-primary font-semibold">
-                  {getInitials(circle.teacher.fullName)}
+                  {initialsOf(circle.teacher.fullName)}
                 </div>
                 <div>
                   <p className="font-medium">{circle.teacher.fullName}</p>
@@ -175,7 +164,7 @@ export default function CircleDetailsPage({ params }: PageProps) {
                 cell: (student: any) => (
                   <div className="flex items-center gap-3">
                     <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary text-sm font-semibold">
-                      {getInitials(student.name)}
+                      {initialsOf(student.name)}
                     </div>
                     <Link
                       href={`/students/${student.id}`}

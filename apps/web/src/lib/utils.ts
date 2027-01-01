@@ -66,3 +66,15 @@ export function daysInRange(from: string, to: string): number {
 export function characterCount(text: string): number {
   return [...text].length;
 }
+
+/** Up to two first letters of a name, as an avatar shows them ("Ahmad Ali" -> "AA") */
+export function initialsOf(name?: string | null): string {
+  const letters = (name ?? "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => word[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2);
+  return letters || "?";
+}

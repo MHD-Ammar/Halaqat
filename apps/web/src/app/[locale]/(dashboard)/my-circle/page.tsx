@@ -48,6 +48,7 @@ import {
   useUpdateAttendance,
 } from "@/hooks/use-today-session";
 import { useRestDays } from "@/hooks/use-week";
+import { initialsOf } from "@/lib/utils";
 
 /**
  * Status cycle order for toggling
@@ -58,18 +59,6 @@ const STATUS_CYCLE: AttendanceStatus[] = [
   AttendanceStatus.LATE,
   AttendanceStatus.EXCUSED,
 ];
-
-/**
- * Get initials from name
- */
-function getInitials(name: string): string {
-  return name
-    .split(" ")
-    .map((n) => n[0])
-    .join("")
-    .toUpperCase()
-    .slice(0, 2);
-}
 
 export default function DashboardPage() {
   const { toast } = useToast();
@@ -549,7 +538,7 @@ export default function DashboardPage() {
                       onClick={(e) => e.stopPropagation()}
                     > */}
                     <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-semibold hover:bg-primary/20 transition-colors">
-                      {getInitials(attendance.student.name)}
+                      {initialsOf(attendance.student.name)}
                     </div>
                     {/* </Link> */}
                     {/* Name - Links to student profile */}

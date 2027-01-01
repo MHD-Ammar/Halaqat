@@ -9,7 +9,7 @@
 
 import { UserPlus, Loader2, User } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -29,6 +29,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { useAssignStudentToCircle } from "@/hooks/use-assign-student-to-circle";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useToast } from "@/hooks/use-toast";
 import { useUnassignedStudents } from "@/hooks/use-unassigned-students";
 import { getApiErrorMessage } from "@/lib/api-error";
@@ -54,19 +55,11 @@ export function AddStudentToCircleDialog({
 }: AddStudentToCircleDialogProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
   const { toast } = useToast();
   const t = useTranslations("AddToCircle");
   const tErr = useTranslations("ApiErrors");
 
-  // Debounce search input
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearch(search);
-    }, 300);
-
-    return () => clearTimeout(timer);
-  }, [search]);
+  const debouncedSearch = useDebouncedValue(search);
 
   const {
     data: students = [],

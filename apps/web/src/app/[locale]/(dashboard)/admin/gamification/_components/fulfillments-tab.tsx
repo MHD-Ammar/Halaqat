@@ -9,12 +9,12 @@ import {
   XCircle, 
   Loader2, 
   ClipboardList, 
-  Search,
   MessageSquare
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { SearchInput } from "@/components/shared/search-input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -26,7 +26,6 @@ import {
   DialogFooter,
   DialogDescription
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { 
   Table, 
   TableBody, 
@@ -120,15 +119,12 @@ export function FulfillmentsTab() {
           </p>
         </div>
 
-        <div className="relative w-full sm:w-64">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder={t("searchPlaceholder")}
-            className="pl-9 rounded-xl"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-        </div>
+        <SearchInput
+          value={searchQuery}
+          onChange={setSearchQuery}
+          placeholder={t("searchPlaceholder")}
+          className="w-full sm:w-64"
+        />
       </div>
 
       <Card className="rounded-2xl overflow-hidden border-muted/60">

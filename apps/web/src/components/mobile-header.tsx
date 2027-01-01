@@ -22,19 +22,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/hooks";
 import { useRouter } from "@/i18n/routing";
-
-/**
- * Get initials from name
- */
-function getInitials(name?: string): string {
-  if (!name) return "U";
-  return name
-    .split(" ")
-    .map((n) => n[0])
-    .join("")
-    .toUpperCase()
-    .slice(0, 2);
-}
+import { initialsOf } from "@/lib/utils";
 
 export function MobileHeader() {
   const router = useRouter();
@@ -76,7 +64,7 @@ export function MobileHeader() {
                 <Avatar className="h-8 w-8">
                   <AvatarImage src="" alt={user?.name || "User"} />
                   <AvatarFallback className="bg-primary/10 text-primary">
-                    {getInitials(user?.name)}
+                    {initialsOf(user?.name)}
                   </AvatarFallback>
                 </Avatar>
               </button>

@@ -36,19 +36,7 @@ import { useAuth } from "@/hooks";
 import { useChangePassword } from "@/hooks/use-change-password";
 import { useToast } from "@/hooks/use-toast";
 import { useUpdateProfile } from "@/hooks/use-update-profile";
-
-/**
- * Get initials from name
- */
-function getInitials(name?: string): string {
-  if (!name) return "U";
-  return name
-    .split(" ")
-    .map((n) => n[0])
-    .join("")
-    .toUpperCase()
-    .slice(0, 2);
-}
+import { initialsOf } from "@/lib/utils";
 
 export default function ProfilePage() {
   const { user, isLoading } = useAuth();
@@ -191,7 +179,7 @@ export default function ProfilePage() {
             <Avatar className="h-20 w-20">
               <AvatarImage src="" alt={user?.name || "User"} />
               <AvatarFallback className="bg-primary/10 text-primary text-2xl">
-                {getInitials(user?.name)}
+                {initialsOf(user?.name)}
               </AvatarFallback>
             </Avatar>
             <div className="space-y-1">
