@@ -17,6 +17,7 @@ import { History, CalendarClock, Sparkles, Loader2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import React from "react";
 
+import { ErrorState } from "@/components/shared/error-state";
 import {
   Dialog,
   DialogContent,
@@ -44,7 +45,7 @@ export const PageHistorySheet: React.FC<PageHistorySheetProps> = ({
   const locale = useLocale();
   const t = useTranslations("PageHistorySheet");
   const dir = locale === "ar" ? "rtl" : "ltr";
-  const { data: attempts, isLoading } = usePageRecitationHistory(
+  const { data: attempts, isLoading, isError, refetch, isFetching } = usePageRecitationHistory(
     studentId,
     pageNumber,
     open, // only fetch while the panel is open
@@ -71,6 +72,8 @@ export const PageHistorySheet: React.FC<PageHistorySheetProps> = ({
             <div className="flex items-center justify-center py-12">
               <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
             </div>
+          ) : isError && !attempts ? (
+            <ErrorState onRetry={() => void refetch()} retrying={isFetching} />
           ) : !attempts || attempts.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-3 py-12 text-center">
               <div className="rounded-full bg-muted p-4">

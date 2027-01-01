@@ -31,3 +31,12 @@ test("the QR link fills the student's username on the student login page", async
   await expect(page.locator("#username")).toHaveValue("ahmad.test");
   await shot(page, "04-student-login-from-qr");
 });
+
+test("a wrong address shows the app's own page in Arabic, with a way home", async ({ page }) => {
+  await page.goto("/ar/this-page-does-not-exist");
+  await expect(page.getByRole("heading", { name: ar.Common.pageNotFound })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await shot(page, "01b-page-not-found");
+  await page.getByRole("link", { name: ar.Common.goHome }).click();
+  await expect(page).not.toHaveURL(/this-page-does-not-exist/);
+});

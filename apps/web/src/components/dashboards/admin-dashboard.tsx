@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useTranslations, useLocale } from "next-intl";
 
+import { ErrorState } from "@/components/shared/error-state";
 import { StatsCard } from "@/components/stats-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -50,14 +51,26 @@ export function AdminDashboard() {
   const locale = useLocale();
   const { toast } = useToast();
 
-  const { data: adminStats, isLoading: statsLoading } = useAdminStats({
+  const {
+    data: adminStats,
+    isLoading: statsLoading,
+    isError: statsFailed,
+    refetch: refetchStats,
+    isFetching: statsFetching,
+  } = useAdminStats({
     enabled: true,
   });
 
-  const { data: teachers = [], isLoading: teachersLoading } =
-    useTeacherPerformance({
-      enabled: true,
-    });
+  const {
+    data: teacherRows,
+    isLoading: teachersLoading,
+    isError: teachersFailed,
+    refetch: refetchTeachers,
+    isFetching: teachersFetching,
+  } = useTeacherPerformance({
+    enabled: true,
+  });
+  const teachers = teacherRows ?? [];
 
   return (
     <div className="space-y-6">
@@ -72,37 +85,41 @@ export function AdminDashboard() {
       {/* Who is falling behind: the first thing a supervisor sees */}
       <AlertsCard />
 
-      {/* Stats Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <StatsCard
-          title={t("totalStudents")}
-          value={adminStats?.totalStudents ?? 0}
-          icon={Users}
-          iconColor="text-info"
-          isLoading={statsLoading}
-        />
-        <StatsCard
-          title={t("attendanceRate")}
-          value={`${adminStats?.attendanceRate ?? 0}%`}
-          icon={Percent}
-          iconColor="text-success"
-          isLoading={statsLoading}
-        />
-        <StatsCard
-          title={t("pointsToday")}
-          value={adminStats?.pointsAwardedToday ?? 0}
-          icon={Star}
-          iconColor="text-attention"
-          isLoading={statsLoading}
-        />
-        <StatsCard
-          title={t("activeCircles")}
-          value={adminStats?.activeCircles ?? 0}
-          icon={Activity}
-          iconColor="text-primary"
-          isLoading={statsLoading}
-        />
-      </div>
+      {/* Stats Grid (a failed load says so, rather than showing zeros) */}
+      {statsFailed && !adminStats ? (
+        <ErrorState onRetry={() => void refetchStats()} retrying={statsFetching} />
+      ) : (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <StatsCard
+            title={t("totalStudents")}
+            value={adminStats?.totalStudents ?? 0}
+            icon={Users}
+            iconColor="text-info"
+            isLoading={statsLoading}
+          />
+          <StatsCard
+            title={t("attendanceRate")}
+            value={`${adminStats?.attendanceRate ?? 0}%`}
+            icon={Percent}
+            iconColor="text-success"
+            isLoading={statsLoading}
+          />
+          <StatsCard
+            title={t("pointsToday")}
+            value={adminStats?.pointsAwardedToday ?? 0}
+            icon={Star}
+            iconColor="text-attention"
+            isLoading={statsLoading}
+          />
+          <StatsCard
+            title={t("activeCircles")}
+            value={adminStats?.activeCircles ?? 0}
+            icon={Activity}
+            iconColor="text-primary"
+            isLoading={statsLoading}
+          />
+        </div>
+      )}
 
       {/* Invite Code Card */}
       <Card className="bg-gradient-to-r from-primary/10 to-primary/5 border-primary/20">
@@ -153,7 +170,9 @@ export function AdminDashboard() {
           <UserFormDialog />
         </CardHeader>
         <CardContent>
-          {teachersLoading ? (
+          {teachersFailed && !teacherRows ? (
+            <ErrorState onRetry={() => void refetchTeachers()} retrying={teachersFetching} />
+          ) : teachersLoading ? (
             <div className="space-y-3">
               {[1, 2, 3].map((i) => (
                 <Skeleton key={i} className="h-12 w-full" />

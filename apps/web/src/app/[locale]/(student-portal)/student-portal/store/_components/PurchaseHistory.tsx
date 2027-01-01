@@ -4,6 +4,7 @@ import { Loader2, Package, Clock, CheckCircle2, XCircle } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 
 import { EmptyState } from "@/components/shared/empty-state";
+import { ErrorState } from "@/components/shared/error-state";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -11,7 +12,7 @@ import { usePurchaseHistory } from "@/hooks/use-student-store";
 import { formatDate, localizedText } from "@/lib/utils";
 
 export function PurchaseHistory() {
-  const { data: purchases, isLoading } = usePurchaseHistory();
+  const { data: purchases, isLoading, isError, refetch, isFetching } = usePurchaseHistory();
   const t = useTranslations("Store");
   const locale = useLocale();
 
@@ -21,6 +22,10 @@ export function PurchaseHistory() {
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
+  }
+
+  if (isError && !purchases) {
+    return <ErrorState onRetry={() => void refetch()} retrying={isFetching} />;
   }
 
   if (!purchases || purchases.length === 0) {

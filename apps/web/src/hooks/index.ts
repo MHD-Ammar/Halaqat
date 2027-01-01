@@ -37,6 +37,7 @@ export {
   type CreateCircleDto,
 } from "./use-circles";
 export {
+  useStudent,
   useStudents,
   useStudentsByCircle,
   useCreateStudent,

@@ -48,7 +48,11 @@
     "saveUnsettled": "It isn't known whether this save went through. Check the student's record before saving again.",
     "savedEarlierTitle": "Already saved",
     "savedEarlierDone": "This same save went through earlier, so it wasn't recorded again.",
-    "loadFailed": "This couldn't load. Check the connection and try again."
+    "loadFailed": "This couldn't load. Check the connection and try again.",
+    "pageNotFound": "This page doesn't exist",
+    "pageNotFoundDesc": "The link may have changed or been mistyped.",
+    "pageFailed": "This page couldn't open. Try again.",
+    "goHome": "Home page"
   },
   "ApiErrors": {
     "generic": "Something went wrong. Please try again.",
@@ -113,7 +117,8 @@
     "settings": "Settings",
     "gamification": "Gamification Hub",
     "circleQuests": "Circle Quests",
-    "mosqueRequests": "Mosque requests"
+    "mosqueRequests": "Mosque requests",
+    "more": "More"
   },
   "GamificationHub": {
     "title": "Gamification Hub",

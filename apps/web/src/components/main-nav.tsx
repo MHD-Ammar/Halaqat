@@ -10,9 +10,10 @@
  * Features role-based navigation filtering with i18n support.
  */
 
-import { LogOut, User } from "lucide-react";
+import { LogOut, MoreHorizontal, User, type LucideIcon } from "lucide-react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { Button } from "@/components/ui/button";
@@ -24,11 +25,40 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getNavItemsForRole } from "@/config/nav";
 import { useAuth } from "@/hooks";
 import { usePathname, Link, useRouter } from "@/i18n/routing";
 import { cn } from "@/lib/utils";
+
+const BAR_PLACES = 5;
+
+/** One place in the phone's bottom bar */
+function BottomNavLink({
+  href,
+  icon: Icon,
+  label,
+  active,
+}: {
+  href: string;
+  icon: LucideIcon;
+  label: string;
+  active: boolean;
+}) {
+  return (
+    <Link
+      href={href}
+      className={cn(
+        "flex flex-col items-center justify-center gap-1 px-3 py-2 min-w-[64px] transition-colors",
+        active ? "text-primary" : "text-muted-foreground hover:text-foreground",
+      )}
+    >
+      <Icon className="h-5 w-5" />
+      <span className="text-xs font-medium">{label}</span>
+    </Link>
+  );
+}
 
 export function MainNav() {
   const pathname = usePathname();
@@ -40,6 +70,10 @@ export function MainNav() {
 
   // Get nav items filtered by user role
   const navItems = getNavItemsForRole(user?.role, user?.isPlatformOwner === true);
+  // The phone's bar holds five places: with more pages, four stay and the rest open from "More"
+  const barItems = navItems.length > BAR_PLACES ? navItems.slice(0, BAR_PLACES - 1) : navItems;
+  const moreItems = navItems.slice(barItems.length);
+  const [moreOpen, setMoreOpen] = useState(false);
 
   // Check if a nav item is active, accounting for sibling sub-routes
   // e.g. /my-circle should NOT be active when /my-circle/quests is open
@@ -53,6 +87,7 @@ export function MainNav() {
         (pathname === other.href || pathname.startsWith(other.href + "/"))
     );
   };
+  const moreActive = moreItems.some((item) => isNavItemActive(item.href));
 
   // Loading state
   if (isLoading) {
@@ -198,26 +233,56 @@ export function MainNav() {
       {/* Mobile Bottom Navigation Bar - Hidden on desktop */}
       <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-card border-t pb-safe">
         <div className="flex items-center justify-around h-16">
-          {navItems.slice(0, 5).map((item) => {
-            const isActive = isNavItemActive(item.href);
-            const Icon = item.icon;
-
-            return (
-              <Link
-                key={item.href + item.titleKey}
-                href={item.href}
-                className={cn(
-                  "flex flex-col items-center justify-center gap-1 px-3 py-2 min-w-[64px] transition-colors",
-                  isActive
-                    ? "text-primary"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                <Icon className={cn("h-5 w-5", isActive && "text-primary")} />
-                <span className="text-xs font-medium">{t(item.titleKey)}</span>
-              </Link>
-            );
-          })}
+          {barItems.map((item) => (
+            <BottomNavLink
+              key={item.href + item.titleKey}
+              href={item.href}
+              icon={item.icon}
+              label={t(item.titleKey)}
+              active={isNavItemActive(item.href)}
+            />
+          ))}
+          {moreItems.length > 0 && (
+            <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
+              <SheetTrigger asChild>
+                <button
+                  type="button"
+                  className={cn(
+                    "flex flex-col items-center justify-center gap-1 px-3 py-2 min-w-[64px] transition-colors",
+                    moreActive ? "text-primary" : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  <MoreHorizontal className="h-5 w-5" />
+                  <span className="text-xs font-medium">{t("more")}</span>
+                </button>
+              </SheetTrigger>
+              <SheetContent side="bottom" className="rounded-t-2xl pb-safe">
+                <SheetHeader>
+                  <SheetTitle>{t("more")}</SheetTitle>
+                </SheetHeader>
+                <div className="mt-4 grid gap-1">
+                  {moreItems.map((item) => {
+                    const Icon = item.icon;
+                    const active = isNavItemActive(item.href);
+                    return (
+                      <Link
+                        key={item.href + item.titleKey}
+                        href={item.href}
+                        onClick={() => setMoreOpen(false)}
+                        className={cn(
+                          "flex h-12 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
+                          active ? "bg-primary text-primary-foreground" : "hover:bg-muted",
+                        )}
+                      >
+                        <Icon className="h-5 w-5" />
+                        {t(item.titleKey)}
+                      </Link>
+                    );
+                  })}
+                </div>
+              </SheetContent>
+            </Sheet>
+          )}
         </div>
       </nav>
     </>

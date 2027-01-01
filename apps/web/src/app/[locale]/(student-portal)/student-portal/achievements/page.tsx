@@ -5,6 +5,7 @@ import { Lock } from "lucide-react";
 import { useTranslations, useLocale } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
+import { ErrorState } from "@/components/shared/error-state";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useStudentAchievements } from "@/hooks/use-student-achievements";
@@ -27,7 +28,9 @@ const PROGRESS_LABEL: Record<string, string> = {
 export default function TrophyRoomPage() {
   const t = useTranslations("StudentPortal");
   const locale = useLocale();
-  const { data: achievements, isLoading, dataUpdatedAt } = useStudentAchievements({ refetchOnMount: "always" });
+  const { data: achievements, isLoading, isError, refetch, isFetching, dataUpdatedAt } = useStudentAchievements({
+    refetchOnMount: "always",
+  });
   // The list must come from a fetch made after the page opened (a failed refetch keeps the old one)
   const [openedAt] = useState(() => Date.now());
   const isFresh = dataUpdatedAt >= openedAt;
@@ -107,7 +110,12 @@ export default function TrophyRoomPage() {
     );
   }
 
-  const sortedAchievements = achievements?.sort((a, b) => {
+  if (isError && !achievements) {
+    return <ErrorState className="rounded-3xl" onRetry={() => void refetch()} retrying={isFetching} />;
+  }
+
+  // (a copy: sorting the cached list itself would change it for every screen that reads it)
+  const sortedAchievements = achievements && [...achievements].sort((a, b) => {
     // Unlocked first
     if (a.isUnlocked && !b.isUnlocked) return -1;
     if (!a.isUnlocked && b.isUnlocked) return 1;

@@ -225,6 +225,26 @@ test.describe("admin", () => {
   });
 });
 
+test.describe("admin on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test("reaches every admin page from the bottom bar, the last ones under More", async ({ page }) => {
+    const problems = watchForErrors(page);
+    await staffLogin(page, "admin@halaqat.test");
+    const bar = page.locator("nav.fixed.bottom-0");
+    await expect(bar.getByRole("link", { name: ar.Nav.overview })).toBeVisible();
+    await bar.getByRole("button", { name: ar.Nav.more }).click();
+    const sheet = page.getByRole("dialog");
+    await expect(sheet.getByRole("link", { name: ar.Nav.gamification })).toBeVisible();
+    await expect(sheet.getByRole("link", { name: ar.Nav.mosqueRequests })).toBeVisible();
+    await shot(page, "12e-admin-phone-more");
+    await sheet.getByRole("link", { name: ar.Nav.gamification }).click();
+    await expect(page).toHaveURL(/\/admin\/gamification/);
+    await expect(sheet).toBeHidden();
+    expect(problems).toEqual([]);
+  });
+});
+
 test.describe("teacher on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 

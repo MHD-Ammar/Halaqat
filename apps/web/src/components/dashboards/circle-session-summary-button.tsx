@@ -38,9 +38,9 @@ export function CircleSessionSummaryButton({
         onClick={() => setOpen(true)}
         className="block w-full text-start group"
       >
-        <Card className="relative overflow-hidden border-0 bg-gradient-to-br from-indigo-500/10 via-blue-500/5 to-transparent hover:from-indigo-500/20 hover:via-blue-500/10 transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 cursor-pointer">
+        <Card className="relative overflow-hidden border-0 bg-gradient-to-br from-primary/10 via-primary/5 to-transparent hover:from-primary/15 hover:via-primary/10 transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 cursor-pointer">
           <CardContent className="flex items-center gap-4 p-4">
-            <div className="flex items-center justify-center h-11 w-11 rounded-xl bg-gradient-to-br from-indigo-500 to-blue-500 text-white shadow-md shadow-indigo-500/20 group-hover:scale-105 transition-transform duration-300">
+            <div className="flex items-center justify-center h-11 w-11 rounded-xl bg-primary text-primary-foreground shadow-md shadow-primary/20 group-hover:scale-105 transition-transform duration-300">
               <CalendarCheck className="h-5 w-5" />
             </div>
             <div className="min-w-0">

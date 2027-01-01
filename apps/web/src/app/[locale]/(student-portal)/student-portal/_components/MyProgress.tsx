@@ -12,6 +12,7 @@ import { useTranslations } from "next-intl";
 import { CircleBadges } from "@/components/circle-challenge/circle-badges";
 import { SeasonArchive } from "@/components/seasons/season-archive";
 import { SeasonCard } from "@/components/seasons/season-card";
+import { ErrorState } from "@/components/shared/error-state";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useStudentDashboard } from "@/hooks/use-student-portal";
@@ -29,12 +30,14 @@ import { XpProgressBar } from "./XpProgressBar";
 export function MyProgress() {
   const t = useTranslations("StudentPortal");
   const tWeek = useTranslations("Week");
-  const { data: dashboard, isLoading } = useStudentDashboard();
+  const { data: dashboard, isLoading, isError, refetch, isFetching } = useStudentDashboard();
   const { data: week } = useMyWeek();
   const { data: profile } = useUserProfile();
 
   if (isLoading) return <Skeleton className="h-64 w-full rounded-3xl" />;
-  if (!dashboard) return null;
+  if (!dashboard) {
+    return isError ? <ErrorState className="rounded-3xl" onRetry={() => void refetch()} retrying={isFetching} /> : null;
+  }
 
   return (
     <div className="space-y-6">

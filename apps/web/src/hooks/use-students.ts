@@ -102,6 +102,15 @@ export function useStudents(params?: StudentQueryParams) {
 /**
  * Fetch students by circle
  */
+/** One student (GET /students/:id): staff who may read them */
+export function useStudent(studentId: string | undefined) {
+  return useQuery({
+    queryKey: ["student", studentId],
+    queryFn: async () => (await api.get<Student>(`/students/${studentId}`)).data,
+    enabled: !!studentId,
+  });
+}
+
 export function useStudentsByCircle(circleId: string | undefined) {
   return useQuery({
     queryKey: ["students", "by-circle", circleId],

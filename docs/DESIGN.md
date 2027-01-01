@@ -68,6 +68,11 @@ store item sold out or a setting that needs fixing is never red either: a
 deduction is plain text, the others `attention` or `muted`. Red stays on the
 button that deletes and on error messages.
 
+Two kinds of colour are not status and keep their own hues: the warm gold of
+rewards (the level badge, the store balance, the student sign-in and its
+button, a quest's reward) and the tiers of a badge (bronze, silver, gold) or
+the colour an admin picks for an event. They never say that something is wrong.
+
 ## 4. Type, shape and spacing
 
 - **Font:** Cairo for Arabic (`font-cairo`, set in the locale layout), Uthmanic

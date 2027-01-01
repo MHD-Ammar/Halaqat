@@ -7,9 +7,11 @@ import { useLocale, useTranslations } from "next-intl";
 import { use } from "react";
 
 import { ResultBadge, resultTextClass } from "@/components/exams/exam-result";
+import { ErrorState } from "@/components/shared/error-state";
 import { StatsCard } from "@/components/stats-card";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useStudentJuzExams } from "@/hooks";
 import { Link } from "@/i18n/routing";
@@ -20,7 +22,8 @@ export default function JuzHistoryPage({ params }: { params: Promise<{ id: strin
   const t = useTranslations("Exams");
   const tCommon = useTranslations("Common");
   const locale = useLocale();
-  const { data: exams = [], isLoading } = useStudentJuzExams(studentId, Number(juzNumber));
+  const { data, isLoading, isError, refetch, isFetching } = useStudentJuzExams(studentId, Number(juzNumber));
+  const exams = data ?? [];
 
   const passedCount = exams.filter((exam) => exam.passed).length;
   const bestScore = exams.reduce((best, exam) => Math.max(best, exam.finalScore ?? 0), 0);
@@ -65,8 +68,14 @@ export default function JuzHistoryPage({ params }: { params: Promise<{ id: strin
           <CardDescription>{t("historyDesc")}</CardDescription>
         </CardHeader>
         <CardContent>
-          {isLoading ? (
-            <div className="py-8 text-center text-muted-foreground">{tCommon("loading")}</div>
+          {isError && !data ? (
+            <ErrorState onRetry={() => void refetch()} retrying={isFetching} />
+          ) : isLoading ? (
+            <div className="space-y-2">
+              {[1, 2, 3].map((i) => (
+                <Skeleton key={i} className="h-10" />
+              ))}
+            </div>
           ) : exams.length > 0 ? (
             <Table>
               <TableHeader>

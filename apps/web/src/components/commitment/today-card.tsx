@@ -10,6 +10,7 @@ import { CalendarClock } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { PlanLines } from "@/components/plans/plan-lines";
+import { ErrorState } from "@/components/shared/error-state";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -24,7 +25,7 @@ export function TodayCard() {
   const t = useTranslations("Week");
   const tPlan = useTranslations("Plan");
   const { data: week, isLoading: weekLoading } = useMyWeek();
-  const { data: today, isLoading: planLoading } = useMyPlan();
+  const { data: today, isLoading: planLoading, isError: planFailed, refetch: refetchPlan, isFetching: planFetching } = useMyPlan();
 
   return (
     <Card className="rounded-3xl border-success/30">
@@ -35,7 +36,10 @@ export function TodayCard() {
         </p>
         {weekLoading ? <Skeleton className="h-28 w-full rounded-2xl" /> : week ? <WeekProgress week={week} /> : null}
         <div className="border-t pt-3">
-          {planLoading ? (
+          {planFailed && !today ? (
+            // (not "no plan yet": the plan may be there and only failed to load)
+            <ErrorState className="py-6" onRetry={() => void refetchPlan()} retrying={planFetching} />
+          ) : planLoading ? (
             <Skeleton className="h-12 w-full" />
           ) : today?.plan ? (
             <PlanLines today={today} />

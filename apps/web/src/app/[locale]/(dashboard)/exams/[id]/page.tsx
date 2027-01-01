@@ -1,5 +1,4 @@
 "use client";
-import { useQuery } from "@tanstack/react-query";
 import {
   FileText,
   Plus,
@@ -9,9 +8,8 @@ import {
 import { useTranslations } from "next-intl";
 import { use } from "react";
 
-
-
 import { ExamMasteryGrid } from "@/components/exams/exam-mastery-grid";
+import { ErrorState } from "@/components/shared/error-state";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -21,21 +19,9 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useStudentExamCard } from "@/hooks";
+import { useStudent, useStudentExamCard } from "@/hooks";
 import { Link } from "@/i18n/routing";
-import { api } from "@/lib/api";
 import { initialsOf } from "@/lib/utils";
-
-
-interface Student {
-  id: string;
-  name: string;
-  phone?: string;
-  circle?: {
-    id: string;
-    name: string;
-  };
-}
 
 export default function StudentExamHistoryPage({
   params,
@@ -47,18 +33,10 @@ export default function StudentExamHistoryPage({
   const t = useTranslations("Exams");
   const tCommon = useTranslations("Common");
 
-  // Fetch student details
-  const { data: student, isLoading: studentLoading } = useQuery({
-    queryKey: ["student", studentId],
-    queryFn: async () => {
-      const response = await api.get<Student>(`/students/${studentId}`);
-      return response.data;
-    },
-    enabled: !!studentId,
-  });
-
-  // Fetch student exam card
-  const { data: examCard, isLoading: cardLoading } = useStudentExamCard(studentId);
+  const { data: student, isLoading: studentLoading, isError: studentFailed, refetch: refetchStudent, isFetching: studentFetching } =
+    useStudent(studentId);
+  const { data: examCard, isLoading: cardLoading, isError: cardFailed, refetch: refetchCard, isFetching: cardFetching } =
+    useStudentExamCard(studentId);
 
   const isLoading = studentLoading || cardLoading;
 
@@ -83,6 +61,9 @@ export default function StudentExamHistoryPage({
       </Link>
 
       {/* Student Header */}
+      {studentFailed && !student && (
+        <ErrorState onRetry={() => void refetchStudent()} retrying={studentFetching} />
+      )}
       {student && (
         <Card className="bg-primary/5 border-primary/20">
           <CardContent className="p-6">
@@ -132,7 +113,11 @@ export default function StudentExamHistoryPage({
           </CardDescription>
         </CardHeader>
         <CardContent className="p-0">
-          <ExamMasteryGrid data={examCard} studentId={studentId} />
+          {cardFailed && !examCard ? (
+            <ErrorState className="m-4" onRetry={() => void refetchCard()} retrying={cardFetching} />
+          ) : (
+            <ExamMasteryGrid data={examCard} studentId={studentId} />
+          )}
         </CardContent>
       </Card>
     </div>
