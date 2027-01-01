@@ -22,6 +22,7 @@ import {
   Form,
 } from "@/components/ui/form";
 import { useCreateCircle, useUpdateCircle, useTeachers, Circle } from "@/hooks";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import { useToast } from "@/hooks/use-toast";
 
 interface CreateCircleDialogProps {
@@ -60,6 +61,7 @@ export function CreateCircleDialog({
 
   const t = useTranslations("Circles");
   const tCommon = useTranslations("Common");
+  const showError = useErrorToast();
 
   // Define schema with translations
   const createCircleSchema = z.object({
@@ -140,18 +142,7 @@ export function CreateCircleDialog({
       setOpen?.(false);
       form.reset();
     } catch (error: unknown) {
-      const errorMessage =
-        error instanceof Error
-          ? error.message
-          : isEditMode
-            ? t("updateErrorDesc")
-            : t("errorDesc");
-
-      toast({
-        variant: "destructive",
-        title: t("errorTitle"),
-        description: errorMessage,
-      });
+      showError(error, isEditMode ? t("updateErrorDesc") : t("errorDesc"));
     }
   };
 

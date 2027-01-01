@@ -12,6 +12,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { EmptyState } from "@/components/shared/empty-state";
+import { ErrorState } from "@/components/shared/error-state";
 import { SearchInput } from "@/components/shared/search-input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -36,8 +37,13 @@ export default function ExamsPage() {
   const locale = useLocale();
 
   // Backend Search
-  const { data: searchResults, isLoading: isSearchLoading } =
-    useSearchStudentsForExam(debouncedSearch);
+  const {
+    data: searchResults,
+    isLoading: isSearchLoading,
+    isError: searchFailed,
+    refetch: searchAgain,
+    isFetching: searching,
+  } = useSearchStudentsForExam(debouncedSearch);
 
   // Recent Exams
   const { data: recentExams, isLoading: isRecentLoading } = useRecentExams();
@@ -107,8 +113,10 @@ export default function ExamsPage() {
                   </Card>
                 </Link>
               ))
-            : !isSearchLoading && (
-                <EmptyState icon={Search} title={t("noStudentsFound")} />
+            : searchFailed ? (
+                <ErrorState onRetry={() => void searchAgain()} retrying={searching} />
+              ) : (
+                !isSearchLoading && <EmptyState icon={Search} title={t("noStudentsFound")} />
               )}
         </div>
       ) : (

@@ -127,6 +127,7 @@ export const KNOWN_MESSAGES_AR: Readonly<Record<string, string>> = {
   "Email already registered": "البريد الإلكتروني مسجّل مسبقاً",
   "You can't change your own role": "لا يمكنك تغيير دورك بنفسك",
   "You can't remove your own account": "لا يمكنك حذف حسابك بنفسك",
+  "A mosque needs at least one admin": "يجب أن يبقى للمسجد مدير واحد على الأقل",
   "Email already in use": "البريد الإلكتروني مستخدم مسبقاً",
   "Current password is incorrect": "كلمة المرور الحالية غير صحيحة",
   "Cannot move student to a circle you do not own": "لا يمكنك نقل الطالب إلى حلقة لست مسؤولاً عنها",

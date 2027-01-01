@@ -47,7 +47,8 @@
     "saveUnconfirmed": "The save wasn't confirmed. Pressing the same button again without changes sends the same save, so it's never recorded twice.",
     "saveUnsettled": "It isn't known whether this save went through. Check the student's record before saving again.",
     "savedEarlierTitle": "Already saved",
-    "savedEarlierDone": "This same save went through earlier, so it wasn't recorded again."
+    "savedEarlierDone": "This same save went through earlier, so it wasn't recorded again.",
+    "loadFailed": "This couldn't load. Check the connection and try again."
   },
   "ApiErrors": {
     "generic": "Something went wrong. Please try again.",
@@ -1095,7 +1096,12 @@
     "levelUp": "Level Up! 🎉",
     "xp": "XP",
     "newGiftUnlocked": "A new level gift is waiting for you!",
-    "reachedLevel": "You reached level <n>{level}</n>"
+    "reachedLevel": "You reached level <n>{level}</n>",
+    "youReachedLevel": "You've reached Level",
+    "totalXp": "Total XP",
+    "newAchievement": "New achievement unlocked!",
+    "great": "Great!",
+    "xpGained": "Just earned"
   },
   "QuestCategory": {
     "PRAYER": "Prayers",
@@ -1158,7 +1164,23 @@
     "statusPending": "Pending delivery",
     "statusFulfilled": "Delivered",
     "statusCancelled": "Cancelled",
-    "subtitle": "Spend your hard-earned XP on exciting rewards!"
+    "subtitle": "Spend your hard-earned XP on exciting rewards!",
+    "xpBalance": "{xp} XP",
+    "categories": {
+      "all": "All",
+      "AVATAR_FRAME": "Frames 🖼️",
+      "TITLE": "Titles ⭐",
+      "REAL_WORLD": "Real Prizes 🎁",
+      "DOUBLE_XP": "Boosts ⚡"
+    },
+    "insufficientBalance": "Insufficient balance",
+    "requiresLevel": "Requires Level {level}",
+    "buyNow": "Buy Now",
+    "confirmPurchase": "Confirm Purchase",
+    "confirmPurchaseDesc": "Are you sure you want to buy {item} for {xp} XP?",
+    "limitReached": "Limit Reached",
+    "purchaseSuccess": "Purchased successfully!",
+    "purchaseError": "Failed to purchase item"
   },
   "AdminGamification": {
     "fulfillmentsTitle": "Fulfillment Management",
@@ -1790,5 +1812,16 @@
     "needsInstall": "On an iPhone the reminder arrives only after you add the app to the home screen: the Share button, then \"Add to Home Screen\".",
     "unsupported": "This browser doesn't support notifications. Try Chrome on Android.",
     "otherDevice": "The reminder is on at {time} on another device. Turn it on here too to get it on this device."
+  },
+  "Quests": {
+    "habitTracker": "Habit Tracker",
+    "submitTodaysQuests": "Finish your quests to earn XP and move closer to your weekly goal!",
+    "submissionSuccess": "Quests Submitted!",
+    "earnedXpDescription": "You earned {xp} XP! Keep it up!",
+    "dailyTab": "Daily",
+    "halqahTab": "Halqah",
+    "extraTab": "Extra",
+    "allDoneHero": "You've completed everything here, champ! 🏆",
+    "allDoneSubtext": "Rest up and get ready for new quests!"
   }
 }

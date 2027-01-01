@@ -87,11 +87,7 @@ export class AnalyticsService {
     private readonly recitationRepository: Repository<Recitation>,
   ) {}
 
-  /**
-   * Today's figures for one mosque, by its own day. Without a mosque (the
-   * platform's own view) the day is UTC's, so a mosque far from UTC can show
-   * its sessions on the next or the previous day there.
-   */
+  /** Today's figures for one mosque, by its own day */
   async getDailyOverview(mosqueId: string): Promise<DailyOverview> {
     // Sessions are dated by the mosque's day
     const today = await mosqueMidnight(this.studentRepository.manager, mosqueId);

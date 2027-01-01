@@ -18,6 +18,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { UserFormDialog } from "@/components/users/user-form-dialog";
 import { useUsers, useDeleteUser, type User } from "@/hooks";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import { useToast } from "@/hooks/use-toast";
 import { useUserProfile } from "@/hooks/use-user-profile";
 import { STAFF_LIST_LIMIT } from "@/hooks/use-users";
@@ -46,6 +47,7 @@ export default function AdminUsersPage() {
   // (every staff account: a mosque has far fewer than the largest page)
   const { data, isLoading } = useUsers({ limit: STAFF_LIST_LIMIT });
   const { data: me } = useUserProfile();
+  const showError = useErrorToast();
   const users = data?.data || [];
   const { toast } = useToast();
 
@@ -69,12 +71,13 @@ export default function AdminUsersPage() {
     const deleteUserMutation = useDeleteUser();
     const handleConfirmDelete = async () => {
       if (!selectedUser) return;
-      await deleteUserMutation.mutateAsync(selectedUser.id);
-      setDeleteDialogOpen(false);
-      toast({
-        title: t("userDeleted"),
-        description: t("deleteSuccess"),
-      });
+      try {
+        await deleteUserMutation.mutateAsync(selectedUser.id);
+        setDeleteDialogOpen(false);
+        toast({ title: t("userDeleted"), description: t("deleteSuccess") });
+      } catch (error) {
+        showError(error);
+      }
     };
   
     return (

@@ -11,6 +11,7 @@ the code; if something close exists, extend it. The design rules are in
 | --- | --- |
 | `DataTable` | A table with columns, a loading state and an empty state (`emptyState={{ icon, title }}`). |
 | `EmptyState` | Any list with nothing yet: faint icon, one line, optional second line, optional next step (`children`, such as an add button). |
+| `ErrorState` | A list or screen whose data didn't load: one line and a "try again" button (`onRetry={() => refetch()}`, `retrying={isFetching}`). |
 | `Pager` | Previous / next under a paged list (the chevrons turn in Arabic). |
 | `SearchInput` | The search box above a list: icon at the start, the app's "search" hint, `size="lg"` for a search page, `busy` while results come. Pair with `useDebouncedValue`. |
 | `InitialsAvatar` | A round avatar with a person's initials (`initialsOf` in `lib/utils`). |

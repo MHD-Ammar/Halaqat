@@ -6,7 +6,7 @@
  * Fetches and manages students data with mutations for CRUD operations.
  */
 
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/lib/api";
 
@@ -93,6 +93,8 @@ export function useStudents(params?: StudentQueryParams) {
         totalPages: raw.meta.lastPage,
       } as PaginatedStudents;
     },
+    // A new search or page keeps the last list on screen while it loads (the search box stays put)
+    placeholderData: keepPreviousData,
     refetchOnMount: "always",
   });
 }

@@ -97,7 +97,7 @@ export default function JuzHistoryPage({ params }: { params: Promise<{ id: strin
                       <ResultBadge passed={exam.passed} />
                     </TableCell>
                     <TableCell>
-                      <span className={cn("font-mono font-bold", exam.passed ? "text-green-600" : "text-destructive")}>
+                      <span className={cn("font-mono font-bold", exam.passed === true ? "text-success" : exam.passed === false ? "text-destructive" : "text-muted-foreground")}>
                         {exam.finalScore !== null ? `${Math.round(exam.finalScore)}%` : "-"}
                       </span>
                     </TableCell>

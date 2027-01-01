@@ -224,6 +224,16 @@ check "admin B cannot change A's teacher role" "$(code -X PATCH $API/users/$TCH 
 check "a staff account can't be made a student (new or changed), and the old role route is gone" "$(code -X POST $API/users -H "$(H $AA)" -H "$J" -d '{"email":"st@halaqat.test","password":"secret123","fullName":"طالب","phoneNumber":"0999000111","role":"STUDENT"}')|$(code -X PATCH $API/users/$TCH -H "$(H $AA)" -H "$J" -d '{"role":"STUDENT"}')|$(code -X PATCH $API/users/$TCH/role -H "$(H $AA)" -H "$J" -d '{"role":"ADMIN"}')" "400|400|404"
 AAID=$(curl -s $API/auth/profile -H "$(H $AA)" | jq -r .user.id)
 check "an admin can't take away their own admin role or remove their own account" "$(code -X PATCH $API/users/$AAID -H "$(H $AA)" -H "$J" -d '{"role":"TEACHER"}')|$(code -X DELETE $API/users/$AAID -H "$(H $AA)")|$($PSQL "select role||'|'||(deleted_at is null) from \"user\" where id='$AAID'")" "400|400|ADMIN|true"
+# Two admins demoting each other at once: one is refused, so the mosque keeps an admin
+AX=$(curl -s -X POST $API/users -H "$(H $AA)" -H "$J" -d '{"email":"admin-x@halaqat.test","password":"secret123","fullName":"مدير ثان","phoneNumber":"0999000222","role":"ADMIN"}' | jq -r '.data.id // .id')
+AXT=$(curl -s -X POST $API/auth/login -H "$J" -d '{"email":"admin-x@halaqat.test","password":"secret123"}' | jq -r .accessToken)
+code -X PATCH $API/users/$AAID -H "$(H $AXT)" -H "$J" -d '{"role":"TEACHER"}' > $TMP/demote1 &
+code -X PATCH $API/users/$AX -H "$(H $AA)" -H "$J" -d '{"role":"TEACHER"}' > $TMP/demote2 &
+wait
+check "two admins demoting each other at once leave one admin (the other is refused)" "$(echo "$(cat $TMP/demote1) $(cat $TMP/demote2)" | tr ' ' '\n' | grep -c '^200$')|$($PSQL "select count(*) from \"user\" where mosque_id='$MA' and role='ADMIN' and deleted_at is null and id in ('$AAID','$AX')")" "1|1"
+# Put things back for the checks after: admin A stays the admin, the second one goes
+$PSQL "update \"user\" set role='ADMIN' where id='$AAID'" >/dev/null
+curl -s -o /dev/null -X DELETE $API/users/$AX -H "$(H $AA)"
 check "admin B cannot reset A's teacher password" "$(code -X PATCH $API/users/$TCH/reset-password -H "$(H $AB)" -H "$J" -d '{"password":"hacked123"}')" 404
 check "admin B cannot delete A's teacher" "$(code -X DELETE $API/users/$TCH -H "$(H $AB)")" 404
 check "A's teacher unchanged" "$($PSQL "select full_name||'|'||role||'|'||(deleted_at is null) from \"user\" where id='$TCH'")" "$($PSQL "select full_name from \"user\" where id='$TCH'")|TEACHER|true"

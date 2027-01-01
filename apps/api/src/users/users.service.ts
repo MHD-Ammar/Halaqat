@@ -4,11 +4,12 @@
  * Handles user CRUD operations with secure password hashing.
  */
 
+import { UserRole } from "@halaqat/types";
 import {
-  Injectable,
-  ConflictException,
-  NotFoundException,
   BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import * as bcrypt from "bcrypt";
@@ -150,8 +151,8 @@ export class UsersService {
    * Finds a user of the given mosque, or throws 404. Admin actions on other
    * accounts go through this so they can never reach another mosque's users.
    */
-  private async findInMosqueOrFail(userId: string, mosqueId: string): Promise<User> {
-    const user = await this.userRepository.findOne({ where: { id: userId, mosqueId } });
+  private async findInMosqueOrFail(userId: string, mosqueId: string, manager = this.userRepository.manager): Promise<User> {
+    const user = await manager.findOne(User, { where: { id: userId, mosqueId } });
     if (!user) {
       throw new NotFoundException("User not found");
     }
@@ -226,12 +227,23 @@ export class UsersService {
    * @throws ConflictException if email already taken by another user
    */
   async update(userId: string, mosqueId: string, dto: UpdateUserDto): Promise<User> {
-    const user = await this.findInMosqueOrFail(userId, mosqueId);
+    // Taking the admin role away from the last admin is refused (checked and saved in one go)
+    if (dto.role && dto.role !== UserRole.ADMIN) {
+      return this.userRepository.manager.transaction(async (manager) => {
+        await this.assertNotLastAdmin(manager, userId, mosqueId);
+        return this.applyUpdate(manager, userId, mosqueId, dto);
+      });
+    }
+    return this.applyUpdate(this.userRepository.manager, userId, mosqueId, dto);
+  }
+
+  private async applyUpdate(manager: EntityManager, userId: string, mosqueId: string, dto: UpdateUserDto): Promise<User> {
+    const user = await this.findInMosqueOrFail(userId, mosqueId, manager);
 
     // Check email uniqueness if updating email
     const email = dto.email ? normalizeEmail(dto.email) : undefined;
     if (email && email !== user.email) {
-      if (await this.emailTaken(this.userRepository.manager, email, userId)) {
+      if (await this.emailTaken(manager, email, userId)) {
         throw new ConflictException("Email already in use");
       }
       user.email = email;
@@ -242,7 +254,7 @@ export class UsersService {
     if (dto.phoneNumber) user.phoneNumber = dto.phoneNumber;
     if (dto.role) user.role = dto.role;
 
-    return this.userRepository.save(user).catch((err: unknown) => {
+    return manager.save(user).catch((err: unknown) => {
       throw isUniqueViolation(err, "user", "email") ? new ConflictException("Email already in use") : err;
     });
   }
@@ -252,9 +264,28 @@ export class UsersService {
    * @throws NotFoundException if user not found
    */
   async delete(userId: string, mosqueId: string): Promise<void> {
-    const user = await this.findInMosqueOrFail(userId, mosqueId);
+    await this.userRepository.manager.transaction(async (manager) => {
+      const user = await this.findInMosqueOrFail(userId, mosqueId, manager);
+      await this.assertNotLastAdmin(manager, userId, mosqueId);
+      await manager.remove(user);
+    });
+  }
 
-    await this.userRepository.remove(user);
+  /**
+   * Refuses to take away a mosque's last admin (by a role change or a delete),
+   * so a mosque always has someone to run it. The mosque's admin rows are
+   * locked first, so two admins removing each other at once can't both pass.
+   */
+  private async assertNotLastAdmin(manager: EntityManager, userId: string, mosqueId: string): Promise<void> {
+    const admins = await manager
+      .getRepository(User)
+      .createQueryBuilder("user")
+      .select("user.id", "id")
+      .where("user.mosqueId = :mosqueId AND user.role = :role", { mosqueId, role: UserRole.ADMIN })
+      .setLock("pessimistic_write")
+      .getRawMany<{ id: string }>();
+    const isAdmin = admins.some((admin) => admin.id === userId);
+    if (isAdmin && admins.length === 1) throw new BadRequestException("A mosque needs at least one admin");
   }
 }
 

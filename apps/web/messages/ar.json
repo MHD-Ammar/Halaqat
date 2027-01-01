@@ -47,7 +47,8 @@
     "saveUnconfirmed": "لم يتأكّد الحفظ. إذا ضغطت الزر نفسه مرة أخرى دون تغيير يُرسل الحفظ نفسه، فلا يُسجّل مرتين.",
     "saveUnsettled": "لا يُعرف هل تمّ هذا الحفظ. راجع سجل الطالب قبل أن تحفظ مرة أخرى.",
     "savedEarlierTitle": "كان محفوظاً من قبل",
-    "savedEarlierDone": "هذا الحفظ نفسه تمّ سابقاً، فلم يُسجّل مرة ثانية."
+    "savedEarlierDone": "هذا الحفظ نفسه تمّ سابقاً، فلم يُسجّل مرة ثانية.",
+    "loadFailed": "تعذّر التحميل. تأكد من الاتصال ثم حاول مرة أخرى."
   },
   "ApiErrors": {
     "generic": "حدث خطأ ما. حاول مرة أخرى.",
@@ -1095,7 +1096,12 @@
     "levelUp": "ترقية جديدة! 🎉",
     "xp": "نقاط الخبرة",
     "newGiftUnlocked": "لك هدية مستوى جديدة تنتظرك!",
-    "reachedLevel": "وصلت إلى المستوى <n>{level}</n>"
+    "reachedLevel": "وصلت إلى المستوى <n>{level}</n>",
+    "youReachedLevel": "لقد وصلت إلى المستوى",
+    "totalXp": "إجمالي نقاط الخبرة",
+    "newAchievement": "فتحت إنجازاً جديداً!",
+    "great": "رائع!",
+    "xpGained": "ما كسبته الآن"
   },
   "QuestCategory": {
     "PRAYER": "الصلوات",
@@ -1158,7 +1164,23 @@
     "statusPending": "قيد التسليم",
     "statusFulfilled": "تم التسليم",
     "statusCancelled": "ملغي",
-    "subtitle": "اصرف نقاط خبرتك على مكافآت مميزة!"
+    "subtitle": "اصرف نقاط خبرتك على مكافآت مميزة!",
+    "xpBalance": "{xp} نقطة خبرة",
+    "categories": {
+      "all": "الكل",
+      "AVATAR_FRAME": "الإطارات 🖼️",
+      "TITLE": "الألقاب ⭐",
+      "REAL_WORLD": "جوائز حقيقية 🎁",
+      "DOUBLE_XP": "مضاعفات ⚡"
+    },
+    "insufficientBalance": "رصيد غير كافٍ",
+    "requiresLevel": "يتطلب المستوى {level}",
+    "buyNow": "اشتري الآن",
+    "confirmPurchase": "تأكيد الشراء",
+    "confirmPurchaseDesc": "هل تود شراء {item} مقابل {xp} نقطة خبرة؟",
+    "limitReached": "تم الحد الأقصى",
+    "purchaseSuccess": "تم الشراء بنجاح!",
+    "purchaseError": "حدث خطأ أثناء الشراء"
   },
   "AdminGamification": {
     "fulfillmentsTitle": "إدارة تسليم الجوائز",
@@ -1790,5 +1812,16 @@
     "needsInstall": "على الآيفون يصل التذكير فقط بعد إضافة التطبيق إلى الشاشة الرئيسية: زر المشاركة ثم «إضافة إلى الشاشة الرئيسية».",
     "unsupported": "هذا المتصفح لا يدعم التنبيهات. جرّب Chrome على أندرويد.",
     "otherDevice": "التذكير مفعّل على جهاز آخر الساعة {time}. فعّله هنا أيضاً ليصلك على هذا الجهاز."
+  },
+  "Quests": {
+    "habitTracker": "متتبع العادات",
+    "submitTodaysQuests": "أكمل مهامك لتكسب نقاط الخبرة وتقترب من هدف أسبوعك!",
+    "submissionSuccess": "تم إرسال المهام!",
+    "earnedXpDescription": "لقد كسبت {xp} نقاط خبرة! استمر على هذا النحو!",
+    "dailyTab": "مهام اليوم",
+    "halqahTab": "مهام الحلقة",
+    "extraTab": "مهام إضافية",
+    "allDoneHero": "أنجزت كل المهام هنا يا بطل! 🏆",
+    "allDoneSubtext": "استرح يا بطل واستعد لمهام جديدة!"
   }
 }
