@@ -19,9 +19,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import { useCreateSeason, useRemoveSeason, useSeasons, useUpdateSeason } from "@/hooks/use-seasons";
 import { useToast } from "@/hooks/use-toast";
-import { getApiErrorMessage } from "@/lib/api-error";
 import { addDays, formatDate } from "@/lib/utils";
 
 /** How many Saturdays ahead the start list offers (about a year) */
@@ -39,7 +39,7 @@ const stateOf = (season: SeasonView, today: string) => seasonState(season.starts
 export function SeasonsTab() {
   const t = useTranslations("Seasons");
   const tCommon = useTranslations("Common");
-  const tErr = useTranslations("ApiErrors");
+  const showError = useErrorToast();
   const locale = useLocale();
   const { toast } = useToast();
   const { data } = useSeasons();
@@ -96,7 +96,7 @@ export function SeasonsTab() {
       }
       clear();
     } catch (error) {
-      toast({ variant: "destructive", title: t("saveFailed"), description: getApiErrorMessage(error, tErr) });
+      showError(error, t("saveFailed"));
     }
   };
 
@@ -204,7 +204,7 @@ export function SeasonsTab() {
             if (editing?.id === confirmRemove.id) clear();
             toast({ title: t("removed") });
           } catch (error) {
-            toast({ variant: "destructive", title: t("removeFailed"), description: getApiErrorMessage(error, tErr) });
+            showError(error, t("removeFailed"));
           }
           setConfirmRemove(null);
         }}

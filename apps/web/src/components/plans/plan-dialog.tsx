@@ -16,9 +16,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import { type MemorizationPlan, type PlanDirection, type PlanInput, useRemovePlan, useSavePlan } from "@/hooks/use-memorization-plan";
 import { useToast } from "@/hooks/use-toast";
-import { getApiErrorMessage } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 
 import { WEEK_FROM_SATURDAY } from "./plan-format";
@@ -53,7 +53,7 @@ function parsePage(value: string): number | null {
 export function PlanDialog({ studentId, studentName, plan, open, onOpenChange }: PlanDialogProps) {
   const t = useTranslations("Plan");
   const tCommon = useTranslations("Common");
-  const tErrors = useTranslations("ApiErrors");
+  const showError = useErrorToast();
   const format = useFormatter();
   const { toast } = useToast();
   const save = useSavePlan(studentId);
@@ -98,7 +98,7 @@ export function PlanDialog({ studentId, studentName, plan, open, onOpenChange }:
       toast({ title: t("saved") });
       onOpenChange(false);
     } catch (error) {
-      toast({ variant: "destructive", title: t("saveFailed"), description: getApiErrorMessage(error, tErrors) });
+      showError(error, t("saveFailed"));
     }
   };
 
@@ -109,7 +109,7 @@ export function PlanDialog({ studentId, studentName, plan, open, onOpenChange }:
       setConfirmRemove(false);
       onOpenChange(false);
     } catch (error) {
-      toast({ variant: "destructive", title: t("saveFailed"), description: getApiErrorMessage(error, tErrors) });
+      showError(error, t("saveFailed"));
     }
   };
 

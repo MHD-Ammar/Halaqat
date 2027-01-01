@@ -32,9 +32,9 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth, useCircle, useCircles, useCreateStudent, useMyCircles, type Student } from "@/hooks";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import { useUpdateStudent } from "@/hooks/use-students";
 import { useToast } from "@/hooks/use-toast";
-import { getApiErrorMessage } from "@/lib/api-error";
 import { PHONE_PATTERN } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 
@@ -64,7 +64,7 @@ export function StudentFormDialog(props: StudentFormDialogProps) {
   const editing = props.student !== undefined;
   const t = useTranslations("Students");
   const tCommon = useTranslations("Common");
-  const tErr = useTranslations("ApiErrors");
+  const showError = useErrorToast();
   const { toast } = useToast();
   const { isAdmin } = useAuth();
 
@@ -162,7 +162,7 @@ export function StudentFormDialog(props: StudentFormDialogProps) {
       }
       setOpen(false);
     } catch (error) {
-      toast({ variant: "destructive", title: tCommon("error"), description: getApiErrorMessage(error, tErr) });
+      showError(error);
     }
   };
 

@@ -620,7 +620,8 @@
     "noTeacherAssigned": "لم يتم تعيين معلم",
     "noStudentsInCircle": "لا يوجد طلاب في هذه الحلقة بعد",
     "addStudentsPrompt": "أضف طلاباً للبدء.",
-    "failedToLoad": "فشل تحميل تفاصيل الحلقة. يرجى المحاولة مرة أخرى."
+    "failedToLoad": "فشل تحميل تفاصيل الحلقة. يرجى المحاولة مرة أخرى.",
+    "circleDeleted": "تم حذف حلقة \"{name}\""
   },
   "Students": {
     "title": "الطلاب",

@@ -26,9 +26,9 @@ import {
 } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import { useToast } from "@/hooks/use-toast";
 import { useCreateUser, useUpdateUser, type User } from "@/hooks/use-users";
-import { getApiErrorMessage } from "@/lib/api-error";
 import { PHONE_PATTERN } from "@/lib/phone";
 
 type UserFormDialogProps =
@@ -45,7 +45,7 @@ export function UserFormDialog(props: UserFormDialogProps) {
   const tCommon = useTranslations("Common");
   const tAuth = useTranslations("Auth");
   const tRoles = useTranslations("Roles");
-  const tErr = useTranslations("ApiErrors");
+  const showError = useErrorToast();
   const { toast } = useToast();
 
   const [ownOpen, setOwnOpen] = useState(false);
@@ -107,11 +107,7 @@ export function UserFormDialog(props: UserFormDialogProps) {
       }
       setOpen(false);
     } catch (error) {
-      toast({
-        variant: "destructive",
-        title: editing ? tCommon("error") : t("createFailed"),
-        description: getApiErrorMessage(error, tErr),
-      });
+      showError(error, editing ? tCommon("error") : t("createFailed"));
     }
   };
 

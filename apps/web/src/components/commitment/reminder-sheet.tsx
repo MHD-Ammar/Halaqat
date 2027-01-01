@@ -15,9 +15,9 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import { useMyReminder, useSetReminder } from "@/hooks/use-reminder";
 import { useToast } from "@/hooks/use-toast";
-import { getApiErrorMessage } from "@/lib/api-error";
 import { askForNotifications, letGoHere, madeWithKey, pushHere, pushSupport, turnOffPushHere, turnOnPush } from "@/lib/push";
 
 const TIMES = reminderTimes();
@@ -32,7 +32,7 @@ function timeText(locale: string, time: string): string {
 
 export function ReminderSheet() {
   const t = useTranslations("Reminder");
-  const tErr = useTranslations("ApiErrors");
+  const showError = useErrorToast();
   const locale = useLocale();
   const { toast } = useToast();
   // (this device's own subscription: undefined until looked up, null when it has none)
@@ -83,7 +83,7 @@ export function ReminderSheet() {
       setDevice(here);
       setOpen(false);
     } catch (error) {
-      toast({ variant: "destructive", title: t("failed"), description: getApiErrorMessage(error, tErr) });
+      showError(error, t("failed"));
     } finally {
       setBusy(false);
     }
@@ -101,7 +101,7 @@ export function ReminderSheet() {
       toast({ title: t("off") });
       setOpen(false);
     } catch (error) {
-      toast({ variant: "destructive", title: t("failed"), description: getApiErrorMessage(error, tErr) });
+      showError(error, t("failed"));
     }
   };
 

@@ -620,7 +620,8 @@
     "noTeacherAssigned": "No teacher assigned",
     "noStudentsInCircle": "No students in this circle yet.",
     "addStudentsPrompt": "Add students to get started.",
-    "failedToLoad": "Failed to load circle details. Please try again."
+    "failedToLoad": "Failed to load circle details. Please try again.",
+    "circleDeleted": "Circle \"{name}\" deleted"
   },
   "Students": {
     "title": "Students",

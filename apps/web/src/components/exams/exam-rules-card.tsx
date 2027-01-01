@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import { useExamRules, useSaveExamRules } from "@/hooks/use-exam-lab";
 
 const TYPES = [MistakeType.MEMORIZATION, MistakeType.TASHKEEL, MistakeType.TAJWEED] as const;
@@ -26,6 +27,7 @@ export function ExamRulesCard() {
   const t = useTranslations("ExamRules");
   const tCommon = useTranslations("Common");
   const { toast } = useToast();
+  const showError = useErrorToast();
   const { data, isLoading, isError, refetch } = useExamRules();
   const save = useSaveExamRules();
   const [rules, setRules] = useState<ExamRules | null>(null);
@@ -44,8 +46,8 @@ export function ExamRulesCard() {
     try {
       await save.mutateAsync(rules);
       toast({ title: tCommon("success"), description: t("saved") });
-    } catch {
-      toast({ title: tCommon("error"), description: t("saveFailed"), variant: "destructive" });
+    } catch (error) {
+      showError(error, t("saveFailed"));
     }
   };
 

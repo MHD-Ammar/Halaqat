@@ -17,6 +17,7 @@ import {
   Form,
 } from "@/components/ui/form";
 import { useAdminEvents, useCreateEvent, useUpdateEvent, useDeleteEvent, type SeasonalEvent } from "@/hooks/use-admin-gamification";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import { useToast } from "@/hooks/use-toast";
 import { formatDate } from "@/lib/utils";
 
@@ -48,6 +49,7 @@ export function EventsTab() {
   const updateEvent = useUpdateEvent();
   const deleteEvent = useDeleteEvent();
   const { toast } = useToast();
+  const showError = useErrorToast();
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<SeasonalEvent | null>(null);
@@ -121,8 +123,8 @@ export function EventsTab() {
         toast({ title: t("toast.created") });
       }
       setIsDialogOpen(false);
-    } catch {
-      toast({ title: t("toast.operationFailed"), variant: "destructive" });
+    } catch (error) {
+      showError(error, t("toast.operationFailed"));
     }
   };
 
@@ -133,8 +135,8 @@ export function EventsTab() {
       toast({ title: t("toast.deleted") });
       setDeleteDialogOpen(false);
       setEventToDelete(null);
-    } catch {
-      toast({ title: t("toast.deleteFailed"), variant: "destructive" });
+    } catch (error) {
+      showError(error, t("toast.deleteFailed"));
     }
   };
 

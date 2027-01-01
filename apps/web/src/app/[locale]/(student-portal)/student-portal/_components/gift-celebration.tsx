@@ -7,9 +7,8 @@ import { createContext, useContext, useEffect, useMemo, type ReactNode } from "r
 import { useRewardWindows } from "@/components/gamification/reward-windows";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import { type ClaimAnswers, type ClaimMilestoneResult, type StudentMilestone } from "@/hooks/use-student-milestones";
-import { useToast } from "@/hooks/use-toast";
-import { getApiErrorMessage } from "@/lib/api-error";
 import { soundManager } from "@/lib/sounds";
 import { localizedText } from "@/lib/utils";
 
@@ -29,8 +28,7 @@ export const useGiftCelebration = () => useContext(GiftCelebrationContext);
  */
 export function GiftCelebrationProvider({ children }: { children: ReactNode }) {
   const t = useTranslations("StudentPortal");
-  const tErr = useTranslations("ApiErrors");
-  const { toast } = useToast();
+  const showError = useErrorToast();
   const { show, showWindow } = useRewardWindows();
 
   const answers = useMemo<ClaimAnswers>(
@@ -41,10 +39,10 @@ export function GiftCelebrationProvider({ children }: { children: ReactNode }) {
       },
       failed: (error) => {
         void soundManager.play("error");
-        toast({ variant: "destructive", title: t("claimGiftFailed"), description: getApiErrorMessage(error, tErr) });
+        showError(error, t("claimGiftFailed"));
       },
     }),
-    [show, showWindow, t, tErr, toast],
+    [show, showWindow, t, showError],
   );
 
   return <GiftCelebrationContext.Provider value={answers}>{children}</GiftCelebrationContext.Provider>;

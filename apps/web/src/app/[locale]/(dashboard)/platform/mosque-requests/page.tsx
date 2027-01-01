@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import {
   useDecideMosqueRequest,
   useMosqueRequests,
@@ -22,13 +23,12 @@ import {
 } from "@/hooks/use-mosque-requests";
 import { useToast } from "@/hooks/use-toast";
 import { useUserProfile } from "@/hooks/use-user-profile";
-import { getApiErrorMessage } from "@/lib/api-error";
 
 type Decision = { request: MosqueRequest; decision: "approve" | "reject" };
 
 export default function MosqueRequestsPage() {
   const t = useTranslations("MosqueRequests");
-  const tErrors = useTranslations("ApiErrors");
+  const showError = useErrorToast();
   const format = useFormatter();
   const { toast } = useToast();
   const { data: profile, isLoading: profileLoading } = useUserProfile();
@@ -44,7 +44,7 @@ export default function MosqueRequestsPage() {
       toast({ title: pending.decision === "approve" ? t("approved") : t("rejected") });
       setPending(null);
     } catch (error) {
-      toast({ variant: "destructive", title: t("failed"), description: getApiErrorMessage(error, tErrors) });
+      showError(error, t("failed"));
     }
   };
 

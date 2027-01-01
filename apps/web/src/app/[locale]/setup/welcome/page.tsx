@@ -26,16 +26,16 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useAuth, useMyCircles, useCreateCircle } from "@/hooks";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "@/i18n/routing";
-import { getApiErrorMessage } from "@/lib/api-error";
 
 export default function SetupWelcomePage() {
   const router = useRouter();
   const { toast } = useToast();
   const t = useTranslations("Setup");
   const tCommon = useTranslations("Common");
-  const tErrors = useTranslations("ApiErrors");
+  const showError = useErrorToast();
   const { user, isLoading: isAuthLoading } = useAuth();
   const { data: circles, isLoading: isCirclesLoading } = useMyCircles();
   const createCircle = useCreateCircle();
@@ -94,11 +94,7 @@ export default function SetupWelcomePage() {
       router.push("/setup/students");
     } catch (error: unknown) {
       setIsCreatingCircle(false);
-      toast({
-        variant: "destructive",
-        title: tCommon("error"),
-        description: getApiErrorMessage(error, tErrors),
-      });
+      showError(error);
     }
   };
 

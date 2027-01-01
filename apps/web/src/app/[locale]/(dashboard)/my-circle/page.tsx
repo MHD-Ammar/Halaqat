@@ -39,6 +39,7 @@ import {
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useStartSession } from "@/hooks";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import { useCirclePlans } from "@/hooks/use-memorization-plan";
 import { useSelectedCircle } from "@/hooks/use-selected-circle";
 import { useToast } from "@/hooks/use-toast";
@@ -51,6 +52,7 @@ import { cn, initialsOf } from "@/lib/utils";
 
 export default function DashboardPage() {
   const { toast } = useToast();
+  const showError = useErrorToast();
   const t = useTranslations("MyCircle");
   const tCommon = useTranslations("Common");
   const tSession = useTranslations("DailySession");
@@ -110,12 +112,8 @@ export default function DashboardPage() {
       });
       // Force refetch session
       refetch();
-    } catch {
-      toast({
-        variant: "destructive",
-        title: tCommon("error"),
-        description: t("sessionStartFailed"),
-      });
+    } catch (error) {
+      showError(error, t("sessionStartFailed"));
     }
   };
 
@@ -197,12 +195,12 @@ export default function DashboardPage() {
         });
         toast({ title: tCommon("success"), description: t("attendanceSaved") });
         return register;
-      } catch {
-        toast({ title: tCommon("error"), description: t("attendanceSaveFailed"), variant: "destructive" });
+      } catch (error) {
+        showError(error, t("attendanceSaveFailed"));
         return null;
       }
     },
-    [session, updateMutation, toast, t, tCommon],
+    [session, updateMutation, toast, t, tCommon, showError],
   );
 
   // The latest marks, read after a save returns (marks made meanwhile included)

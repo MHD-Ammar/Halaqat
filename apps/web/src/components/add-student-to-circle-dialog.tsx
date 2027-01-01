@@ -30,9 +30,9 @@ import {
 } from "@/components/ui/dialog";
 import { useAssignStudentToCircle } from "@/hooks/use-assign-student-to-circle";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import { useToast } from "@/hooks/use-toast";
 import { useUnassignedStudents } from "@/hooks/use-unassigned-students";
-import { getApiErrorMessage } from "@/lib/api-error";
 
 interface AddStudentToCircleDialogProps {
   /** The circle ID to add students to */
@@ -57,7 +57,7 @@ export function AddStudentToCircleDialog({
   const [search, setSearch] = useState("");
   const { toast } = useToast();
   const t = useTranslations("AddToCircle");
-  const tErr = useTranslations("ApiErrors");
+  const showError = useErrorToast();
 
   const debouncedSearch = useDebouncedValue(search);
 
@@ -86,11 +86,7 @@ export function AddStudentToCircleDialog({
       setOpen(false);
       setSearch("");
     } catch (error: unknown) {
-      toast({
-        variant: "destructive",
-        title: t("addFailed"),
-        description: getApiErrorMessage(error, tErr),
-      });
+      showError(error, t("addFailed"));
     }
   };
 

@@ -16,17 +16,17 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import { useImportStudents, type ImportedStudent } from "@/hooks/use-student-import";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "@/i18n/routing";
-import { getApiErrorMessage } from "@/lib/api-error";
 
 export default function SetupStudentsPage() {
   const router = useRouter();
   const { toast } = useToast();
   const t = useTranslations("Setup");
   const tCommon = useTranslations("Common");
-  const tErrors = useTranslations("ApiErrors");
+  const showError = useErrorToast();
   const importStudents = useImportStudents();
 
   const [circleId, setCircleId] = useState<string | null>(null);
@@ -63,7 +63,7 @@ export default function SetupStudentsPage() {
       toast({ title: tCommon("success"), description: t("successMessage", { count: out.count }) });
       setCreated(out.created);
     } catch (error) {
-      toast({ variant: "destructive", title: tCommon("error"), description: getApiErrorMessage(error, tErrors) });
+      showError(error);
     }
   };
 

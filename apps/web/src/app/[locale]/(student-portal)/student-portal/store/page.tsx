@@ -18,10 +18,10 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import { useStudentDashboard } from "@/hooks/use-student-portal";
 import { useStoreItems, usePurchaseItem, StoreItemWithStatus } from "@/hooks/use-student-store";
 import { useToast } from "@/hooks/use-toast";
-import { getApiErrorMessage } from "@/lib/api-error";
 import { localizedText } from "@/lib/utils";
 
 import { PurchaseHistory } from "./_components/PurchaseHistory";
@@ -36,7 +36,7 @@ export default function StudentStorePage() {
   const { data: dashboardData, isLoading: isDashboardLoading } = useStudentDashboard();
   const purchaseMutation = usePurchaseItem();
   const rewardWindows = useRewardWindows();
-  const tErr = useTranslations("ApiErrors");
+  const showError = useErrorToast();
 
   const [selectedItem, setSelectedItem] = useState<StoreItemWithStatus | null>(null);
 
@@ -67,11 +67,7 @@ export default function StudentStorePage() {
         description: localizedText(locale, selectedItem.name, selectedItem.nameAr),
       });
     } catch (error: unknown) {
-       toast({
-         title: t("Store.purchaseError"),
-         description: getApiErrorMessage(error, tErr),
-         variant: "destructive",
-       });
+       showError(error, t("Store.purchaseError"));
     } finally {
       setSelectedItem(null);
     }

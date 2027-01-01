@@ -24,6 +24,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import { useCreateCustomRule } from "@/hooks/use-settings";
 import { useToast } from "@/hooks/use-toast";
 
@@ -35,6 +36,7 @@ export function CreateCustomRuleDialog({ children }: CreateCustomRuleDialogProps
   const t = useTranslations("Settings");
   const tCommon = useTranslations("Common");
   const { toast } = useToast();
+  const showError = useErrorToast();
   const createRule = useCreateCustomRule();
 
   const [isOpen, setIsOpen] = useState(false);
@@ -76,12 +78,8 @@ export function CreateCustomRuleDialog({ children }: CreateCustomRuleDialogProps
 
       resetForm();
       setIsOpen(false);
-    } catch {
-      toast({
-        variant: "destructive",
-        title: tCommon("error"),
-        description: t("customRules.createFailed"),
-      });
+    } catch (error) {
+      showError(error, t("customRules.createFailed"));
     }
   };
 

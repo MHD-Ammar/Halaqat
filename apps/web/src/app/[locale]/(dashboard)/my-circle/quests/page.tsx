@@ -17,6 +17,7 @@ import { DataTable } from "@/components/shared/data-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import { useSelectedCircle } from "@/hooks/use-selected-circle";
 import {
   useTeacherQuests,
@@ -43,6 +44,7 @@ export default function CircleQuestsPage() {
   const updateQuest = useUpdateTeacherQuest();
   const deleteQuest = useDeleteTeacherQuest();
   const { toast } = useToast();
+  const showError = useErrorToast();
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingQuest, setEditingQuest] = useState<TeacherQuest | null>(null);
@@ -73,8 +75,8 @@ export default function CircleQuestsPage() {
         toast({ title: t("toast.created") });
       }
       setIsDialogOpen(false);
-    } catch {
-      toast({ title: t("toast.operationFailed"), variant: "destructive" });
+    } catch (error) {
+      showError(error, t("toast.operationFailed"));
     }
   };
 
@@ -85,8 +87,8 @@ export default function CircleQuestsPage() {
       toast({ title: t("toast.deleted") });
       setDeleteDialogOpen(false);
       setQuestToDelete(null);
-    } catch {
-      toast({ title: t("toast.deleteFailed"), variant: "destructive" });
+    } catch (error) {
+      showError(error, t("toast.deleteFailed"));
     }
   };
 

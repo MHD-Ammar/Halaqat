@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useGenerateCredentials, type Student, type StudentCredentials } from "@/hooks";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import { useToast } from "@/hooks/use-toast";
 
 interface StudentCredentialsDialogProps {
@@ -29,6 +30,7 @@ export function StudentCredentialsDialog({
   const t = useTranslations("Students");
   const tCommon = useTranslations("Common");
   const { toast } = useToast();
+  const showError = useErrorToast();
   const generateCredentials = useGenerateCredentials();
 
   const [credentials, setCredentials] = useState<StudentCredentials | null>(null);
@@ -46,12 +48,8 @@ export function StudentCredentialsDialog({
         title: t("credentialsGenerated"),
         description: t("credentialsDialogDesc", { name: student.name }),
       });
-    } catch {
-      toast({
-        title: tCommon("error"),
-        description: t("credentialsFailed"),
-        variant: "destructive",
-      });
+    } catch (error) {
+      showError(error, t("credentialsFailed"));
     }
   };
 

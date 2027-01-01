@@ -15,6 +15,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import {
   parentReportUrl,
   useIssueParentLink,
@@ -23,7 +24,6 @@ import {
   useSaveParentNote,
 } from "@/hooks/use-parent-access";
 import { useToast } from "@/hooks/use-toast";
-import { getApiErrorMessage } from "@/lib/api-error";
 
 interface ParentLinkCardProps {
   studentId: string;
@@ -34,8 +34,7 @@ interface ParentLinkCardProps {
 
 export function ParentLinkCard({ studentId, studentName, canEdit }: ParentLinkCardProps) {
   const t = useTranslations("ParentLink");
-  const tErrors = useTranslations("ApiErrors");
-  const tCommon = useTranslations("Common");
+  const showError = useErrorToast();
   const locale = useLocale();
   const { toast } = useToast();
   const { data: info, isLoading, isError, error, refetch } = useParentLink(studentId);
@@ -53,8 +52,6 @@ export function ParentLinkCard({ studentId, studentName, canEdit }: ParentLinkCa
   if (isError && (error as { response?: { status?: number } })?.response?.status === 403) return null;
 
   const url = info?.token ? parentReportUrl(info.token, locale) : null;
-  const failed = (error: unknown) =>
-    toast({ variant: "destructive", title: tCommon("error"), description: getApiErrorMessage(error, tErrors) });
 
   const makeLink = async () => {
     try {
@@ -62,7 +59,7 @@ export function ParentLinkCard({ studentId, studentName, canEdit }: ParentLinkCa
       setFreshCode(made.code);
       setConfirm(null);
     } catch (error) {
-      failed(error);
+      showError(error);
     }
   };
 
@@ -73,7 +70,7 @@ export function ParentLinkCard({ studentId, studentName, canEdit }: ParentLinkCa
       setConfirm(null);
       toast({ title: t("stopped") });
     } catch (error) {
-      failed(error);
+      showError(error);
     }
   };
 
@@ -193,7 +190,7 @@ export function ParentLinkCard({ studentId, studentName, canEdit }: ParentLinkCa
                         await saveNote.mutateAsync(note);
                         toast({ title: t("noteSaved") });
                       } catch (error) {
-                        failed(error);
+                        showError(error);
                       }
                     }}
                     busy={saveNote.isPending}

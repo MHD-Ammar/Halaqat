@@ -16,16 +16,16 @@ import { useRewardWindows } from "@/components/gamification/reward-windows";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import { useHomeReview, useRecordHomeReview } from "@/hooks/use-home-review";
 import { useMyMemory } from "@/hooks/use-memory-map";
 import { useToast } from "@/hooks/use-toast";
-import { getApiErrorMessage } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 
 export function HomeReviewSheet({ dueReview }: { dueReview: number[] }) {
   const t = useTranslations("HomeReview");
   const tCommon = useTranslations("Common");
-  const tErr = useTranslations("ApiErrors");
+  const showError = useErrorToast();
   const { toast } = useToast();
   const { data: review, isLoading: reviewLoading, isError: reviewError, refetch: refetchReview } = useHomeReview();
   const { data: memory, isLoading: memoryLoading, isError: memoryError, refetch: refetchMemory } = useMyMemory();
@@ -97,7 +97,7 @@ export function HomeReviewSheet({ dueReview }: { dueReview: number[] }) {
       });
       toast({ title: t("saved", { xp: result.xp }) });
     } catch (error) {
-      toast({ variant: "destructive", title: t("saveFailed"), description: getApiErrorMessage(error, tErr) });
+      showError(error, t("saveFailed"));
     }
   };
 

@@ -40,6 +40,7 @@ import {
   useRereadMilestones,
 } from "@/hooks/use-admin-gamification";
 import { useAvatarFrames } from "@/hooks/use-avatar-frames";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import { useToast } from "@/hooks/use-toast";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { limitValues } from "@/lib/form-limits";
@@ -85,6 +86,7 @@ const CHECKS: { [K in "targetLevel" | "title" | "rewardValue"]: (value: Mileston
 
 export function MilestonesTab() {
   const t = useTranslations("GamificationHub.milestones");
+  const showError = useErrorToast();
   const tErr = useTranslations("ApiErrors");
   const tValidation = useTranslations("Validation");
   const locale = useLocale();
@@ -120,7 +122,7 @@ export function MilestonesTab() {
         toast({ title: t("toast.deletedElsewhere"), variant: "destructive" });
         return;
       }
-      toast({ title: t("toast.operationFailed"), description: getApiErrorMessage(error, tErr, { frames: frameNames.list }), variant: "destructive" });
+      showError(error, t("toast.operationFailed"), { frames: frameNames.list });
     },
     // An edit goes again only while no other admin has changed what it sends (checked against the
     // row the save came from, whatever the form shows now)
@@ -128,7 +130,7 @@ export function MilestonesTab() {
       if (!save.edited) return "resend";
       const now = await rowNow(rereadMilestones, save.edited.id);
       if (now.kind === "readFailed") {
-        toast({ title: t("toast.operationFailed"), description: getApiErrorMessage(now.error, tErr), variant: "destructive" });
+        showError(now.error, t("toast.operationFailed"));
         return "stop";
       }
       if (now.kind === "gone") {
@@ -236,7 +238,7 @@ export function MilestonesTab() {
       const now = await rowNow(rereadMilestones, editingMilestone.id);
       // (the server couldn't be read: nothing is saved, and the form stays as it is)
       if (now.kind === "readFailed") {
-        toast({ title: t("toast.operationFailed"), description: getApiErrorMessage(now.error, tErr), variant: "destructive" });
+        showError(now.error, t("toast.operationFailed"));
         return;
       }
       if (now.kind === "gone") {
@@ -309,7 +311,7 @@ export function MilestonesTab() {
         toast({ title: t("toast.unknownOutcome"), variant: "destructive" });
         return;
       }
-      toast({ title: t("toast.deleteFailed"), description: getApiErrorMessage(error, tErr), variant: "destructive" });
+      showError(error, t("toast.deleteFailed"));
     }
   };
 

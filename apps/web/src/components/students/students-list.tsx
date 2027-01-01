@@ -31,6 +31,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDeleteStudent, useStudents, type Student } from "@/hooks";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import { useToast } from "@/hooks/use-toast";
 import { Link } from "@/i18n/routing";
 
@@ -40,6 +41,7 @@ export function StudentsList({ view }: { view: "mosque" | "teacher" }) {
   const t = useTranslations("Students");
   const tCommon = useTranslations("Common");
   const { toast } = useToast();
+  const showError = useErrorToast();
   const isAdmin = view === "mosque";
 
   const [page, setPage] = useState(1);
@@ -70,8 +72,8 @@ export function StudentsList({ view }: { view: "mosque" | "teacher" }) {
       await deleteStudent.mutateAsync(selected.id);
       setDialog(null);
       toast({ title: t("studentDeleted"), description: t("deleteSuccess") });
-    } catch {
-      toast({ variant: "destructive", title: tCommon("error") });
+    } catch (error) {
+      showError(error);
     }
   };
 

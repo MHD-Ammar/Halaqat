@@ -17,6 +17,7 @@ import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "@/i18n/routing";
 import { TOKEN_COOKIE_NAME } from "@/lib/api";
@@ -26,6 +27,7 @@ import { authService } from "@/services/auth.service";
 export default function StudentLoginPage() {
   const router = useRouter();
   const { toast } = useToast();
+  const showError = useErrorToast();
   const [isLoading, setIsLoading] = useState(false);
   const t = useTranslations("StudentLogin");
 
@@ -76,12 +78,8 @@ export default function StudentLoginPage() {
 
       router.push("/student-portal");
       router.refresh();
-    } catch {
-      toast({
-        variant: "destructive",
-        title: t("loginFailed"),
-        description: t("invalidCredentials"),
-      });
+    } catch (error) {
+      showError(error, t("loginFailed"));
     } finally {
       setIsLoading(false);
     }

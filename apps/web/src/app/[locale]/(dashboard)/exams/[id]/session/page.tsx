@@ -21,7 +21,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
-import { useToast } from "@/hooks";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import {
   type ExamQuestionInput,
   type MarkedWord,
@@ -31,7 +31,6 @@ import {
   useSubmitExam,
 } from "@/hooks/use-exam-lab";
 import { Link } from "@/i18n/routing";
-import { getApiErrorMessage } from "@/lib/api-error";
 import { cn, joinList } from "@/lib/utils";
 
 type Step = "SETUP" | "QUESTIONS" | "DONE";
@@ -63,9 +62,8 @@ export default function ExamSessionPage({ params }: { params: Promise<{ id: stri
   const { id: studentId } = use(params);
   const t = useTranslations("ExamLab");
   const tCommon = useTranslations("Common");
-  const tErrors = useTranslations("ApiErrors");
+  const showError = useErrorToast();
   const locale = useLocale();
-  const { toast } = useToast();
   const { data: rules, isLoading: rulesLoading, isError: rulesError, refetch: refetchRules } = useExamRules();
   // "Start a new exam" on a juz's history page opens the lab on that juz
   const juzParam = Number(useSearchParams().get("juz"));
@@ -133,7 +131,7 @@ export default function ExamSessionPage({ params }: { params: Promise<{ id: stri
       setStep("DONE");
       window.scrollTo({ top: 0 });
     } catch (error) {
-      toast({ title: tCommon("error"), description: getApiErrorMessage(error, tErrors), variant: "destructive" });
+      showError(error);
     }
   };
 

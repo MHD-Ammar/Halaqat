@@ -7,16 +7,16 @@ import { useState } from "react";
 import { useRewardWindows } from "@/components/gamification/reward-windows";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import { type Achievement } from "@/hooks/use-student-achievements";
 import { QuestWithCompletion, useCompleteQuest, useStudentQuests } from "@/hooks/use-student-quests";
 import { useToast } from "@/hooks/use-toast";
-import { getApiErrorMessage } from "@/lib/api-error";
 
 import { QuestCard, type QuestCompletion, type QuestRewards } from "../_components/QuestCard";
 
 export default function QuestsPage() {
   const t = useTranslations();
-  const tErr = useTranslations("ApiErrors");
+  const showError = useErrorToast();
   const { toast } = useToast();
   const { data: groupedQuests, isLoading: isQuestsLoading } = useStudentQuests();
   const completeQuestMutation = useCompleteQuest();
@@ -58,11 +58,7 @@ export default function QuestsPage() {
       });
       return celebrated ? "celebrated" : "done";
     } catch (error: unknown) {
-      toast({
-        title: t("Common.error"),
-        description: getApiErrorMessage(error, tErr),
-        variant: "destructive",
-      });
+      showError(error, t("Common.error"));
       return "failed";
     } finally {
       setIsSubmitting(false);

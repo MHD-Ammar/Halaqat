@@ -13,21 +13,12 @@ import { useEffect, useState } from "react";
 
 import { CreateCircleDialog } from "@/components/create-circle-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
 } from "@/components/ui/card";
+import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -36,6 +27,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCircles, useDeleteCircle, useAuth, Circle } from "@/hooks";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import { useToast } from "@/hooks/use-toast";
 import { Link, useRouter } from "@/i18n/routing";
 
@@ -51,6 +43,7 @@ export default function CirclesPage() {
   const router = useRouter();
   const t = useTranslations("Circles");
   const tCommon = useTranslations("Common");
+  const showError = useErrorToast();
   const [circleToDelete, setCircleToDelete] = useState<{
     id: string;
     name: string;
@@ -78,18 +71,11 @@ export default function CirclesPage() {
 
     try {
       await deleteMutation.mutateAsync(circleToDelete.id);
-      toast({
-        title: tCommon("success"),
-        description: tCommon("delete") + " " + circleToDelete.name,
-      });
+      toast({ title: t("circleDeleted", { name: circleToDelete.name }) });
       setDeleteDialogOpen(false);
       setCircleToDelete(null);
-    } catch {
-      toast({
-        variant: "destructive",
-        title: tCommon("error"),
-        description: tCommon("error"),
-      });
+    } catch (error) {
+      showError(error);
     }
   };
 
@@ -220,26 +206,17 @@ export default function CirclesPage() {
         }}
         circle={circleToEdit}
       />
-      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("deleteCircle")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("deleteConfirmation")}
-              {circleToDelete && ` (${circleToDelete.name})`}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={confirmDelete}
-            >
-              {tCommon("delete")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmationDialog
+        open={deleteDialogOpen}
+        onOpenChange={setDeleteDialogOpen}
+        title={t("deleteCircle")}
+        description={`${t("deleteConfirmation")}${circleToDelete ? ` (${circleToDelete.name})` : ""}`}
+        confirmLabel={tCommon("delete")}
+        variant="destructive"
+        isPending={deleteMutation.isPending}
+        closeOnConfirm={false}
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }

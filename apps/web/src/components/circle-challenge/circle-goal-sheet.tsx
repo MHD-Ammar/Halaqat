@@ -23,8 +23,8 @@ import {
   useCreateCircleChallenge,
   useRemoveCircleChallenge,
 } from "@/hooks/use-circle-challenge";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import { useToast } from "@/hooks/use-toast";
-import { getApiErrorMessage } from "@/lib/api-error";
 import { addDays, cn, daysInRange, formatDate } from "@/lib/utils";
 
 import { goalText } from "./goal-text";
@@ -35,7 +35,7 @@ const DEFAULT_DAYS = 28;
 export function CircleGoalSheet({ circleId }: { circleId: string }) {
   const t = useTranslations("CircleGoal");
   const tCommon = useTranslations("Common");
-  const tErr = useTranslations("ApiErrors");
+  const showError = useErrorToast();
   const locale = useLocale();
   const { toast } = useToast();
   const { data } = useCircleChallenges(circleId);
@@ -66,7 +66,7 @@ export function CircleGoalSheet({ circleId }: { circleId: string }) {
       await create.mutateAsync({ metric, target, weeklyCap: cap, startDate, endDate, reward: reward.trim() || undefined });
       toast({ title: t("saved") });
     } catch (error) {
-      toast({ variant: "destructive", title: t("saveFailed"), description: getApiErrorMessage(error, tErr) });
+      showError(error, t("saveFailed"));
     }
   };
 
@@ -181,7 +181,7 @@ export function CircleGoalSheet({ circleId }: { circleId: string }) {
               await remove.mutateAsync(confirmRemove.id);
               toast({ title: t("removed") });
             } catch (error) {
-              toast({ variant: "destructive", title: t("removeFailed"), description: getApiErrorMessage(error, tErr) });
+              showError(error, t("removeFailed"));
             }
             setConfirmRemove(null);
           }}

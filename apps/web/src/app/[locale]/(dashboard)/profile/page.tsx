@@ -30,6 +30,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks";
 import { useChangePassword } from "@/hooks/use-change-password";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import { useToast } from "@/hooks/use-toast";
 import { useUpdateProfile } from "@/hooks/use-update-profile";
 import { initialsOf } from "@/lib/utils";
@@ -37,6 +38,7 @@ import { initialsOf } from "@/lib/utils";
 export default function ProfilePage() {
   const { user, isLoading } = useAuth();
   const { toast } = useToast();
+  const showError = useErrorToast();
   const updateProfile = useUpdateProfile();
   const changePassword = useChangePassword();
   const t = useTranslations("Profile");
@@ -94,12 +96,8 @@ export default function ProfilePage() {
         description: tCommon("success"),
       });
       profileForm.reset({ name: data.name });
-    } catch {
-      toast({
-        title: tCommon("error"),
-        description: tCommon("error"),
-        variant: "destructive",
-      });
+    } catch (error) {
+      showError(error);
     }
   };
 

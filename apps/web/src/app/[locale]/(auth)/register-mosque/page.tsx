@@ -18,16 +18,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import { useSubmitMosqueRequest } from "@/hooks/use-mosque-requests";
-import { useToast } from "@/hooks/use-toast";
 import { Link } from "@/i18n/routing";
-import { getApiErrorMessage } from "@/lib/api-error";
 
 export default function RegisterMosquePage() {
   const t = useTranslations("MosqueSignup");
   const tCommon = useTranslations("Common");
-  const tErrors = useTranslations("ApiErrors");
-  const { toast } = useToast();
+  const showError = useErrorToast();
   const submit = useSubmitMosqueRequest();
   const [sent, setSent] = useState(false);
 
@@ -60,7 +58,7 @@ export default function RegisterMosquePage() {
       await submit.mutateAsync({ ...data, city: data.city || undefined, note: data.note || undefined });
       setSent(true);
     } catch (error) {
-      toast({ variant: "destructive", title: tCommon("error"), description: getApiErrorMessage(error, tErrors) });
+      showError(error);
     }
   };
 

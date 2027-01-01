@@ -13,9 +13,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import { useToast } from "@/hooks/use-toast";
 import { type CircleRestDays, type RestDays, useAddRestDays, useRemoveRestDays, useRestDays } from "@/hooks/use-week";
-import { getApiErrorMessage } from "@/lib/api-error";
 import { formatDate } from "@/lib/utils";
 
 /** "Jan 9" for one day, "Jan 9 to Jan 12" for a run of days */
@@ -33,7 +33,7 @@ export function isRestToday(data: CircleRestDays | undefined): boolean {
 /** The teacher's sheet for the circle's rest days: declare a run of days, or take one back */
 export function RestDaysSheet({ circleId }: { circleId: string }) {
   const t = useTranslations("RestDays");
-  const tErr = useTranslations("ApiErrors");
+  const showError = useErrorToast();
   const locale = useLocale();
   const { toast } = useToast();
   const { data } = useRestDays(circleId);
@@ -54,7 +54,7 @@ export function RestDaysSheet({ circleId }: { circleId: string }) {
       setReason("");
       toast({ title: t("saved") });
     } catch (error) {
-      toast({ variant: "destructive", title: t("saveFailed"), description: getApiErrorMessage(error, tErr) });
+      showError(error, t("saveFailed"));
     }
   };
 
@@ -114,7 +114,7 @@ export function RestDaysSheet({ circleId }: { circleId: string }) {
                   onClick={() =>
                     remove.mutate(r.id, {
                       onSuccess: () => toast({ title: t("removed") }),
-                      onError: (error) => toast({ variant: "destructive", title: t("removeFailed"), description: getApiErrorMessage(error, tErr) }),
+                      onError: (error) => showError(error, t("removeFailed")),
                     })
                   }
                 >

@@ -18,6 +18,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useCircles } from "@/hooks/use-circles";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import {
   fileToBase64,
   textToBase64,
@@ -27,7 +28,6 @@ import {
   type ImportPreview,
 } from "@/hooks/use-student-import";
 import { useToast } from "@/hooks/use-toast";
-import { getApiErrorMessage } from "@/lib/api-error";
 import { joinList } from "@/lib/utils";
 
 /** Files the server reads, kept well under its request limit */
@@ -36,7 +36,7 @@ const MAX_FILE_BYTES = 70 * 1024;
 export function ImportStudentsDialog() {
   const t = useTranslations("StudentImport");
   const locale = useLocale();
-  const tErrors = useTranslations("ApiErrors");
+  const showError = useErrorToast();
   const { toast } = useToast();
   const { data: circles = [] } = useCircles();
   const preview = usePreviewImport();
@@ -68,7 +68,7 @@ export function ImportStudentsDialog() {
     try {
       setResult(await preview.mutateAsync(file));
     } catch (error) {
-      toast({ variant: "destructive", title: t("readFailed"), description: getApiErrorMessage(error, tErrors) });
+      showError(error, t("readFailed"));
     }
   };
 
@@ -88,7 +88,7 @@ export function ImportStudentsDialog() {
       setCreated(out.created);
       toast({ title: t("imported", { count: out.count }) });
     } catch (error) {
-      toast({ variant: "destructive", title: t("importFailed"), description: getApiErrorMessage(error, tErrors) });
+      showError(error, t("importFailed"));
     }
   };
 

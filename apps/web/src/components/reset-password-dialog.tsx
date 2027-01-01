@@ -20,6 +20,7 @@ import {
 import {
   Form,
 } from "@/components/ui/form";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import { toast } from "@/hooks/use-toast";
 import { useResetPassword, type User } from "@/hooks/use-users";
 
@@ -41,6 +42,7 @@ export function ResetPasswordDialog({
   onOpenChange,
 }: ResetPasswordDialogProps) {
   const t = useTranslations("Admin");
+  const showError = useErrorToast();
   const tCommon = useTranslations("Common");
   const resetPasswordMutation = useResetPassword();
 
@@ -72,12 +74,8 @@ export function ResetPasswordDialog({
       });
 
       onOpenChange(false);
-    } catch {
-      toast({
-        variant: "destructive",
-        title: tCommon("error"),
-        description: tCommon("error"),
-      });
+    } catch (error) {
+      showError(error);
     }
   };
 

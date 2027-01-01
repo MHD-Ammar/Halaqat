@@ -17,6 +17,7 @@ import { useMemo, useState } from "react";
 
 import { ATTENDANCE_CYCLE, ATTENDANCE_LOOK } from "@/components/attendance/attendance-status";
 import { Button } from "@/components/ui/button";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import { useToast } from "@/hooks/use-toast";
 import { type PreviousUnsaved, usePreviousUnsaved, useSavePreviousDay } from "@/hooks/use-today-session";
 import { useUserProfile } from "@/hooks/use-user-profile";
@@ -76,6 +77,7 @@ function PreviousDay({
   const tCommon = useTranslations("Common");
   const format = useFormatter();
   const { toast } = useToast();
+  const showError = useErrorToast();
   const save = useSavePreviousDay(circleId);
   const [marking, setMarking] = useState(false);
   const [marks, setMarks] = useState<ReadonlyMap<string, AttendanceStatus>>(new Map());
@@ -85,8 +87,8 @@ function PreviousDay({
     try {
       await save.mutateAsync({ previous, marks });
       toast({ title: tCommon("success"), description: t("attendanceSaved") });
-    } catch {
-      toast({ title: tCommon("error"), description: t("attendanceSaveFailed"), variant: "destructive" });
+    } catch (error) {
+      showError(error, t("attendanceSaveFailed"));
     }
   };
 

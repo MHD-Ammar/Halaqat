@@ -6,10 +6,9 @@ import { useTranslations } from "next-intl";
 import { useState, useEffect, useMemo } from "react";
 
 import { type EarnedRewards } from "@/components/gamification/reward-windows";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import { type Achievement } from "@/hooks/use-student-achievements";
 import { type QuestWithCompletion, useLogQuestProgress } from "@/hooks/use-student-quests";
-import { useToast } from "@/hooks/use-toast";
-import { getApiErrorMessage } from "@/lib/api-error";
 import { soundManager } from "@/lib/sounds";
 
 /** What a finished quest gave: its XP, a new level, new badges */
@@ -35,9 +34,7 @@ interface QuestCardProps {
 export function QuestCard({ quest, onComplete, isSubmitting, onRewards }: QuestCardProps) {
   const tQuestCategory = useTranslations("QuestCategory");
   const t = useTranslations("StudentPortal");
-  const tCommon = useTranslations("Common");
-  const tErr = useTranslations("ApiErrors");
-  const { toast } = useToast();
+  const showError = useErrorToast();
   const [isPending, setIsPending] = useState(false);
   const [justCompleted, setJustCompleted] = useState(false);
   const { mutateAsync: logProgress, isPending: isLoggingProgress } = useLogQuestProgress();
@@ -79,7 +76,7 @@ export function QuestCard({ quest, onComplete, isSubmitting, onRewards }: QuestC
       }
     } catch (error) {
       void soundManager.play("error");
-      toast({ variant: "destructive", title: tCommon("error"), description: getApiErrorMessage(error, tErr) });
+      showError(error);
     } finally {
       setIsPending(false);
     }

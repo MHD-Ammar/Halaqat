@@ -33,6 +33,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import {
   useDeleteCustomRule,
   useMosqueSettings,
@@ -47,6 +48,7 @@ export default function AdminSettingsPage() {
   const t = useTranslations("Settings");
   const tCommon = useTranslations("Common");
   const { toast } = useToast();
+  const showError = useErrorToast();
 
   // ==================== MOSQUE SETTINGS ====================
   const { data: mosque, isLoading: isMosqueLoading } = useMosqueSettings();
@@ -95,12 +97,8 @@ export default function AdminSettingsPage() {
         title: t("messages.success"),
         description: t("messages.mosqueUpdated"),
       });
-    } catch {
-      toast({
-        title: t("messages.error"),
-        description: t("messages.mosqueUpdateFailed"),
-        variant: "destructive",
-      });
+    } catch (error) {
+      showError(error, t("messages.mosqueUpdateFailed"));
     }
   };
 
@@ -143,12 +141,8 @@ export default function AdminSettingsPage() {
         title: t("messages.success"),
         description: t("messages.rulesUpdated"),
       });
-    } catch {
-      toast({
-        title: t("messages.error"),
-        description: t("messages.rulesUpdateFailed"),
-        variant: "destructive",
-      });
+    } catch (error) {
+      showError(error, t("messages.rulesUpdateFailed"));
     }
   };
 
@@ -159,12 +153,8 @@ export default function AdminSettingsPage() {
         title: tCommon("success"),
         description: t("customRules.deleted"),
       });
-    } catch {
-      toast({
-        title: tCommon("error"),
-        description: t("customRules.deleteFailed"),
-        variant: "destructive",
-      });
+    } catch (error) {
+      showError(error, t("customRules.deleteFailed"));
     }
   };
 

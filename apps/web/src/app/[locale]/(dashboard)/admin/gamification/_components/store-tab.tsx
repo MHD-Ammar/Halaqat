@@ -34,6 +34,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { useAdminStoreItems, useRereadStoreItems, useCreateStoreItem, useUpdateStoreItem, useDeleteStoreItem, useSetStoreItemActive, useItemsBeingSaved, type StoreItemChange, type StoreItem } from "@/hooks/use-admin-store-items";
 import { useAvatarFrames } from "@/hooks/use-avatar-frames";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import { useToast } from "@/hooks/use-toast";
 import { extractApiMessage, getApiErrorMessage } from "@/lib/api-error";
 import { limitValues } from "@/lib/form-limits";
@@ -102,6 +103,7 @@ export function StoreTab() {
   const tCommon = useTranslations("Common");
   const locale = useLocale();
   const tAdmin = useTranslations("AdminGamification");
+  const showError = useErrorToast();
   const tErr = useTranslations("ApiErrors");
   const tValidation = useTranslations("Validation");
   const frameNames = useAvatarFrames();
@@ -161,7 +163,7 @@ export function StoreTab() {
           return;
         }
       }
-      toast({ title: t("toast.operationFailed"), description: getApiErrorMessage(error, tErr, { frames: frameNames.list }), variant: "destructive" });
+      showError(error, t("toast.operationFailed"), { frames: frameNames.list });
     },
     // An edit goes again only while no other admin has changed what it sends (checked against the
     // row the save came from, whatever the form shows now)
@@ -169,7 +171,7 @@ export function StoreTab() {
       if (!save.edited) return "resend";
       const now = await rowNow(rereadItems, save.edited.id);
       if (now.kind === "readFailed") {
-        toast({ title: t("toast.operationFailed"), description: getApiErrorMessage(now.error, tErr), variant: "destructive" });
+        showError(now.error, t("toast.operationFailed"));
         return "stop";
       }
       if (now.kind === "gone") {
@@ -290,7 +292,7 @@ export function StoreTab() {
       const now = await rowNow(rereadItems, editingItem.id);
       // (the server couldn't be read: nothing is saved, and the form stays as it is)
       if (now.kind === "readFailed") {
-        toast({ title: t("toast.operationFailed"), description: getApiErrorMessage(now.error, tErr), variant: "destructive" });
+        showError(now.error, t("toast.operationFailed"));
         return;
       }
       if (now.kind === "gone") {
@@ -379,7 +381,7 @@ export function StoreTab() {
         toast({ title: t("toast.unknownOutcome"), variant: "destructive" });
         return;
       }
-      toast({ title: t("toast.deleteFailed"), description: getApiErrorMessage(error, tErr), variant: "destructive" });
+      showError(error, t("toast.deleteFailed"));
     }
   };
 
@@ -444,7 +446,7 @@ export function StoreTab() {
                   // (not confirmed: the list, read again, shows whether it went)
                   saveFailure(error, sentOffline) === "unknown"
                     ? toast({ title: t("toast.unknownOutcome"), variant: "destructive" })
-                    : toast({ title: t("toast.operationFailed"), description: getApiErrorMessage(error, tErr), variant: "destructive" }),
+                    : showError(error, t("toast.operationFailed")),
                 );
             }}
             // (only the row being saved waits)

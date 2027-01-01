@@ -37,6 +37,7 @@ import {
   type Achievement,
   type AchievementCriteriaType,
 } from "@/hooks/use-admin-gamification";
+import { useErrorToast } from "@/hooks/use-error-toast";
 import { useToast } from "@/hooks/use-toast";
 import { wholeNumber } from "@/lib/number-box";
 
@@ -82,6 +83,7 @@ export function AchievementsTab() {
   const updateAchievement = useUpdateAchievement();
   const deleteAchievement = useDeleteAchievement();
   const { toast } = useToast();
+  const showError = useErrorToast();
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingAchievement, setEditingAchievement] = useState<Achievement | null>(null);
@@ -148,8 +150,8 @@ export function AchievementsTab() {
         toast({ title: t("toast.created") });
       }
       setIsDialogOpen(false);
-    } catch {
-      toast({ title: t("toast.operationFailed"), variant: "destructive" });
+    } catch (error) {
+      showError(error, t("toast.operationFailed"));
     }
   };
 
@@ -160,8 +162,8 @@ export function AchievementsTab() {
       toast({ title: t("toast.deleted") });
       setDeleteDialogOpen(false);
       setAchievementToDelete(null);
-    } catch {
-      toast({ title: t("toast.deleteFailed"), variant: "destructive" });
+    } catch (error) {
+      showError(error, t("toast.deleteFailed"));
     }
   };
 
