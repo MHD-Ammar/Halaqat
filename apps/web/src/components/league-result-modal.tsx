@@ -2,13 +2,9 @@
 
 import { ArrowUp, Minus, RotateCcw } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
-import Confetti from "react-confetti";
 
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { CelebrationDialog } from "@/components/gamification/celebration-dialog";
 import { type LastWeekLeagueResultResponse } from "@/hooks/use-student-portal";
-import { soundManager } from "@/lib/sounds";
 import { cn, localizedText } from "@/lib/utils";
 
 interface LeagueResultModalProps {
@@ -24,18 +20,6 @@ interface LeagueResultModalProps {
 export function LeagueResultModal({ isOpen, resultData, onClose }: LeagueResultModalProps) {
   const t = useTranslations("StudentPortal");
   const locale = useLocale();
-  const [windowSize, setWindowSize] = useState({ width: 0, height: 0 });
-
-  useEffect(() => {
-    const update = () => setWindowSize({ width: window.innerWidth, height: window.innerHeight });
-    update();
-    window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
-  }, []);
-
-  useEffect(() => {
-    if (isOpen) void soundManager.play("leagueResult");
-  }, [isOpen]);
 
   if (!resultData) return null;
   // (a new season starts everyone again, so a promotion isn't celebrated as a move up)
@@ -43,31 +27,26 @@ export function LeagueResultModal({ isOpen, resultData, onClose }: LeagueResultM
   const tier = localizedText(locale, resultData.toTier.name, resultData.toTier.nameAr);
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      {isOpen && isPromoted && (
-        <div className="pointer-events-none fixed inset-0 z-[60]">
-          <Confetti width={windowSize.width} height={windowSize.height} recycle={false} numberOfPieces={300} gravity={0.15} />
-        </div>
-      )}
-      <DialogContent
-        className={cn(
-          "max-w-sm rounded-3xl border-2 text-center",
-          isPromoted ? "border-success/40" : "border-attention/40",
-        )}
-      >
-        <div className="mx-auto flex h-24 w-24 items-center justify-center text-6xl" aria-hidden>
-          {resultData.toTier.icon}
-        </div>
-        <DialogTitle className="text-2xl font-bold leading-tight">
-          {resultData.newSeason
-            ? t("leagueResultNewSeasonTitle", { tier })
-            : isPromoted ? t("leagueResultPromotedTitle", { tier }) : t("leagueResultStayedTitle", { tier })}
-        </DialogTitle>
-        <DialogDescription className="text-base">
-          {resultData.newSeason ? t("leagueResultNewSeasonDesc") : isPromoted ? t("leagueResultPromotedDesc") : t("leagueResultStayedDesc")}
-        </DialogDescription>
-
-        <div className="mt-2 overflow-hidden rounded-2xl border bg-muted/40">
+    <CelebrationDialog
+      open={isOpen}
+      onAction={onClose}
+      actionLabel={t("continueJourney")}
+      confetti={isPromoted ? 300 : 0}
+      sound="leagueResult"
+      emblem={resultData.toTier.icon}
+      title={
+        resultData.newSeason
+          ? t("leagueResultNewSeasonTitle", { tier })
+          : isPromoted
+            ? t("leagueResultPromotedTitle", { tier })
+            : t("leagueResultStayedTitle", { tier })
+      }
+      description={
+        resultData.newSeason ? t("leagueResultNewSeasonDesc") : isPromoted ? t("leagueResultPromotedDesc") : t("leagueResultStayedDesc")
+      }
+      className={cn("border-2", isPromoted ? "border-success/40" : "border-attention/40")}
+    >
+        <div className="w-full overflow-hidden rounded-2xl border bg-muted/40">
           <div className="flex items-center justify-around p-4">
             <div className="flex flex-col items-center gap-1">
               <span className="text-2xl opacity-50 grayscale" aria-hidden>
@@ -107,10 +86,6 @@ export function LeagueResultModal({ isOpen, resultData, onClose }: LeagueResultM
           </div>
         </div>
 
-        <Button onClick={onClose} size="lg" className="mt-2 h-12 w-full rounded-2xl text-lg font-bold">
-          {t("continueJourney")}
-        </Button>
-      </DialogContent>
-    </Dialog>
+    </CelebrationDialog>
   );
 }

@@ -3,14 +3,10 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
-import { CelebrationConfetti } from "@/components/celebration-confetti";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { useSecondTapGuard } from "@/hooks/use-second-tap-guard";
+import { CelebrationDialog } from "@/components/gamification/celebration-dialog";
 import { Achievement } from "@/hooks/use-student-achievements";
 import { useUserProfile } from "@/hooks/use-user-profile";
 import { markBadgesCelebrated } from "@/lib/badges-seen";
-import { soundManager } from "@/lib/sounds";
 import { localizedText } from "@/lib/utils";
 
 interface AchievementUnlockedModalProps {
@@ -36,10 +32,6 @@ export function AchievementUnlockedModal({
   const [currentIndex, setCurrentIndex] = useState(0);
   const open = isOpen && achievements.length > 0;
 
-  useEffect(() => {
-    if (open) void soundManager.play("achievementUnlock");
-  }, [open]);
-
   const current = achievements[currentIndex];
 
   // A badge shown here isn't marked as new on the achievements page again:
@@ -53,50 +45,33 @@ export function AchievementUnlockedModal({
   }, [profile, shownIds]);
   const last = currentIndex >= achievements.length - 1;
 
-  // A quick second tap meant for the window (or badge) before can't skip this one
-  const tooSoon = useSecondTapGuard(currentIndex);
   const handleNext = () => {
-    if (tooSoon()) return;
     if (last) onClose();
     else setCurrentIndex((index) => index + 1);
   };
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && handleNext()}>
-      <DialogContent className="flex max-w-sm flex-col items-center gap-5 rounded-3xl p-6 text-center sm:rounded-3xl">
-        {open && <CelebrationConfetti pieces={200} />}
-
-        <p className="text-base font-bold text-primary">{t("Gamification.newAchievement")}</p>
-
-        <div className="flex h-36 w-36 items-center justify-center rounded-full border-4 border-primary/30 bg-primary/10 text-7xl" aria-hidden>
-          {current?.badgeIcon || "🏆"}
+    <CelebrationDialog
+      open={open}
+      onAction={handleNext}
+      actionLabel={last ? t("Gamification.great") : t("Common.continue")}
+      confetti={200}
+      sound="achievementUnlock"
+      page={currentIndex}
+      eyebrow={t("Gamification.newAchievement")}
+      emblem={current?.badgeIcon || "🏆"}
+      title={current && localizedText(locale, current.titleEn, current.title)}
+      description={current && localizedText(locale, current.descriptionEn, current.description)}
+      emblemClassName="border-4 border-primary/30"
+    >
+      {/* Which badge of how many, when there are several */}
+      {achievements.length > 1 && (
+        <div className="flex gap-2">
+          {achievements.map((achievement, index) => (
+            <span key={achievement.id} className={`h-2 w-2 rounded-full ${index === currentIndex ? "bg-primary" : "bg-muted"}`} />
+          ))}
         </div>
-
-        <div className="space-y-2">
-          <DialogTitle className="text-2xl font-black">
-            {current && localizedText(locale, current.titleEn, current.title)}
-          </DialogTitle>
-          <DialogDescription className="text-base">
-            {current && localizedText(locale, current.descriptionEn, current.description)}
-          </DialogDescription>
-        </div>
-
-        {/* Which badge of how many, when there are several */}
-        {achievements.length > 1 && (
-          <div className="flex gap-2">
-            {achievements.map((achievement, index) => (
-              <span
-                key={achievement.id}
-                className={`h-2 w-2 rounded-full ${index === currentIndex ? "bg-primary" : "bg-muted"}`}
-              />
-            ))}
-          </div>
-        )}
-
-        <Button onClick={handleNext} className="h-12 w-full rounded-lg font-bold">
-          {last ? t("Gamification.great") : t("Common.continue")}
-        </Button>
-      </DialogContent>
-    </Dialog>
+      )}
+    </CelebrationDialog>
   );
 }
