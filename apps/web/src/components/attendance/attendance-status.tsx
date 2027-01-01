@@ -66,9 +66,14 @@ const UNKNOWN_LOOK: AttendanceLook = {
   soft: "bg-muted text-muted-foreground hover:bg-muted",
 };
 
+/** Whether this page knows the status (one the server added first isn't) */
+export function isKnownAttendance(status: string): status is AttendanceStatus {
+  return Object.hasOwn(ATTENDANCE_LOOK, status);
+}
+
 /** The look of a status read from the API */
 export function attendanceLook(status: string): AttendanceLook {
-  return ATTENDANCE_LOOK[status as AttendanceStatus] ?? UNKNOWN_LOOK;
+  return isKnownAttendance(status) ? ATTENDANCE_LOOK[status] : UNKNOWN_LOOK;
 }
 
 /** A status as a small badge (a dash when the day has no status for the student) */

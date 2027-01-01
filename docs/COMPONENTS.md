@@ -68,7 +68,9 @@ Validation messages are keys (`"required"`, `"minZero"`, `"wholeNumber"`,
 `components/attendance/attendance-status.tsx`: `ATTENDANCE_CYCLE` (the order
 a tap moves through), `ATTENDANCE_LOOK` (word key, icon and colour of each
 status, in the app's status colours) and `AttendanceBadge`. Any screen that
-shows a status uses these.
+shows a status uses these. A status read from the API goes through
+`attendanceLook(status)` and `isKnownAttendance(status)`: one the server added
+before the web knew it reads "غير معروف" and can't be tapped over.
 
 ## Grades and results
 

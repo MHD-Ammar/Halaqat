@@ -207,7 +207,7 @@ export default function MushafViewerPage() {
       />
 
       {/* ── Main Content Area ── */}
-      <main
+      <div
         className="relative flex-1 overflow-hidden touch-pan-y"
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
@@ -240,7 +240,7 @@ export default function MushafViewerPage() {
             <StudentMistakeSummary counts={mistakeCounts} />
           </div>
         )}
-      </main>
+      </div>
 
       {/* ── Navigation Footer ── */}
       <div className="sticky bottom-16 inset-x-0 bg-background/95 backdrop-blur-md border-t p-2 z-40 transition-transform md:bottom-0">

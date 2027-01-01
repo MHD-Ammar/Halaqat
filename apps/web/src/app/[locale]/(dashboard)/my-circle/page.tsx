@@ -19,7 +19,7 @@ import {
 import { useTranslations, useFormatter } from "next-intl";
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 
-import { ATTENDANCE_CYCLE, attendanceLook } from "@/components/attendance/attendance-status";
+import { ATTENDANCE_CYCLE, attendanceLook, isKnownAttendance } from "@/components/attendance/attendance-status";
 import { PreviousDayCard } from "@/components/attendance/previous-day-card";
 import { QrAttendanceScanner } from "@/components/attendance/qr-attendance-scanner";
 import { CircleGoalSheet } from "@/components/circle-challenge/circle-goal-sheet";
@@ -505,6 +505,8 @@ export default function DashboardPage() {
                     variant="ghost"
                     size="sm"
                     className={cn("h-11 min-w-[100px] border", look.soft)}
+                    // (a status the page doesn't know can't be changed here: a tap would overwrite it)
+                    disabled={!isKnownAttendance(effectiveStatus)}
                     onClick={(e) => {
                       e.stopPropagation();
                       toggleStatus(attendance.studentId, effectiveStatus);
