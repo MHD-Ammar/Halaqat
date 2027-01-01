@@ -16,7 +16,6 @@ interface CreateUserData {
   phoneNumber: string;
   password: string;
   role: string;
-  mosqueId?: string;
 }
 
 interface CreateUserResponse {

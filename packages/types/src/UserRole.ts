@@ -25,6 +25,10 @@ export enum UserRole {
   EXAMINER = "EXAMINER",
 }
 
+/** The roles an admin gives a staff account, in the order the app lists them */
+export const STAFF_ROLES = [UserRole.ADMIN, UserRole.SUPERVISOR, UserRole.TEACHER, UserRole.EXAMINER] as const;
+export type StaffRole = (typeof STAFF_ROLES)[number];
+
 /**
  * Type guard to check if a string is a valid UserRole
  *

@@ -11,7 +11,6 @@ import {
 } from "lucide-react";
 import { useTranslations, useLocale } from "next-intl";
 
-import { CreateUserDialog } from "@/components/create-user-dialog";
 import { StatsCard } from "@/components/stats-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,6 +24,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { UserFormDialog } from "@/components/users/user-form-dialog";
 import { useAdminStats, useTeacherPerformance, useUserProfile } from "@/hooks";
 import { useToast } from "@/hooks/use-toast";
 
@@ -161,7 +161,7 @@ export function AdminDashboard() {
             <Users className="h-5 w-5" />
             {t("teacherPerformance")}
           </CardTitle>
-          <CreateUserDialog />
+          <UserFormDialog />
         </CardHeader>
         <CardContent>
           {teachersLoading ? (

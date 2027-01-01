@@ -6,7 +6,7 @@
  */
 
 // Enums
-export { UserRole, isUserRole } from "./UserRole";
+export { UserRole, isUserRole, STAFF_ROLES, type StaffRole } from "./UserRole";
 export { Gender, isGender } from "./Gender";
 export { MaterialType, isMaterialType } from "./MaterialType";
 export { AttendanceStatus, attendanceAfterScan, isAttendanceStatus, type ScanAttendanceRow } from "./AttendanceStatus";

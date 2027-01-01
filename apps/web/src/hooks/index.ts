@@ -82,7 +82,6 @@ export {
 export {
   useUsers,
   useUpdateUser,
-  useUpdateUserRole,
   useDeleteUser,
   type User,
 } from "./use-users";

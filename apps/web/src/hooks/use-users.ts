@@ -75,27 +75,6 @@ export function useUsers(options: { page?: number; limit?: number; role?: string
 }
 
 /**
- * Hook to update user role
- */
-export function useUpdateUserRole() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async ({ userId, role }: { userId: string; role: string }) => {
-      const response = await api.patch<{ data: User }>(
-        `/users/${userId}/role`,
-        { role }
-      );
-      return response.data.data;
-    },
-    onSuccess: () => {
-      // Invalidate users list to refetch
-      queryClient.invalidateQueries({ queryKey: ["users"] });
-    },
-  });
-}
-
-/**
  * Hook to update user (Admin only)
  * Calls PATCH /users/:id
  */

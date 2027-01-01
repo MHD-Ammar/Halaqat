@@ -3,38 +3,23 @@
 /**
  * Admin Users Management Page
  *
- * Lists all users and allows role changes, editing, and deletion.
+ * Lists the staff accounts: add one, change one (its role too), reset a password, delete.
  */
 
 import { Pencil, Trash2, UserCog, Users, Lock } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { CreateUserDialog } from "@/components/create-user-dialog";
-import { EditUserDialog } from "@/components/edit-user-dialog";
 import { ResetPasswordDialog } from "@/components/reset-password-dialog";
 import { DataTable } from "@/components/shared/data-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { useUsers, useUpdateUserRole, useDeleteUser, type User } from "@/hooks";
+import { UserFormDialog } from "@/components/users/user-form-dialog";
+import { useUsers, useDeleteUser, type User } from "@/hooks";
 import { useToast } from "@/hooks/use-toast";
 
-const ROLES = [
-  "ADMIN",
-  "SUPERVISOR",
-  "TEACHER",
-  "EXAMINER",
-  "STUDENT",
-] as const;
 
 function getRoleBadgeVariant(
   role: string
@@ -58,7 +43,6 @@ export default function AdminUsersPage() {
   const tRoles = useTranslations("Roles");
   const { data, isLoading } = useUsers();
   const users = data?.data || [];
-  const updateRoleMutation = useUpdateUserRole();
   const { toast } = useToast();
 
   // Dialog state
@@ -66,21 +50,6 @@ export default function AdminUsersPage() {
   const [resetPasswordDialogOpen, setResetPasswordDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
-
-  const handleRoleChange = async (userId: string, newRole: string) => {
-    try {
-      await updateRoleMutation.mutateAsync({ userId, role: newRole });
-      toast({
-        title: t("roleUpdated"),
-        variant: "default",
-      });
-    } catch {
-      toast({
-        title: t("roleUpdateFailed"),
-        variant: "destructive",
-      });
-    }
-  };
 
   const handleEditClick = (user: User) => {
     setSelectedUser(user);
@@ -115,7 +84,7 @@ export default function AdminUsersPage() {
             </h1>
             <p className="text-muted-foreground">{t("usersDesc")}</p>
           </div>
-          <CreateUserDialog />
+          <UserFormDialog />
         </div>
   
         {/* Users Table */}
@@ -156,29 +125,9 @@ export default function AdminUsersPage() {
                 },
                 {
                   header: t("actions"),
-                  className: "w-[280px]",
+                  className: "w-[140px]",
                   cell: (user) => (
                     <div className="flex items-center gap-2">
-                      {/* Role Select */}
-                      <Select
-                        value={user.role}
-                        onValueChange={(value) =>
-                          handleRoleChange(user.id, value)
-                        }
-                        disabled={updateRoleMutation.isPending}
-                      >
-                        <SelectTrigger className="w-[130px]">
-                          <SelectValue placeholder={t("selectRole")} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {ROLES.map((role) => (
-                            <SelectItem key={role} value={role}>
-                              {tRoles(role)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-
                       {/* Edit Button */}
                       <Button
                         variant="outline"
@@ -221,7 +170,7 @@ export default function AdminUsersPage() {
         </Card>
   
         {/* Edit User Dialog */}
-        <EditUserDialog
+        <UserFormDialog
           open={editDialogOpen}
           user={selectedUser}
           onOpenChange={setEditDialogOpen}
