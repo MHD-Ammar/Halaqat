@@ -70,7 +70,7 @@ test.describe("admin", () => {
     await page.getByRole("option", { name: ar.Circles.male }).click();
     await shot(page, "12c-admin-new-circle");
     await circleForm.getByRole("button", { name: ar.Circles.createCircle }).click();
-    await expect(page.getByText(circleName)).toBeVisible();
+    await expect(page.getByRole("link", { name: circleName })).toBeVisible();
     await shot(page, "12d-admin-circles");
     expect(problems).toEqual([]);
   });
