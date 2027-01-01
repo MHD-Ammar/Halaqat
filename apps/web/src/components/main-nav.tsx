@@ -261,7 +261,7 @@ export function MainNav() {
               <SheetContent side="bottom" className="rounded-t-2xl pb-safe">
                 <SheetHeader>
                   <SheetTitle>{t("more")}</SheetTitle>
-                  <SheetDescription>{t("moreDesc")}</SheetDescription>
+                  <SheetDescription className="sr-only">{t("moreDesc")}</SheetDescription>
                 </SheetHeader>
                 <div className="mt-4 grid gap-1">
                   {moreItems.map((item) => {

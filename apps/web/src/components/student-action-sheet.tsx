@@ -698,9 +698,11 @@ export function StudentActionSheet({
                         type="button"
                         variant="outline"
                         size="sm"
-                        className={`h-12 text-sm font-medium ${option.color} ${
-                          globalQuality === option.value ? option.selectedColor : ""
-                        }`}
+                        // The grade picked is filled and ringed; the others are a light tint of their colour
+                        className={cn(
+                          "h-12 text-sm font-medium",
+                          globalQuality === option.value ? cn(option.color, option.selectedColor) : option.badgeColor,
+                        )}
                         onClick={() => setGlobalQuality(option.value)}
                       >
                         {option.label}

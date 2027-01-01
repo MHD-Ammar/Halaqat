@@ -719,7 +719,8 @@
     "previousUnsavedMarkHint": "اضغط على حالة الطالب لتغييرها (غائب، متأخر، معذور)، ثم احفظ.",
     "previousUnsavedSave": "احفظ ذلك اليوم",
     "previousUnsavedSkip": "تجاهل هذا اليوم",
-    "previousUnsavedRecited": "(سمّع ذلك اليوم)"
+    "previousUnsavedRecited": "(سمّع ذلك اليوم)",
+    "unknownStatus": "غير معروف"
   },
   "StudentLogin": {
     "title": "بوابة الطالب",

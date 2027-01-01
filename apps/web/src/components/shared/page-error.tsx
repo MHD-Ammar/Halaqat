@@ -13,7 +13,16 @@ import { ErrorState } from "@/components/shared/error-state";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/i18n/routing";
 
-export function PageError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export function PageError({
+  error,
+  reset,
+  asMain = false,
+}: {
+  error: Error & { digest?: string };
+  reset: () => void;
+  /** The page's main part (where no layout around it already gives one) */
+  asMain?: boolean;
+}) {
   const t = useTranslations("Common");
 
   useEffect(() => {
@@ -22,12 +31,13 @@ export function PageError({ error, reset }: { error: Error & { digest?: string }
     console.error(error);
   }, [error]);
 
+  const Wrapper = asMain ? "main" : "div";
   return (
-    <div className="mx-auto flex min-h-[60vh] max-w-md flex-col justify-center gap-3 p-6">
+    <Wrapper className="mx-auto flex min-h-[60vh] max-w-md flex-col justify-center gap-3 p-6">
       <ErrorState title={t("pageFailed")} onRetry={reset} />
       <Button asChild variant="ghost">
         <Link href="/">{t("goHome")}</Link>
       </Button>
-    </div>
+    </Wrapper>
   );
 }

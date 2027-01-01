@@ -719,7 +719,8 @@
     "previousUnsavedMarkHint": "Tap a student's status to change it (absent, late, excused), then save.",
     "previousUnsavedSave": "Save that day",
     "previousUnsavedSkip": "Skip this day",
-    "previousUnsavedRecited": "(recited that day)"
+    "previousUnsavedRecited": "(recited that day)",
+    "unknownStatus": "Unknown"
   },
   "StudentLogin": {
     "title": "Student Portal",

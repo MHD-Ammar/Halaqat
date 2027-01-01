@@ -19,7 +19,7 @@ import {
 import { useTranslations, useFormatter } from "next-intl";
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 
-import { ATTENDANCE_CYCLE, ATTENDANCE_LOOK } from "@/components/attendance/attendance-status";
+import { ATTENDANCE_CYCLE, attendanceLook } from "@/components/attendance/attendance-status";
 import { PreviousDayCard } from "@/components/attendance/previous-day-card";
 import { QrAttendanceScanner } from "@/components/attendance/qr-attendance-scanner";
 import { CircleGoalSheet } from "@/components/circle-challenge/circle-goal-sheet";
@@ -456,7 +456,7 @@ export default function DashboardPage() {
             attendance.studentId,
             attendance.status,
           );
-          const look = ATTENDANCE_LOOK[effectiveStatus];
+          const look = attendanceLook(effectiveStatus);
           const StatusIcon = look.icon;
           const hasChange = localChanges[attendance.studentId] !== undefined;
 

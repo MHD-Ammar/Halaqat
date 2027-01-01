@@ -7,7 +7,7 @@
  */
 
 import { AttendanceStatus } from "@halaqat/types";
-import { AlertCircle, Check, Clock, type LucideIcon, X } from "lucide-react";
+import { AlertCircle, Check, CircleHelp, Clock, type LucideIcon, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { Badge } from "@/components/ui/badge";
@@ -23,7 +23,7 @@ export const ATTENDANCE_CYCLE = [
 
 interface AttendanceLook {
   /** The word's key in the MyCircle messages */
-  label: "present" | "absent" | "late" | "excused";
+  label: "present" | "absent" | "late" | "excused" | "unknownStatus";
   icon: LucideIcon;
   /** The colour of the word (it stays after a tap: a phone keeps the hover style) */
   text: string;
@@ -58,13 +58,24 @@ export const ATTENDANCE_LOOK: Record<AttendanceStatus, AttendanceLook> = {
   },
 };
 
+/** A status that this page doesn't know yet (the server can add one first): shown in words, never breaking the page */
+const UNKNOWN_LOOK: AttendanceLook = {
+  label: "unknownStatus",
+  icon: CircleHelp,
+  text: "text-muted-foreground hover:text-muted-foreground",
+  soft: "bg-muted text-muted-foreground hover:bg-muted",
+};
+
+/** The look of a status read from the API */
+export function attendanceLook(status: string): AttendanceLook {
+  return ATTENDANCE_LOOK[status as AttendanceStatus] ?? UNKNOWN_LOOK;
+}
+
 /** A status as a small badge (a dash when the day has no status for the student) */
 export function AttendanceBadge({ status, className }: { status?: AttendanceStatus; className?: string }) {
   const t = useTranslations("MyCircle");
   if (!status) return <span className="text-muted-foreground">-</span>;
-  const look = ATTENDANCE_LOOK[status];
-  // (a status this page doesn't know yet shows as plain text rather than breaking the page)
-  if (!look) return <Badge variant="outline" className={cn("px-2 py-0.5 text-xs font-normal", className)}>{status}</Badge>;
+  const look = attendanceLook(status);
   const Icon = look.icon;
   return (
     <Badge variant="outline" className={cn("gap-1 px-2 py-0.5 text-xs font-normal", look.soft, className)}>
