@@ -117,7 +117,7 @@ export const QualityOverridePicker: React.FC<QualityOverridePickerProps> = ({
               {t(`quality.${opt.value}`)}
               {isSuggested && !isActive && (
                 <span
-                  className="absolute -top-1 -right-1 h-1.5 w-1.5 rounded-full bg-primary"
+                  className="absolute -top-1 -end-1 h-1.5 w-1.5 rounded-full bg-primary"
                   title={t("suggested")}
                   aria-label={t("suggested")}
                 />

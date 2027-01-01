@@ -22,10 +22,10 @@ export default function GamificationHubPage() {
         <div>
           <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
             <Gamepad2 className="h-6 w-6" />
-            {t("title") || "Gamification Hub"}
+            {t("title")}
           </h1>
           <p className="text-muted-foreground">
-            {t("subtitle") || "Manage quests, milestones, and achievements"}
+            {t("subtitle")}
           </p>
         </div>
       </div>

@@ -110,19 +110,19 @@ export default function QuestsPage() {
             <TabsTrigger value="daily" className="rounded-xl data-[state=active]:shadow-md text-sm md:text-base transition-all">
               🌅 {t("Quests.dailyTab")}
               {tabData.daily.filter(q => !q.isCompleted).length > 0 && (
-                <span className="ml-2 inline-flex h-2 w-2 rounded-full bg-amber-500"></span>
+                <span className="ms-2 inline-flex h-2 w-2 rounded-full bg-amber-500"></span>
               )}
             </TabsTrigger>
             <TabsTrigger value="halqah" className="rounded-xl data-[state=active]:shadow-md text-sm md:text-base transition-all">
               📖 {t("Quests.halqahTab")}
               {tabData.halqah.filter(q => !q.isCompleted).length > 0 && (
-                <span className="ml-2 inline-flex h-2 w-2 rounded-full bg-amber-500"></span>
+                <span className="ms-2 inline-flex h-2 w-2 rounded-full bg-amber-500"></span>
               )}
             </TabsTrigger>
             <TabsTrigger value="extra" className="rounded-xl data-[state=active]:shadow-md text-sm md:text-base transition-all">
               🎯 {t("Quests.extraTab")}
               {tabData.extra.filter(q => !q.isCompleted).length > 0 && (
-                <span className="ml-2 inline-flex h-2 w-2 rounded-full bg-amber-500"></span>
+                <span className="ms-2 inline-flex h-2 w-2 rounded-full bg-amber-500"></span>
               )}
             </TabsTrigger>
           </TabsList>

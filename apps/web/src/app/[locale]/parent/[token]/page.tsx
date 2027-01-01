@@ -120,8 +120,7 @@ export default function ParentReportPage() {
                 aria-label={t("code")}
               />
               {error && <p className="text-sm text-destructive">{error}</p>}
-              <Button type="submit" className="h-12 w-full" disabled={code.length !== 6 || open.isPending}>
-                {open.isPending && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
+              <Button type="submit" className="h-12 w-full" disabled={code.length !== 6} busy={open.isPending}>
                 {t("open")}
               </Button>
             </form>

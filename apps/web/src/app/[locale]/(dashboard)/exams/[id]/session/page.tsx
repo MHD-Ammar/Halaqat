@@ -31,6 +31,7 @@ import {
   useSubmitExam,
 } from "@/hooks/use-exam-lab";
 import { Link } from "@/i18n/routing";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { cn, joinList } from "@/lib/utils";
 
 type Step = "SETUP" | "QUESTIONS" | "DONE";
@@ -62,6 +63,7 @@ export default function ExamSessionPage({ params }: { params: Promise<{ id: stri
   const { id: studentId } = use(params);
   const t = useTranslations("ExamLab");
   const tCommon = useTranslations("Common");
+  const tErrors = useTranslations("ApiErrors");
   const locale = useLocale();
   const { toast } = useToast();
   const { data: rules, isLoading: rulesLoading, isError: rulesError, refetch: refetchRules } = useExamRules();
@@ -131,9 +133,7 @@ export default function ExamSessionPage({ params }: { params: Promise<{ id: stri
       setStep("DONE");
       window.scrollTo({ top: 0 });
     } catch (error) {
-      // The interceptor already put the Arabic message in place
-      const message = (error as { response?: { data?: { message?: unknown } } }).response?.data?.message;
-      toast({ title: tCommon("error"), description: typeof message === "string" ? message : t("sendFailed"), variant: "destructive" });
+      toast({ title: tCommon("error"), description: getApiErrorMessage(error, tErrors), variant: "destructive" });
     }
   };
 

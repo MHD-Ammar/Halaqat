@@ -26,6 +26,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "@/i18n/routing";
 import { api } from "@/lib/api";
+import { getApiErrorMessage } from "@/lib/api-error";
 
 interface ManualStudent {
   name: string;
@@ -37,6 +38,7 @@ export default function SetupStudentsPage() {
   const { toast } = useToast();
   const t = useTranslations("Setup");
   const tCommon = useTranslations("Common");
+  const tErrors = useTranslations("ApiErrors");
 
   const [circleId, setCircleId] = useState<string | null>(null);
   const [circleName, setCircleName] = useState<string>("");
@@ -161,11 +163,10 @@ export default function SetupStudentsPage() {
 
       router.push("/setup/finish");
     } catch (error: unknown) {
-      const axiosError = error as { response?: { data?: { message?: string } } };
       toast({
         variant: "destructive",
         title: tCommon("error"),
-        description: axiosError.response?.data?.message || tCommon("error"),
+        description: getApiErrorMessage(error, tErrors),
       });
     } finally {
       setIsSubmitting(false);
@@ -251,9 +252,9 @@ export default function SetupStudentsPage() {
               onClick={() => handleSubmit("bulk")}
               className="w-full"
               size="lg"
-              disabled={isSubmitting || parsedNames.length === 0}
+              disabled={parsedNames.length === 0}
+              busy={isSubmitting}
             >
-              {isSubmitting && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
               {t("continue")} ({parsedNames.length})
             </Button>
           </TabsContent>
@@ -309,9 +310,8 @@ export default function SetupStudentsPage() {
               onClick={() => handleSubmit("manual")}
               className="w-full"
               size="lg"
-              disabled={isSubmitting}
+              busy={isSubmitting}
             >
-              {isSubmitting && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
               {t("continue")}
             </Button>
           </TabsContent>

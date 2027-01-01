@@ -49,11 +49,11 @@ export function ExamMasteryGrid({ data, studentId }: ExamMasteryGridProps) {
 
         if (attempt.passed === true) {
             variant = "default";
-            icon = <Check className="h-3 w-3 mr-1" />;
+            icon = <Check className="h-3 w-3 me-1" />;
             colorClass = "bg-green-600 hover:bg-green-700";
         } else if (attempt.passed === false) {
             variant = "destructive";
-            icon = <X className="h-3 w-3 mr-1" />;
+            icon = <X className="h-3 w-3 me-1" />;
         } else {
             variant = "secondary";
         }

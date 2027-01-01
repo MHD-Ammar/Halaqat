@@ -218,7 +218,7 @@ export function QuestCard({ quest, onComplete, isSubmitting, onRewards }: QuestC
         </div>
 
         {/* Action Area */}
-        <div className="shrink-0 pl-1 relative flex items-center justify-center gap-2">
+        <div className="shrink-0 ps-1 relative flex items-center justify-center gap-2">
           {isMultiStep && !showAsCompleted && (
             <button
               type="button"

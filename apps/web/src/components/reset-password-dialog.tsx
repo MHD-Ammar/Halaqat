@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2, Save, Lock } from "lucide-react";
+import { Save, Lock } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
@@ -73,7 +73,7 @@ export function ResetPasswordDialog({
 
       toast({
         title: tCommon("success"),
-        description: t("passwordResetSuccess") || "Password reset successfully",
+        description: t("passwordResetSuccess"),
       });
 
       onOpenChange(false);
@@ -92,7 +92,7 @@ export function ResetPasswordDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Lock className="h-5 w-5" />
-            {t("resetPassword") || "Reset Password"}
+            {t("resetPassword")}
           </DialogTitle>
           <DialogDescription>
             {t("resetPasswordDesc", { name: user?.fullName || "" })}
@@ -106,11 +106,11 @@ export function ResetPasswordDialog({
               name="password"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{t("newPassword") || "New Password"}</FormLabel>
+                  <FormLabel>{t("newPassword")}</FormLabel>
                   <FormControl>
                     <Input
                       type="text"
-                      placeholder={t("enterNewPassword") || "Enter new password"}
+                      placeholder={t("enterNewPassword")}
                       {...field}
                     />
                   </FormControl>
@@ -127,18 +127,9 @@ export function ResetPasswordDialog({
               >
                 {tCommon("cancel")}
               </Button>
-              <Button type="submit" disabled={resetPasswordMutation.isPending}>
-                {resetPasswordMutation.isPending ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    {tCommon("saving")}
-                  </>
-                ) : (
-                  <>
-                    <Save className="mr-2 h-4 w-4" />
-                    {tCommon("save")}
-                  </>
-                )}
+              <Button type="submit" busy={resetPasswordMutation.isPending}>
+                <Save className="h-4 w-4" />
+                {tCommon("save")}
               </Button>
             </DialogFooter>
           </form>

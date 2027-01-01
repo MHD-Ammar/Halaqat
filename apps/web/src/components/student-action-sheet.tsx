@@ -817,20 +817,11 @@ export function StudentActionSheet({
                   </Button>
                   <Button
                     className="flex-1 h-12"
-                    disabled={recordRecitation.isPending}
                     onClick={handleSaveAll}
+                    busy={recordRecitation.isPending}
                   >
-                    {recordRecitation.isPending ? (
-                      <>
-                        <Loader2 className="me-2 h-4 w-4 animate-spin" />
-                        {tCommon("saving")}
-                      </>
-                    ) : (
-                      <>
-                        <Check className="me-2 h-4 w-4" />
-                        {t("saveAll", { count: pageDetails.length })}
-                      </>
-                    )}
+                    <Check className="h-4 w-4" />
+                    {t("saveAll", { count: pageDetails.length })}
                   </Button>
                 </>
               )}
@@ -927,8 +918,7 @@ export function StudentActionSheet({
                               size="sm"
                               className="h-10 px-4 min-w-[3rem]"
                               disabled={
-                                awardReward.isPending || 
-                                customAmount <= 0 || 
+                                customAmount <= 0 ||
                                 (budget && customAmount > budget.remaining && !rewardHeld(rule.id, customAmount))
                               }
                               onClick={() =>
@@ -939,12 +929,9 @@ export function StudentActionSheet({
                                   customAmount
                                 )
                               }
+                              busy={awardReward.isPending}
                             >
-                              {awardReward.isPending ? (
-                                <Loader2 className="h-4 w-4 animate-spin" />
-                              ) : (
-                                <Check className="h-4 w-4" />
-                              )}
+                              <Check className="h-4 w-4" />
                             </Button>
                           </div>
                         )}

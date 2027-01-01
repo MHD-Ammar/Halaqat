@@ -9,7 +9,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Cookies from "js-cookie";
-import { Loader2, Rocket, Star } from "lucide-react";
+import { Rocket, Star } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -180,10 +180,9 @@ export default function StudentLoginPage() {
             <Button
               type="submit"
               size="lg"
-              disabled={isLoading}
               className="w-full h-12 flex text-base font-bold rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 shadow-lg shadow-orange-500/25 transition-all duration-300 hover:shadow-xl hover:shadow-orange-500/30 hover:-translate-y-0.5"
+              busy={isLoading}
             >
-              {isLoading && <Loader2 className="me-2 h-5 w-5 animate-spin" />}
               {isLoading ? t("signingIn") : t("signIn")}
             </Button>
           </form>

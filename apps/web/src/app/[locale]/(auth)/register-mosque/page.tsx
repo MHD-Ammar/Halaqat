@@ -8,7 +8,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CheckCircle2, Loader2 } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -109,8 +109,7 @@ export default function RegisterMosquePage() {
             </label>
             <Textarea id="note" rows={3} placeholder={t("notePlaceholder")} disabled={submit.isPending} {...register("note")} />
           </div>
-          <Button type="submit" className="w-full" size="lg" disabled={submit.isPending}>
-            {submit.isPending && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
+          <Button type="submit" className="w-full" size="lg" busy={submit.isPending}>
             {t("submit")}
           </Button>
         </CardContent>

@@ -174,7 +174,7 @@ export function FulfillmentsTab() {
                         className="text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg h-8 px-2"
                         onClick={() => openDialog(f, "fulfilled")}
                       >
-                        <CheckCircle2 className="h-4 w-4 mr-1 ml-1" />
+                        <CheckCircle2 className="h-4 w-4 me-1" />
                         {t("fulfillAction")}
                       </Button>
                       <Button
@@ -183,7 +183,7 @@ export function FulfillmentsTab() {
                         className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg h-8 px-2"
                         onClick={() => openDialog(f, "cancelled")}
                       >
-                        <XCircle className="h-4 w-4 mr-1 ml-1" />
+                        <XCircle className="h-4 w-4 me-1" />
                         {t("cancelAction")}
                       </Button>
                     </div>
@@ -240,9 +240,8 @@ export function FulfillmentsTab() {
             <Button
               className={actionType === "fulfilled" ? "bg-emerald-600 hover:bg-emerald-700 rounded-xl" : "bg-rose-600 hover:bg-rose-700 rounded-xl"}
               onClick={handleAction}
-              disabled={updateFulfillment.isPending}
+              busy={updateFulfillment.isPending}
             >
-              {updateFulfillment.isPending && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
               {actionType === "fulfilled" ? t("confirmFulfillmentBtn") : t("confirmCancellationBtn")}
             </Button>
           </DialogFooter>

@@ -8,7 +8,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Cookies from "js-cookie";
-import { Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -27,6 +26,7 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter, Link } from "@/i18n/routing";
 import { TOKEN_COOKIE_NAME } from "@/lib/api";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { forgetKeptPages } from "@/lib/pwa";
 import { homePathForRole } from "@/lib/role-home";
 import { tokenClaims } from "@/lib/token-claims";
@@ -37,6 +37,7 @@ export default function LoginPage() {
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
   const t = useTranslations("Auth");
+  const tErrors = useTranslations("ApiErrors");
 
   // Create validation schema with translated messages
   const loginSchema = z.object({
@@ -87,9 +88,7 @@ export default function LoginPage() {
       router.push(redirectPath);
       router.refresh();
     } catch (error: unknown) {
-      const message =
-        (error as { response?: { data?: { message?: string } } })?.response
-          ?.data?.message || t("invalidCredentials");
+      const message = getApiErrorMessage(error, tErrors);
 
       toast({
         variant: "destructive",
@@ -157,9 +156,8 @@ export default function LoginPage() {
             type="submit"
             className="w-full"
             size="lg"
-            disabled={isLoading}
+            busy={isLoading}
           >
-            {isLoading && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
             {isLoading ? t("signingIn") : t("signIn")}
           </Button>
         </CardContent>

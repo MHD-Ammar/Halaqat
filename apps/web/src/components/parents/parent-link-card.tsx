@@ -187,7 +187,7 @@ export function ParentLinkCard({ studentId, studentName, canEdit }: ParentLinkCa
                   />
                   <Button
                    
-                    disabled={saveNote.isPending || note.trim() === (info?.teacherNote ?? "")}
+                    disabled={note.trim() === (info?.teacherNote ?? "")}
                     onClick={async () => {
                       try {
                         await saveNote.mutateAsync(note);
@@ -196,8 +196,8 @@ export function ParentLinkCard({ studentId, studentName, canEdit }: ParentLinkCa
                         failed(error);
                       }
                     }}
+                    busy={saveNote.isPending}
                   >
-                    {saveNote.isPending && <Loader2 className="me-1.5 h-4 w-4 animate-spin" />}
                     {t("saveNote")}
                   </Button>
                 </>

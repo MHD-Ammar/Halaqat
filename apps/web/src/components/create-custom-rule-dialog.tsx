@@ -7,7 +7,7 @@
  * Supports both fixed-value and variable-input rules.
  */
 
-import { Loader2, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -163,12 +163,8 @@ export function CreateCustomRuleDialog({ children }: CreateCustomRuleDialogProps
           <Button variant="outline" onClick={() => setIsOpen(false)}>
             {tCommon("cancel")}
           </Button>
-          <Button onClick={handleSubmit} disabled={createRule.isPending}>
-            {createRule.isPending ? (
-              <Loader2 className="h-4 w-4 animate-spin me-2" />
-            ) : (
-              <Plus className="h-4 w-4 me-2" />
-            )}
+          <Button onClick={handleSubmit} busy={createRule.isPending}>
+            <Plus className="h-4 w-4" />
             {tCommon("create")}
           </Button>
         </DialogFooter>

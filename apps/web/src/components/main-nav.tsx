@@ -168,7 +168,7 @@ export function MainNav() {
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={() => router.push("/profile")}>
-                    <User className="mr-2 h-4 w-4" />
+                    <User className="me-2 h-4 w-4" />
                     {t("profile")}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
@@ -176,7 +176,7 @@ export function MainNav() {
                     onClick={logout}
                     className="text-destructive focus:text-destructive"
                   >
-                    <LogOut className="mr-2 h-4 w-4" />
+                    <LogOut className="me-2 h-4 w-4" />
                     {tCommon("logout")}
                   </DropdownMenuItem>
                 </DropdownMenuContent>

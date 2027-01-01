@@ -13,7 +13,7 @@
 
 import { AttendanceStatus, attendanceAfterScan } from "@halaqat/types";
 import jsQR from "jsqr";
-import { CheckCircle2, Circle, Loader2, QrCode, X } from "lucide-react";
+import { CheckCircle2, Circle, QrCode, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -214,8 +214,7 @@ export function QrAttendanceScanner({ students, onDone, saving }: QrAttendanceSc
             <Button variant="outline" className="h-12" onClick={() => setOpen(false)} aria-label={t("cancel")}>
               <X className="h-4 w-4" />
             </Button>
-            <Button className="h-12 flex-1" onClick={finish} disabled={saving || scanned.length === 0}>
-              {saving && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
+            <Button className="h-12 flex-1" onClick={finish} disabled={scanned.length === 0} busy={saving}>
               {t("finish", { present: willBePresent, absent: toAbsent })}
             </Button>
           </div>

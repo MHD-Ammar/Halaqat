@@ -64,7 +64,7 @@ export function PurchaseHistory() {
   return (
     <div className="mt-6 space-y-4">
       <h3 className="text-xl font-bold mb-4">{t("historyTitle")}</h3>
-      <ScrollArea className="h-[400px] pr-4">
+      <ScrollArea className="h-[400px] pe-4">
         <div className="space-y-3">
           {purchases.map((purchase) => (
             <Card key={purchase.id} className="overflow-hidden border-muted/60 hover:border-primary/30 transition-colors">

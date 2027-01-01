@@ -80,7 +80,7 @@ export function MobileHeader() {
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={handleSettings}>
-                <User className="mr-2 h-4 w-4" />
+                <User className="me-2 h-4 w-4" />
                 {t("profile")}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
@@ -88,7 +88,7 @@ export function MobileHeader() {
                 onClick={handleLogout}
                 className="text-destructive"
               >
-                <LogOut className="mr-2 h-4 w-4" />
+                <LogOut className="me-2 h-4 w-4" />
                 {t("logout")}
               </DropdownMenuItem>
             </DropdownMenuContent>

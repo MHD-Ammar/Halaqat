@@ -148,7 +148,7 @@ export default function AdminUsersPage() {
                           setSelectedUser(user);
                           setResetPasswordDialogOpen(true);
                         }}
-                        title={t("resetPassword") || "Reset Password"}
+                        title={t("resetPassword")}
                       >
                         <Lock className="h-4 w-4" />
                       </Button>

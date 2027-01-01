@@ -50,7 +50,6 @@ import {
   MoreVertical,
   RefreshCw,
   RotateCcw,
-  Search,
   Trash2,
   Undo2,
   X,
@@ -64,6 +63,7 @@ import React, {
   useState,
 } from "react";
 
+import { SearchInput } from "@/components/shared/search-input";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -1273,16 +1273,13 @@ export const MushafAssessor: React.FC<MushafAssessorProps> = ({
           </div>
 
           <div className="flex-none px-4 py-2 border-b bg-card">
-            <div className="relative">
-              <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-              <Input
-                placeholder={t("searchSurahs")}
-                value={navSearch}
-                onChange={(e) => setNavSearch(e.target.value)}
-                className="h-10 pr-9"
-                autoFocus
-              />
-            </div>
+            <SearchInput
+              placeholder={t("searchSurahs")}
+              value={navSearch}
+              onChange={setNavSearch}
+              className="max-w-none"
+              autoFocus
+            />
           </div>
 
           <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">

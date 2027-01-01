@@ -7,7 +7,7 @@
  */
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2, Lock } from "lucide-react";
+import { Lock } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -230,18 +230,10 @@ export default function ProfilePage() {
 
               <Button
                 type="submit"
-                disabled={
-                  !profileForm.formState.isDirty || updateProfile.isPending
-                }
+                disabled={!profileForm.formState.isDirty}
+                busy={updateProfile.isPending}
               >
-                {updateProfile.isPending ? (
-                  <>
-                    <Loader2 className="h-4 w-4 me-2 animate-spin" />
-                    {tCommon("saving")}
-                  </>
-                ) : (
-                  tCommon("save")
-                )}
+                {tCommon("save")}
               </Button>
             </form>
           </Form>
@@ -305,15 +297,8 @@ export default function ProfilePage() {
                 )}
               />
 
-              <Button type="submit" disabled={changePassword.isPending}>
-                {changePassword.isPending ? (
-                  <>
-                    <Loader2 className="h-4 w-4 me-2 animate-spin" />
-                    {tCommon("saving")}
-                  </>
-                ) : (
-                  tCommon("update")
-                )}
+              <Button type="submit" busy={changePassword.isPending}>
+                {tCommon("update")}
               </Button>
             </form>
           </Form>

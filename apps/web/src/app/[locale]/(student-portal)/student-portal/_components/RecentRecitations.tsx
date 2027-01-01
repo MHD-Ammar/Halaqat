@@ -69,7 +69,7 @@ export function RecentRecitations({ recitations }: RecentRecitationsProps) {
           return (
             <div key={index} className="flex items-center justify-between rounded-2xl border bg-card p-4 transition-all hover:shadow-md hover:border-primary/20 group">
               <div className="grid gap-1.5">
-                <p className="font-bold text-sm group-hover:text-primary transition-colors pr-1 border-r-2 border-primary/40">{t("surahName", { surah: recitation.surah })}</p>
+                <p className="font-bold text-sm group-hover:text-primary transition-colors pe-1 border-e-2 border-primary/40">{t("surahName", { surah: recitation.surah })}</p>
                 <div className="flex items-center gap-2 text-xs text-muted-foreground font-medium">
                   <span className="bg-muted px-2 py-0.5 rounded-md">{dateStr}</span>
                   {recitation.mistakesCount > 0 && (

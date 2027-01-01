@@ -6,7 +6,7 @@
  * study day, and on which days.
  */
 
-import { Loader2, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
@@ -226,8 +226,7 @@ export function PlanDialog({ studentId, studentName, plan, open, onOpenChange }:
             ) : (
               <span />
             )}
-            <Button onClick={handleSave} disabled={!canSave}>
-              {save.isPending && <Loader2 className="h-4 w-4 me-1.5 animate-spin" />}
+            <Button onClick={handleSave} disabled={!canSave} busy={save.isPending}>
               {tCommon("save")}
             </Button>
           </DialogFooter>

@@ -28,12 +28,14 @@ import { Input } from "@/components/ui/input";
 import { useAuth, useMyCircles, useCreateCircle } from "@/hooks";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "@/i18n/routing";
+import { getApiErrorMessage } from "@/lib/api-error";
 
 export default function SetupWelcomePage() {
   const router = useRouter();
   const { toast } = useToast();
   const t = useTranslations("Setup");
   const tCommon = useTranslations("Common");
+  const tErrors = useTranslations("ApiErrors");
   const { user, isLoading: isAuthLoading } = useAuth();
   const { data: circles, isLoading: isCirclesLoading } = useMyCircles();
   const createCircle = useCreateCircle();
@@ -92,11 +94,10 @@ export default function SetupWelcomePage() {
       router.push("/setup/students");
     } catch (error: unknown) {
       setIsCreatingCircle(false);
-      const axiosError = error as { response?: { data?: { message?: string } } };
       toast({
         variant: "destructive",
         title: tCommon("error"),
-        description: axiosError.response?.data?.message || tCommon("error"),
+        description: getApiErrorMessage(error, tErrors),
       });
     }
   };
@@ -151,9 +152,8 @@ export default function SetupWelcomePage() {
             type="submit"
             className="w-full py-6 text-lg"
             size="lg"
-            disabled={isSubmitting}
+            busy={isSubmitting}
           >
-            {isSubmitting && <Loader2 className="me-2 h-5 w-5 animate-spin" />}
             {t("continue")}
           </Button>
         </CardContent>

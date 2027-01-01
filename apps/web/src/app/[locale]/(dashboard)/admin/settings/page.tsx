@@ -10,7 +10,7 @@
  */
 
 import { RECALL_AIM } from "@halaqat/types";
-import { BookOpen, Check, Loader2, Save, Settings2, Star, Trash2, Trophy } from "lucide-react";
+import { BookOpen, Check, Save, Settings2, Star, Trash2, Trophy } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
@@ -225,7 +225,7 @@ export default function AdminSettingsPage() {
                 <div className="space-y-2">
                   <Label htmlFor="manual-limit">
                     {t("manualPointLimit")}
-                    <span className="text-xs text-muted-foreground ml-2 font-normal">
+                    <span className="text-xs text-muted-foreground ms-2 font-normal">
                       ({t("perWeek")})
                     </span>
                   </Label>
@@ -265,14 +265,10 @@ export default function AdminSettingsPage() {
 
               <Button
                 onClick={handleSaveMosque}
-                disabled={updateMosqueMutation.isPending}
                 className="mt-4"
+                busy={updateMosqueMutation.isPending}
               >
-                {updateMosqueMutation.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin me-2" />
-                ) : (
-                  <Save className="h-4 w-4 me-2" />
-                )}
+                <Save className="h-4 w-4" />
                 {t("saveChanges")}
               </Button>
             </>
@@ -332,14 +328,10 @@ export default function AdminSettingsPage() {
 
               <Button
                 onClick={handleSaveRules}
-                disabled={updateRulesMutation.isPending}
                 className="mt-6"
+                busy={updateRulesMutation.isPending}
               >
-                {updateRulesMutation.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin me-2" />
-                ) : (
-                  <Check className="h-4 w-4 me-2" />
-                )}
+                <Check className="h-4 w-4" />
                 {t("save")}
               </Button>
             </>

@@ -8,7 +8,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Cookies from "js-cookie";
-import { Loader2, Ticket } from "lucide-react";
+import { Ticket } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -27,6 +27,7 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { Link, useRouter } from "@/i18n/routing"; // Use locale-aware Link and router
 import { TOKEN_COOKIE_NAME } from "@/lib/api";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { forgetKeptPages } from "@/lib/pwa";
 import { authService } from "@/services/auth.service";
 
@@ -37,6 +38,7 @@ export default function RegisterPage() {
   const t = useTranslations("Register");
   const tCommon = useTranslations("Common");
   const tAuth = useTranslations("Auth");
+  const tErrors = useTranslations("ApiErrors");
 
   // Define schema inside component to use translations
   const registerSchema = z.object({
@@ -95,8 +97,8 @@ export default function RegisterPage() {
       } else {
         router.push("/overview");
       }
-    } catch (error: any) {
-      const message = error.response?.data?.message || tCommon("error");
+    } catch (error: unknown) {
+      const message = getApiErrorMessage(error, tErrors);
 
       toast({
         variant: "destructive",
@@ -236,9 +238,8 @@ export default function RegisterPage() {
             type="submit"
             className="w-full"
             size="lg"
-            disabled={isLoading}
+            busy={isLoading}
           >
-            {isLoading && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
             {isLoading ? tCommon("loading") : tCommon("create")}
           </Button>
         </CardContent>
