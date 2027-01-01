@@ -25,21 +25,12 @@ import {
 } from "./import-rows";
 import { CirclesService } from "../circles/circles.service";
 import { ATTENDED_SQL } from "../commitment/commitment-rules";
+import { paginated, PaginatedResult } from "../common/utils/paginated";
 import { findInMosqueOrFail } from "../common/utils/tenant-scope";
 import { writableFields } from "../common/utils/writable-fields";
 import { ParentAccessService } from "../parent-access/parent-access.service";
 
 const SALT_ROUNDS = 10;
-
-export interface PaginatedResult<T> {
-  data: T[];
-  meta: {
-    total: number;
-    page: number;
-    lastPage: number;
-    limit: number;
-  };
-}
 
 export interface GeneratedCredentials {
   username: string;
@@ -413,15 +404,7 @@ export class StudentsService {
 
     const [data, total] = await qb.getManyAndCount();
 
-    return {
-      data,
-      meta: {
-        total,
-        page,
-        lastPage: Math.ceil(total / limit),
-        limit,
-      },
-    };
+    return paginated(data, total, page, limit);
   }
 
   /**

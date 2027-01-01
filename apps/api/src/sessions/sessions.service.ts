@@ -25,6 +25,7 @@ import {
   sessionWeekIsOver,
   weekStartOf,
 } from "../common/utils/mosque-day";
+import { paginated, PaginatedResult } from "../common/utils/paginated";
 import { findInMosqueOrFail } from "../common/utils/tenant-scope";
 import { AchievementService } from "../gamification/achievement.service";
 import { AchievementCriteriaType } from "../gamification/entities/achievement.entity";
@@ -374,7 +375,7 @@ export class SessionsService {
     page: number = 1,
     limit: number = 30,
     teacherId?: string,
-  ): Promise<{ data: Session[]; meta: { total: number; page: number; lastPage: number; limit: number } }> {
+  ): Promise<PaginatedResult<Session>> {
     await this.assertCircleAccess(circleId, mosqueId, teacherId);
 
     const skip = (page - 1) * limit;
@@ -387,15 +388,7 @@ export class SessionsService {
       take: limit,
     });
 
-    return {
-      data,
-      meta: {
-        total,
-        page,
-        lastPage: Math.ceil(total / limit),
-        limit,
-      },
-    };
+    return paginated(data, total, page, limit);
   }
 
   /**

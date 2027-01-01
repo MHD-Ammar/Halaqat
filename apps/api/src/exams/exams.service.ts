@@ -6,7 +6,12 @@
  */
 
 import { ExamStatus, examRulesOf } from "@halaqat/types";
-import { BadRequestException, ConflictException, Injectable } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { FindOperator, Raw, Repository } from "typeorm";
 
@@ -273,10 +278,12 @@ export class ExamsService {
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(term);
     
     if (isUuid) {
+      // An id of no student here finds nothing; any other failure still shows
       try {
         return [await this.studentsService.findOne(term, mosqueId)];
-      } catch {
-        return [];
+      } catch (error) {
+        if (error instanceof NotFoundException) return [];
+        throw error;
       }
     }
 

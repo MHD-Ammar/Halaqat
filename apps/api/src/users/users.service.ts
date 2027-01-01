@@ -19,6 +19,7 @@ import { CreateUserDto } from "./dto/create-user.dto";
 import { UpdateUserDto } from "./dto/update-user.dto";
 import { User } from "./entities/user.entity";
 import { normalizeEmail } from "../common/utils/email";
+import { paginated, PaginatedResult } from "../common/utils/paginated";
 import { isUniqueViolation } from "../common/utils/unique-violation";
 
 const SALT_ROUNDS = 10;
@@ -101,7 +102,7 @@ export class UsersService {
     limit: number = 20,
     role?: string,
     mosqueId?: string,
-  ): Promise<{ data: User[]; meta: { total: number; page: number; lastPage: number; limit: number } }> {
+  ): Promise<PaginatedResult<User>> {
     const skip = (page - 1) * limit;
 
     const query = this.userRepository
@@ -129,15 +130,7 @@ export class UsersService {
 
     const [data, total] = await query.getManyAndCount();
 
-    return {
-      data,
-      meta: {
-        total,
-        page,
-        lastPage: Math.ceil(total / limit),
-        limit,
-      },
-    };
+    return paginated(data, total, page, limit);
   }
 
   /** Whether an account (removed ones too) already has this email, in any letter case. */
