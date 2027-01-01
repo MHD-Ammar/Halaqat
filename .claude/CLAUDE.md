@@ -10,6 +10,9 @@ pnpm + Turbo monorepo. Read this file first; it saves a scan of the code.
   approves; a new idea gets a written decision first.
 - Design rules: `docs/DESIGN.md`. Every screen follows it.
 - Decisions on record: `docs/adr/`. Deletion rules: `docs/data-deletion.md`.
+- How it fits together: `docs/ARCHITECTURE.md`. Reusable web pieces: `docs/COMPONENTS.md`
+  (read it before writing a component, hook or helper). Routes: `docs/API.md`
+  (a new route goes there). Test plan: `docs/TESTING.md`.
 - UX comes first: the easiest flow for the teacher, student and parent wins.
 
 ## Map
@@ -83,8 +86,12 @@ No deploy and no server work until the owner decides to go live.
   `common/utils/email.ts`, `sessions/session-access.ts`, `gamification/award-xp.ts`,
   `gamification/milestone-unlocks.ts`, `common/utils/mosque-day.ts`
   (`dayInTimeZone`, `mosqueTimeZone`), `common/constants/student-titles.ts`;
-  web: `lib/utils.ts` (`localizedText`, `surahTitle`, `joinList`),
-  `components/plans/plan-format.ts` (`pagesText`).
+  web: `lib/utils.ts` (`localizedText`, `formatDate`, `surahTitle`, `joinList`, `initialsOf`),
+  `components/plans/plan-format.ts` (`pagesText`), `components/shared/form-fields.tsx`,
+  `components/shared/empty-state.tsx`, `Button busy`, `hooks/use-error-toast.ts`; the full list
+  is in `docs/COMPONENTS.md`.
+- API shared helpers also: `common/utils/paginated.ts` (`paginated`, `PaginatedResult`),
+  `auth/interfaces/auth-user.interface.ts` (`AuthUser`).
 - Every new user-facing string goes in both `ar.json` and `en.json` (formal
   simple Arabic, see `docs/DESIGN.md`); no hard-coded fallbacks. Each new API
   error message gets its Arabic line in `common/errors/error-messages.ts`.

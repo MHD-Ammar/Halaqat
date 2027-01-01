@@ -8,7 +8,6 @@
 
 import { UserRole } from "@halaqat/types";
 import {
-  BadRequestException,
   Injectable,
   UnauthorizedException,
 } from "@nestjs/common";
@@ -142,12 +141,8 @@ export class AuthService {
     phoneNumber: string,
     inviteCode: string,
   ): Promise<{ accessToken: string; user: Omit<User, "password"> }> {
-    // Validate invite code and get mosque
+    // The mosque of the invite code (a wrong code answers "Invalid invite code")
     const mosque = await this.mosquesService.findByCode(inviteCode);
-
-    if (!mosque) {
-      throw new BadRequestException("Invalid invite code");
-    }
 
     // Create user with mosqueId
     const user = await this.usersService.create({

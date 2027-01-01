@@ -5,7 +5,7 @@
  * and teacher-specific dashboard with date range support.
  */
 
-import { AttendanceStatus } from "@halaqat/types";
+import { AttendanceStatus, UserRole } from "@halaqat/types";
 import { BadRequestException, Injectable, ForbiddenException, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Between, Equal, Repository } from "typeorm";
@@ -21,7 +21,6 @@ import {
   mosqueMidnight,
   mosqueTimeZone,
   mosqueToday,
-  dayInTimeZone,
   isPlausibleDay,
   daysBetween,
 } from "../common/utils/mosque-day";
@@ -93,20 +92,20 @@ export class AnalyticsService {
    * platform's own view) the day is UTC's, so a mosque far from UTC can show
    * its sessions on the next or the previous day there.
    */
-  async getDailyOverview(mosqueId?: string | null): Promise<DailyOverview> {
+  async getDailyOverview(mosqueId: string): Promise<DailyOverview> {
     // Sessions are dated by the mosque's day
     const today = await mosqueMidnight(this.studentRepository.manager, mosqueId);
 
     // Total active students (not soft-deleted)
     const totalStudents = await this.studentRepository.count({
-      where: mosqueId ? { mosqueId } : {},
+      where: { mosqueId },
     });
 
     // Today's sessions
     const todaySessions = await this.sessionRepository.find({
       where: {
         date: Equal(today),
-        ...(mosqueId ? { mosqueId } : {}),
+        mosqueId,
       },
       relations: ["attendances"],
     });
@@ -138,11 +137,7 @@ export class AnalyticsService {
         .select("COALESCE(SUM(pt.amount), 0)", "total")
         .where(atOrAfterMomentSql("pt.created_at", "dayStart"), { dayStart: (await mosqueDayStart(this.studentRepository.manager, mosqueId)).toISOString() });
 
-      if (mosqueId) {
-        query
-          .innerJoin("pt.student", "student")
-          .andWhere("student.mosqueId = :mosqueId", { mosqueId });
-      }
+      query.innerJoin("pt.student", "student").andWhere("student.mosqueId = :mosqueId", { mosqueId });
 
       const pointsResult = await query.getRawOne();
       pointsAwardedToday = parseInt(pointsResult?.total || "0", 10);
@@ -167,17 +162,13 @@ export class AnalyticsService {
    */
   async getTeacherStats(
     teacherId: string,
-    mosqueId?: string,
+    mosqueId: string,
   ): Promise<DailyOverview> {
     // Sessions are dated by the mosque's day
     const today = await mosqueMidnight(this.studentRepository.manager, mosqueId);
 
     // Get circles belonging to this teacher
-    // Security: Verify mosqueId if provided
-    const where: Record<string, unknown> = { teacherId };
-    if (mosqueId) {
-      where.mosqueId = mosqueId;
-    }
+    const where = { teacherId, mosqueId };
 
     const teacherCircles = await this.circleRepository.find({
       where,
@@ -261,19 +252,16 @@ export class AnalyticsService {
    * Get teacher performance data
    */
   async getTeacherPerformance(
-    mosqueId?: string,
+    mosqueId: string,
   ): Promise<TeacherPerformance[]> {
     // Active = a session in the last three days of the mosque's calendar
     const threeDaysAgo = addDays(
-      mosqueId ? await mosqueToday(this.studentRepository.manager, mosqueId) : dayInTimeZone(undefined),
+      await mosqueToday(this.studentRepository.manager, mosqueId),
       -3,
     );
 
     // 1. Get ALL teachers in the mosque
-    const teacherWhere: Record<string, unknown> = { role: "TEACHER" };
-    if (mosqueId) {
-      teacherWhere.mosqueId = mosqueId;
-    }
+    const teacherWhere = { role: UserRole.TEACHER, mosqueId };
 
     const teachers = await this.userRepository.find({
       where: teacherWhere,
@@ -281,10 +269,7 @@ export class AnalyticsService {
     });
 
     // 2. Get all circles with relationships to map them to teachers
-    const circleWhere: Record<string, unknown> = {};
-    if (mosqueId) {
-      circleWhere.mosqueId = mosqueId;
-    }
+    const circleWhere = { mosqueId };
 
     const circles = await this.circleRepository.find({
       where: circleWhere,
@@ -354,22 +339,19 @@ export class AnalyticsService {
   async getRoleBasedOverview(
     userId: string,
     role: string,
-    mosqueId?: string | null,
+    mosqueId: string,
   ): Promise<DailyOverview & { totalCircles?: number; examsToday?: number }> {
     // Sessions are dated by the mosque's day
     const today = await mosqueMidnight(this.studentRepository.manager, mosqueId);
 
     // Base case: Teacher stats (existing logic)
     if (role.toUpperCase() === "TEACHER") {
-      return this.getTeacherStats(userId, mosqueId || undefined);
+      return this.getTeacherStats(userId, mosqueId);
     }
 
     // Admin: Mosque-wide stats
     if (role === "ADMIN" || role === "SUPERVISOR") {
-      const whereClause: Record<string, unknown> = {};
-      if (mosqueId) {
-        whereClause.mosqueId = mosqueId;
-      }
+      const whereClause = { mosqueId };
 
       const [totalStudents, totalCircles] = await Promise.all([
         this.studentRepository.count({ where: whereClause }),
@@ -441,10 +423,7 @@ export class AnalyticsService {
     const rangeStart = dayStartIn(timeZone, fromDay).toISOString();
     const rangeEnd = dayStartIn(timeZone, addDays(toDay, 1)).toISOString();
     // Get circles belonging to this teacher, or only the one asked for
-    const where: Record<string, unknown> = { teacherId };
-    if (mosqueId) {
-      where.mosqueId = mosqueId;
-    }
+    const where: Record<string, unknown> = { teacherId, mosqueId };
     if (circleId) {
       where.id = circleId;
     }

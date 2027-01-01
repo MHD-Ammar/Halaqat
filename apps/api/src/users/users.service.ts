@@ -97,10 +97,10 @@ export class UsersService {
    * @returns Array of users (without password)
    */
   async findAll(
-    page: number = 1,
-    limit: number = 20,
-    role?: string,
-    mosqueId?: string,
+    page: number,
+    limit: number,
+    role: string | undefined,
+    mosqueId: string,
   ): Promise<PaginatedResult<User>> {
     const skip = (page - 1) * limit;
 
@@ -123,9 +123,7 @@ export class UsersService {
       query.andWhere("user.role = :role", { role });
     }
 
-    if (mosqueId) {
-      query.andWhere("user.mosqueId = :mosqueId", { mosqueId });
-    }
+    query.andWhere("user.mosqueId = :mosqueId", { mosqueId });
 
     const [data, total] = await query.getManyAndCount();
 

@@ -1154,6 +1154,18 @@ check "unsafe x-request-id is replaced" "$(curl -s -o /dev/null -D - $API/circle
 V=$(curl -s -X POST $API/auth/login -H "$J" -d '{"email":"x@y.z","password":"password123","isAdmin":true}')
 check "unknown field is a validation error with details" "$(echo "$V" | jq -r '.statusCode|tostring' )|$(echo "$V" | jq -r '.code')|$(echo "$V" | jq -r '.details|length>0')" "400|VALIDATION_FAILED|true"
 
+# --- A teacher signs up with the mosque's code, then changes their name and password ---
+MCODE=$($PSQL "select code from mosque where id='$MA'")
+REG=$(curl -s -X POST $API/auth/register -H "$J" -d "{\"email\":\"newteacher@halaqat.test\",\"password\":\"secret123\",\"fullName\":\"معلم جديد\",\"phoneNumber\":\"0999 222 333\",\"inviteCode\":\"$MCODE\"}")
+NT=$(echo "$REG" | jq -r .accessToken)
+check "a teacher who signs up with the mosque's code is a teacher of that mosque, signed in at once" "$(echo "$REG" | jq -r '.user.role')|$($PSQL "select mosque_id from \"user\" where email='newteacher@halaqat.test'")|$(curl -s $API/auth/profile -H "$(H $NT)" | jq -r .user.email)" "TEACHER|$MA|newteacher@halaqat.test"
+check "a wrong code signs up no one, and the answer never holds the password" "$(code -X POST $API/auth/register -H "$J" -d '{"email":"nobody@halaqat.test","password":"secret123","fullName":"أحد","phoneNumber":"0999000000","inviteCode":"ZZZZZZ"}')|$(echo "$REG" | jq '.user | has("password")')" "404|false"
+check "a teacher changes their own name and phone" "$(curl -s -X PATCH $API/auth/profile -H "$(H $NT)" -H "$J" -d '{"fullName":"معلم مجدد","phoneNumber":"0999 444 555"}' >/dev/null; $PSQL "select full_name||'|'||phone_number from \"user\" where email='newteacher@halaqat.test'")" "معلم مجدد|0999 444 555"
+check "changing the password needs the current one, and the new one signs in" "$(code -X POST $API/auth/change-password -H "$(H $NT)" -H "$J" -d '{"currentPassword":"wrong-one","newPassword":"newsecret456"}')|$(code -X POST $API/auth/change-password -H "$(H $NT)" -H "$J" -d '{"currentPassword":"secret123","newPassword":"newsecret456"}')|$(code -X POST $API/auth/login -H "$J" -d '{"email":"newteacher@halaqat.test","password":"newsecret456"}')" "400|200|200"
+
+# --- Teacher figures for the admin and supervisor: this mosque's teachers only ---
+check "the teacher figures list this mosque's teachers and none of another's" "$(curl -s $API/analytics/teachers -H "$(H $AA)" | jq -r --arg t $TCH '[.data[].teacherId] | index($t) != null')|$(curl -s $API/analytics/teachers -H "$(H $AB)" | jq -r --arg t $TCH '[.data[].teacherId] | index($t) == null')|$(code $API/analytics/teachers -H "$(H $TA)")" "true|true|403"
+
 # --- HTTP hardening: security headers, CORS, login limit (kept last: it uses up the login limit) ---
 HDR=$(curl -s -o /dev/null -D - $API/circles/$CA -H "$(H $A2)" | tr -d '\r' | tr 'A-Z' 'a-z')
 check "security headers are set (helmet)" "$(echo "$HDR" | grep -c '^x-content-type-options: nosniff')|$(echo "$HDR" | grep -c '^x-powered-by')" "1|0"
