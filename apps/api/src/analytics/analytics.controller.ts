@@ -86,7 +86,7 @@ export class AnalyticsController {
     description: "Forbidden - requires ADMIN, TEACHER, or EXAMINER role",
   })
   async getMyOverview(
-    @CurrentUser() user: { id: string; role: string },
+    @CurrentUser() user: { id: string; role: UserRole },
     @CurrentMosqueId() mosqueId: string,
   ) {
     const data = await this.analyticsService.getRoleBasedOverview(

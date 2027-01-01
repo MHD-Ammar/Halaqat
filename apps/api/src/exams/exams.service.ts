@@ -39,6 +39,16 @@ export function studentFilter(studentId?: string, teacherId?: string): string | 
   );
 }
 
+/** One attempt on a juz, as the student's exam card lists it */
+export interface ExamCardAttempt {
+  examId: string;
+  date: Date;
+  score: number | null;
+  /** Null while the exam isn't scored yet */
+  passed: boolean | null;
+  attemptNumber: number;
+}
+
 @Injectable()
 export class ExamsService {
   constructor(
@@ -286,59 +296,24 @@ export class ExamsService {
     // a removed student keeps their exam history
     await assertCanReadStudent(this.examRepository.manager, studentId, mosqueId, caller);
 
+    // Oldest first, so each juz lists its attempts in the order they were taken
     const exams = await this.examRepository.find({
       where: { studentId, mosqueId },
-      order: { date: "DESC" }, // Newest first
+      order: { attemptNumber: "ASC", date: "ASC" },
     });
 
-    // Initialize structure for 30 Juz
-    // Shape: { 1: { juz: 1, attempts: [...] }, 2: ... }
-    const card: Record<number, { juz: number; attempts: any[] }> = {};
-    for (let i = 1; i <= 30; i++) {
-        card[i] = { juz: i, attempts: [] };
-    }
-
-    // Populate with exam data
+    // One entry per juz, 1 to 30, each with its attempts
+    const card = Array.from({ length: 30 }, (_, index) => ({ juz: index + 1, attempts: [] as ExamCardAttempt[] }));
     for (const exam of exams) {
-      // Focus on the MAIN juz tested (juzNumber)
-      const juzNum = exam.juzNumber;
-      if (juzNum && card[juzNum]) {
-         card[juzNum].attempts.push({
-             examId: exam.id,
-             date: exam.date,
-             score: exam.finalScore,
-             passed: exam.passed, // Nullable
-             attemptNumber: exam.attemptNumber,
-             status: exam.passed === true ? 'PASSED' : exam.passed === false ? 'FAILED' : 'PENDING',
-         });
-      } else if (exam.testedParts && exam.testedParts.length > 0) {
-          // Fallback for legacy data without juzNumber
-          const mainPart = exam.testedParts[0];
-          if (mainPart !== undefined && card[mainPart]) {
-               card[mainPart].attempts.push({
-                   examId: exam.id,
-                   date: exam.date,
-                   score: (exam as any).score ?? null, // Cast to any for legacy field
-                   passed: exam.passed,
-                   attemptNumber: 1, // Default for legacy
-                   status: exam.passed === true ? 'PASSED' : exam.passed === false ? 'FAILED' : 'PENDING',
-                   isLegacy: true
-               });
-          }
-      }
+      card[exam.juzNumber - 1]?.attempts.push({
+        examId: exam.id,
+        date: exam.date,
+        score: exam.finalScore,
+        passed: exam.passed,
+        attemptNumber: exam.attemptNumber,
+      });
     }
-
-    // Sort attempts by attemptNumber ASC
-    for (let i = 1; i <= 30; i++) {
-        const idx = i; // storage const
-        const partData = card[idx];
-        if (partData && Array.isArray(partData.attempts)) {
-            partData.attempts.sort((a, b) => a.attemptNumber - b.attemptNumber);
-        }
-    }
-
-    // Convert to array
-    return Object.values(card);
+    return card;
   }
 
   /**

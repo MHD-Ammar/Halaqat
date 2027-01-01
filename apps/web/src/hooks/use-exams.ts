@@ -126,7 +126,6 @@ export interface ExamAttempt {
   passed: boolean | null;
   examId: string;
   attemptNumber: number;
-  status: string;
 }
 
 export type ExamCardData = Record<number, { attempts: ExamAttempt[] }>;

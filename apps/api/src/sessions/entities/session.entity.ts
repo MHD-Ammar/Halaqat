@@ -18,6 +18,9 @@ import type { Attendance } from "./attendance.entity";
 import { Circle } from "../../circles/entities/circle.entity";
 import { BaseEntity } from "../../common/entities/base.entity";
 import { Mosque } from "../../mosques/entities/mosque.entity";
+// Types only: the entities name each other by string, so no import cycle at run time
+import type { PointTransaction } from "../../points/entities/point-transaction.entity";
+import type { Recitation } from "../../progress/entities/recitation.entity";
 
 // Forward reference to avoid circular dependency
 
@@ -98,11 +101,11 @@ export class Session extends BaseEntity {
    * Recitations recorded during this session
    */
   @OneToMany("Recitation", "session", { cascade: true })
-  recitations!: any[];
+  recitations!: Recitation[];
 
   /**
    * Point transactions recorded during this session
    */
   @OneToMany("PointTransaction", "session", { cascade: true })
-  pointTransactions!: any[];
+  pointTransactions!: PointTransaction[];
 }

@@ -12,17 +12,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import type { ExamAttempt } from "@/hooks";
 import { Link } from "@/i18n/routing";
 import { formatDate } from "@/lib/utils";
-
-interface ExamAttempt {
-    date: string;
-    score: number | null;
-    passed: boolean | null;
-    examId: string;
-    attemptNumber: number;
-    status: string;
-}
 
 interface ExamCardItem {
     juz: number;

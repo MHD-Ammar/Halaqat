@@ -6,7 +6,7 @@
 
 import { Module } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { JwtModule } from "@nestjs/jwt";
+import { JwtModule, JwtSignOptions } from "@nestjs/jwt";
 import { PassportModule } from "@nestjs/passport";
 import { DEFAULT_IPV6_SUBNET_PREFIX, normalizeIp, ThrottlerModule } from "@nestjs/throttler";
 
@@ -60,7 +60,7 @@ import { TOO_MANY_ATTEMPTS } from "../common/errors/error-messages";
       useFactory: (configService: ConfigService) => ({
         secret: configService.getOrThrow<string>("JWT_SECRET"),
         signOptions: {
-          expiresIn: configService.get<string>("JWT_EXPIRATION", "1d") as any,
+          expiresIn: configService.get<string>("JWT_EXPIRATION", "1d") as JwtSignOptions["expiresIn"],
         },
       }),
       inject: [ConfigService],

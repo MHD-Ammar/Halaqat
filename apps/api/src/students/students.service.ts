@@ -63,6 +63,34 @@ const ARABIC_TO_LATIN: Record<string, string> = {
   'ئ': 'e', 'ؤ': 'o',
 };
 
+/** A recitation on a student's profile */
+export interface ProfileRecitation {
+  id: string;
+  type: string;
+  quality: string;
+  pageNumber: number | null;
+  surahName: string | null;
+  surahNameArabic: string | null;
+  createdAt: Date;
+}
+
+/** Points given or spent, on a student's profile */
+export interface ProfilePoints {
+  id: string;
+  amount: number;
+  reason: string | null;
+  sourceType: string;
+  createdAt: Date;
+}
+
+/** A day's attendance on a student's profile */
+export interface ProfileAttendance {
+  id: string;
+  status: string;
+  createdAt: Date;
+  sessionDate: string;
+}
+
 /** A student as an answer sends it: the saved entity keeps its password hash in memory */
 export type PublicStudent = Omit<Student, "passwordHash">;
 
@@ -358,48 +386,42 @@ export class StudentsService {
     const { page = 1, limit = 20, search, circleId } = query;
     const skip = (page - 1) * limit;
 
-    try {
-      // Use QueryBuilder for flexibility with joins and filtering
-      const qb = this.studentsRepository.createQueryBuilder("student")
-        .leftJoinAndSelect("student.circle", "circle")
-        .where("student.mosque_id = :mosqueId", { mosqueId });
+    // Use QueryBuilder for flexibility with joins and filtering
+    const qb = this.studentsRepository.createQueryBuilder("student")
+      .leftJoinAndSelect("student.circle", "circle")
+      .where("student.mosque_id = :mosqueId", { mosqueId });
 
-      // Search filter
-      if (search) {
-        qb.andWhere("student.name ILIKE :search", { search: `%${search}%` });
-      }
-
-      // Circle filter
-      if (circleId) {
-        qb.andWhere("student.circle_id = :circleId", { circleId });
-      }
-
-      // Teacher filter (if provided)
-      if (teacherId) {
-        qb.andWhere("circle.teacherId = :teacherId", { teacherId });
-      }
-
-      // Ordering and Pagination
-      qb.orderBy("student.name", "ASC")
-        .skip(skip)
-        .take(limit);
-
-      const [data, total] = await qb.getManyAndCount();
-
-      return {
-        data,
-        meta: {
-          total,
-          page,
-          lastPage: Math.ceil(total / limit),
-          limit,
-        },
-      };
-    } catch (error) {
-      throw new BadRequestException(
-        "Failed to fetch students. Please try again.",
-      );
+    // Search filter
+    if (search) {
+      qb.andWhere("student.name ILIKE :search", { search: `%${search}%` });
     }
+
+    // Circle filter
+    if (circleId) {
+      qb.andWhere("student.circle_id = :circleId", { circleId });
+    }
+
+    // Teacher filter (if provided)
+    if (teacherId) {
+      qb.andWhere("circle.teacherId = :teacherId", { teacherId });
+    }
+
+    // Ordering and Pagination
+    qb.orderBy("student.name", "ASC")
+      .skip(skip)
+      .take(limit);
+
+    const [data, total] = await qb.getManyAndCount();
+
+    return {
+      data,
+      meta: {
+        total,
+        page,
+        lastPage: Math.ceil(total / limit),
+        limit,
+      },
+    };
   }
 
   /**
@@ -531,14 +553,14 @@ export class StudentsService {
       totalRecitations: number;
       totalPoints: number;
     };
-    recentActivity: any[];
-    pointsHistory: any[];
-    attendanceHistory: any[];
+    recentActivity: ProfileRecitation[];
+    pointsHistory: ProfilePoints[];
+    attendanceHistory: ProfileAttendance[];
   }> {
     const student = await this.findOne(id, mosqueId, teacherId);
 
     // Parallel queries for all aggregated data
-    const [attendanceData, recitations, pointsHistory] = await Promise.all([
+    const [attendanceData, recitationCount, recitations, pointsHistory, attendanceHistory] = await Promise.all([
       // Attendance stats
       this.studentsRepository.manager
         .createQueryBuilder()
@@ -549,6 +571,13 @@ export class StudentsService {
         .innerJoin("session", "s", "s.id = a.session_id AND s.deleted_at IS NULL")
         .where("a.student_id = :studentId AND a.deleted_at IS NULL", { studentId: id })
         .getRawOne(),
+
+      // Every recitation (the stat), and the last 10 with surah names
+      this.studentsRepository.manager
+        .createQueryBuilder()
+        .from("recitation", "r")
+        .where("r.student_id = :studentId AND r.deleted_at IS NULL", { studentId: id })
+        .getCount(),
 
       // Recent recitations (last 10) with surah names
       this.studentsRepository.manager
@@ -564,10 +593,10 @@ export class StudentsService {
         ])
         .from("recitation", "r")
         .leftJoin("surah", "s", "s.id = r.surah_id")
-        .where("r.student_id = :studentId", { studentId: id })
+        .where("r.student_id = :studentId AND r.deleted_at IS NULL", { studentId: id })
         .orderBy("r.created_at", "DESC")
         .limit(10)
-        .getRawMany(),
+        .getRawMany<ProfileRecitation>(),
 
       // Points history (last 10)
       this.studentsRepository.manager
@@ -580,27 +609,27 @@ export class StudentsService {
           'pt.created_at as "createdAt"',
         ])
         .from("point_transaction", "pt")
-        .where("pt.student_id = :studentId", { studentId: id })
+        .where("pt.student_id = :studentId AND pt.deleted_at IS NULL", { studentId: id })
         .orderBy("pt.created_at", "DESC")
         .limit(10)
-        .getRawMany(),
-    ]);
+        .getRawMany<ProfilePoints>(),
 
-    // Attendance history (last 20)
-    const attendanceHistory = await this.studentsRepository.manager
-      .createQueryBuilder()
-      .select([
-        'a.id as "id"',
-        'a.status as "status"',
-        'a.created_at as "createdAt"',
-        'sess.date as "sessionDate"',
-      ])
-      .from("attendance", "a")
-      .leftJoin("session", "sess", "sess.id = a.session_id")
-      .where("a.student_id = :studentId", { studentId: id })
-      .orderBy("sess.date", "DESC")
-      .limit(20)
-      .getRawMany();
+      // Attendance history (last 20), from sessions that still stand, as the rate counts
+      this.studentsRepository.manager
+        .createQueryBuilder()
+        .select([
+          'a.id as "id"',
+          'a.status as "status"',
+          'a.created_at as "createdAt"',
+          'sess.date as "sessionDate"',
+        ])
+        .from("attendance", "a")
+        .innerJoin("session", "sess", "sess.id = a.session_id AND sess.deleted_at IS NULL")
+        .where("a.student_id = :studentId AND a.deleted_at IS NULL", { studentId: id })
+        .orderBy("sess.date", "DESC")
+        .limit(20)
+        .getRawMany<ProfileAttendance>(),
+    ]);
 
     // Calculate stats
     const totalAttendances = parseInt(attendanceData?.total || "0", 10);
@@ -614,7 +643,7 @@ export class StudentsService {
       student,
       stats: {
         attendanceRate,
-        totalRecitations: recitations.length,
+        totalRecitations: recitationCount,
         totalPoints: student.totalPoints,
       },
       recentActivity: recitations,

@@ -13,6 +13,7 @@ import { ExtractJwt, Strategy } from "passport-jwt";
 
 import { StudentsService } from "../../students/students.service";
 import { UsersService } from "../../users/users.service";
+import { AuthUser } from "../interfaces/auth-user.interface";
 import { JwtPayload } from "../interfaces/jwt-payload.interface";
 
 @Injectable()
@@ -33,7 +34,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
    * Validate the JWT payload and return the user/student
    * This is called after the token signature is verified
    */
-  async validate(payload: JwtPayload) {
+  async validate(payload: JwtPayload): Promise<AuthUser> {
     // Student authentication — fetch from students table
     if (payload.role === UserRole.STUDENT) {
       const student = await this.studentsService.findByIdForAuth(payload.sub);

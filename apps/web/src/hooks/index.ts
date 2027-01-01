@@ -78,6 +78,7 @@ export {
   type ExamQuestion,
   type StudentWithLastExam,
   type ExamCardData,
+  type ExamAttempt,
 } from "./use-exams";
 export {
   useUsers,

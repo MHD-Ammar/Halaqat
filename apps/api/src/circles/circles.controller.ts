@@ -63,7 +63,7 @@ export class CirclesController {
   })
   create(
     @Body() createCircleDto: CreateCircleDto,
-    @CurrentUser() user: { id: string; role: string },
+    @CurrentUser() user: { id: string; role: UserRole },
     @CurrentMosqueId() mosqueId: string,
   ) {
     // If teacher is creating, force teacherId to be themselves

@@ -33,6 +33,7 @@ import { RegisterDto } from "./dto/register.dto";
 import { StudentLoginDto } from "./dto/student-login.dto";
 import { JwtAuthGuard } from "./guards/jwt-auth.guard";
 import { RolesGuard } from "./guards/roles.guard";
+import { AuthUser } from "./interfaces/auth-user.interface";
 import { loginThrottleLimit, signedInTracker, STUDENT_LOGIN_ADDRESS_FACTOR } from "../common/utils/http-config";
 import { StudentsService } from "../students/students.service";
 import { ChangePasswordDto } from "../users/dto/change-password.dto";
@@ -142,7 +143,7 @@ export class AuthController {
     status: 401,
     description: "Unauthorized - invalid or missing token",
   })
-  async getProfile(@CurrentUser() currentUser: any) {
+  async getProfile(@CurrentUser() currentUser: AuthUser) {
     // Student profile — return gamification data directly
     if (currentUser.role === UserRole.STUDENT) {
       const student = await this.studentsService.findByIdForAuth(currentUser.id);
@@ -185,7 +186,7 @@ export class AuthController {
   @ApiResponse({ status: 200, description: "Profile updated successfully" })
   @ApiResponse({ status: 401, description: "Unauthorized" })
   async updateProfile(
-    @CurrentUser() currentUser: any,
+    @CurrentUser() currentUser: AuthUser,
     @Body() dto: UpdateProfileDto,
   ) {
     const user = await this.usersService.updateProfile(currentUser.id, dto);
@@ -218,7 +219,7 @@ export class AuthController {
   @ApiResponse({ status: 400, description: "Current password is incorrect" })
   @ApiResponse({ status: 401, description: "Unauthorized" })
   async changePassword(
-    @CurrentUser() currentUser: any,
+    @CurrentUser() currentUser: AuthUser,
     @Body() dto: ChangePasswordDto,
   ) {
     await this.usersService.changePassword(
@@ -246,7 +247,7 @@ export class AuthController {
   @ApiResponse({ status: 200, description: "Admin access confirmed" })
   @ApiResponse({ status: 401, description: "Unauthorized" })
   @ApiResponse({ status: 403, description: "Forbidden - requires ADMIN role" })
-  adminOnly(@CurrentUser() user: any) {
+  adminOnly(@CurrentUser() user: AuthUser) {
     return {
       message: "Welcome, Admin!",
       user,
