@@ -10,6 +10,7 @@ import { Key, MoreVertical, Pencil, Trash2, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { EmptyState } from "@/components/shared/empty-state";
 import { InitialsAvatar } from "@/components/shared/initials-avatar";
 import { Pager } from "@/components/shared/pager";
 import { SearchInput } from "@/components/shared/search-input";
@@ -18,7 +19,7 @@ import { ImportStudentsDialog } from "@/components/students/import-students-dial
 import { StudentFormDialog } from "@/components/students/student-form-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import {
   DropdownMenu,
@@ -179,14 +180,9 @@ export function StudentsList({ view }: { view: "mosque" | "teacher" }) {
           ))}
         </div>
       ) : (
-        <Card className="border-dashed">
-          <CardContent className="flex flex-col items-center justify-center py-12">
-            <Users className="mb-4 h-12 w-12 text-muted-foreground" />
-            <CardTitle className="mb-2 text-lg">{t("noStudents")}</CardTitle>
-            <CardDescription className="mb-4 text-center">{t("noStudentsDesc")}</CardDescription>
-            <StudentFormDialog />
-          </CardContent>
-        </Card>
+        <EmptyState icon={Users} title={t("noStudents")} description={t("noStudentsDesc")}>
+          <StudentFormDialog />
+        </EmptyState>
       )}
 
       <Pager page={page} totalPages={totalPages} onPage={setPage} />

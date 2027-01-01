@@ -1,6 +1,7 @@
 import { LucideIcon } from "lucide-react";
 import { ReactNode } from "react";
 
+import { EmptyState } from "@/components/shared/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -84,16 +85,7 @@ export function DataTable<T>({
   }
 
   if (data.length === 0 && emptyState) {
-    const Icon = emptyState.icon;
-    return (
-      <div className="text-center py-8 text-muted-foreground">
-        {Icon && <Icon className="h-12 w-12 mx-auto mb-3 opacity-50" />}
-        <p>{emptyState.title}</p>
-        {emptyState.description && (
-          <p className="text-sm">{emptyState.description}</p>
-        )}
-      </div>
-    );
+    return <EmptyState icon={emptyState.icon} title={emptyState.title} description={emptyState.description} />;
   }
 
   return (

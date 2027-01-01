@@ -22,11 +22,11 @@ import { ParentLinkCard } from "@/components/parents/parent-link-card";
 import { StudentPlanCard } from "@/components/plans/student-plan-card";
 import { PointsItem } from "@/components/points-item";
 import { RecitationItem } from "@/components/recitation-item";
+import { EmptyState } from "@/components/shared/empty-state";
 import { StatsCard } from "@/components/stats-card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth, useStudentProfile } from "@/hooks";
@@ -216,12 +216,7 @@ export default function StudentProfilePage() {
         {/* Recitations Tab */}
         <TabsContent value="recitations" className="space-y-3 mt-6">
           {recentActivity.length === 0 ? (
-            <Card className="border-dashed">
-              <CardContent className="py-16 text-center text-muted-foreground font-medium flex flex-col items-center gap-3">
-                <BookOpen className="h-10 w-10 opacity-20" />
-                {tStudentProfile("noRecitations")}
-              </CardContent>
-            </Card>
+            <EmptyState icon={BookOpen} title={tStudentProfile("noRecitations")} />
           ) : (
             recentActivity.map((rec) => (
               <RecitationItem
@@ -240,12 +235,7 @@ export default function StudentProfilePage() {
         {/* Points Tab */}
         <TabsContent value="points" className="space-y-3 mt-6">
           {pointsHistory.length === 0 ? (
-            <Card className="border-dashed">
-              <CardContent className="py-16 text-center text-muted-foreground font-medium flex flex-col items-center gap-3">
-                <Award className="h-10 w-10 opacity-20" />
-                {tStudentProfile("noPoints")}
-              </CardContent>
-            </Card>
+            <EmptyState icon={Award} title={tStudentProfile("noPoints")} />
           ) : (
             pointsHistory.map((pt) => (
               <PointsItem
@@ -261,12 +251,7 @@ export default function StudentProfilePage() {
         {/* Attendance Tab */}
         <TabsContent value="attendance" className="space-y-3 mt-6">
           {attendanceHistory.length === 0 ? (
-            <Card className="border-dashed">
-              <CardContent className="py-16 text-center text-muted-foreground font-medium flex flex-col items-center gap-3">
-                <Calendar className="h-10 w-10 opacity-20" />
-                {tStudentProfile("noAttendance")}
-              </CardContent>
-            </Card>
+            <EmptyState icon={Calendar} title={tStudentProfile("noAttendance")} />
           ) : (
             attendanceHistory.map((att) => (
               <div

@@ -3,6 +3,7 @@
 import { BookOpen, AlertCircle } from "lucide-react";
 import { useTranslations, useLocale } from "next-intl";
 
+import { EmptyState } from "@/components/shared/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDate } from "@/lib/utils";
@@ -38,12 +39,7 @@ export function RecentRecitations({ recitations }: RecentRecitationsProps) {
 
   if (!recitations || recitations.length === 0) {
     return (
-      <Card className="border-dashed shadow-none bg-muted/30 rounded-3xl">
-        <CardContent className="flex flex-col flex-1 items-center justify-center py-12 text-center">
-          <BookOpen className="h-10 w-10 text-muted-foreground/30 mb-4" />
-          <p className="text-sm font-medium text-muted-foreground">{t("noRecentRecitations")}</p>
-        </CardContent>
-      </Card>
+      <EmptyState icon={BookOpen} title={t("noRecentRecitations")} className="rounded-3xl" />
     );
   }
 

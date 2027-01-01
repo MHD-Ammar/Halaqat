@@ -12,6 +12,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { CreateCircleDialog } from "@/components/create-circle-dialog";
+import { EmptyState } from "@/components/shared/empty-state";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,8 +27,6 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
-  CardTitle,
 } from "@/components/ui/card";
 import {
   DropdownMenu,
@@ -207,16 +206,9 @@ export default function CirclesPage() {
         </div>
       ) : (
         /* Empty State */
-        <Card className="border-dashed">
-          <CardContent className="flex flex-col items-center justify-center py-12">
-            <BookOpen className="h-12 w-12 text-muted-foreground mb-4" />
-            <CardTitle className="text-lg mb-2">{t("noCircles")}</CardTitle>
-            <CardDescription className="text-center mb-4">
-              {t("noCirclesDesc")}
-            </CardDescription>
-            <CreateCircleDialog />
-          </CardContent>
-        </Card>
+        <EmptyState icon={BookOpen} title={t("noCircles")} description={t("noCirclesDesc")}>
+          <CreateCircleDialog />
+        </EmptyState>
       )}
 
       {/* Edit Dialog */}

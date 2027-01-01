@@ -11,6 +11,7 @@ import { Search, BookOpen, CalendarDays } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { EmptyState } from "@/components/shared/empty-state";
 import { SearchInput } from "@/components/shared/search-input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -107,14 +108,7 @@ export default function ExamsPage() {
                 </Link>
               ))
             : !isSearchLoading && (
-                <Card className="border-dashed">
-                  <CardContent className="flex flex-col items-center justify-center py-12">
-                    <Search className="h-10 w-10 text-muted-foreground mb-4" />
-                    <p className="text-muted-foreground text-center">
-                      {t("noStudentsFound")}
-                    </p>
-                  </CardContent>
-                </Card>
+                <EmptyState icon={Search} title={t("noStudentsFound")} />
               )}
         </div>
       ) : (
@@ -167,9 +161,7 @@ export default function ExamsPage() {
               ))}
             </div>
           ) : (
-            <div className="text-center text-muted-foreground py-12 bg-muted/20 rounded-lg border border-dashed">
-              {t("noRecentActivity")}
-            </div>
+            <EmptyState title={t("noRecentActivity")} />
           )}
         </div>
       )}

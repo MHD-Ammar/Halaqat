@@ -8,6 +8,7 @@
 import { Info } from "lucide-react";
 import { useTranslations } from "next-intl";
 
+import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLeagueLeaderboard } from "@/hooks/use-student-leaderboard";
@@ -67,10 +68,8 @@ export default function StudentLeaderboardPage() {
 
 function Notice({ message, children }: { message: string; children?: React.ReactNode }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-muted-foreground/30 bg-muted/20 px-4 py-20 text-center">
-      <Info className="mb-4 h-12 w-12 text-muted-foreground/50" />
-      <p className="text-lg font-medium text-muted-foreground">{message}</p>
+    <EmptyState icon={Info} title={message} className="rounded-3xl py-20">
       {children}
-    </div>
+    </EmptyState>
   );
 }

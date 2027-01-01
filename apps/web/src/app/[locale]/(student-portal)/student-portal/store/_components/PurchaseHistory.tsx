@@ -5,6 +5,7 @@ import { ar, enUS } from "date-fns/locale";
 import { Loader2, Package, Clock, CheckCircle2, XCircle } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 
+import { EmptyState } from "@/components/shared/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -26,10 +27,7 @@ export function PurchaseHistory() {
 
   if (!purchases || purchases.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center p-12 text-center text-muted-foreground border-2 border-dashed rounded-xl mt-4">
-        <Package className="h-12 w-12 mb-4 opacity-20" />
-        <p>{t("noPurchases")}</p>
-      </div>
+      <EmptyState icon={Package} title={t("noPurchases")} />
     );
   }
 
