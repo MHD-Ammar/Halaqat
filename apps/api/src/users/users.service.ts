@@ -265,8 +265,9 @@ export class UsersService {
    */
   async delete(userId: string, mosqueId: string): Promise<void> {
     await this.userRepository.manager.transaction(async (manager) => {
-      const user = await this.findInMosqueOrFail(userId, mosqueId, manager);
       await this.assertNotLastAdmin(manager, userId, mosqueId);
+      // Read after the lock: an account another admin removed meanwhile answers 404
+      const user = await this.findInMosqueOrFail(userId, mosqueId, manager);
       await manager.remove(user);
     });
   }
@@ -282,6 +283,8 @@ export class UsersService {
       .createQueryBuilder("user")
       .select("user.id", "id")
       .where("user.mosqueId = :mosqueId AND user.role = :role", { mosqueId, role: UserRole.ADMIN })
+      // Every caller locks the rows in the same order, so two at once wait instead of deadlocking
+      .orderBy("user.id")
       .setLock("pessimistic_write")
       .getRawMany<{ id: string }>();
     const isAdmin = admins.some((admin) => admin.id === userId);

@@ -11,6 +11,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { EmptyState } from "@/components/shared/empty-state";
+import { ErrorState } from "@/components/shared/error-state";
 import { InitialsAvatar } from "@/components/shared/initials-avatar";
 import { Pager } from "@/components/shared/pager";
 import { SearchInput } from "@/components/shared/search-input";
@@ -34,6 +35,7 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useErrorToast } from "@/hooks/use-error-toast";
 import { useToast } from "@/hooks/use-toast";
 import { Link } from "@/i18n/routing";
+import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 10;
 
@@ -47,7 +49,11 @@ export function StudentsList({ view }: { view: "mosque" | "teacher" }) {
   const [page, setPage] = useState(1);
   const [searchTerm, setSearchTerm] = useState("");
   const search = useDebouncedValue(searchTerm.trim());
-  const { data, isLoading, isError } = useStudents({ page, limit: PAGE_SIZE, search: search || undefined });
+  const { data, isLoading, isError, isFetching, isPlaceholderData, refetch } = useStudents({
+    page,
+    limit: PAGE_SIZE,
+    search: search || undefined,
+  });
   const deleteStudent = useDeleteStudent();
 
   // (one student at a time is edited, deleted or given a login)
@@ -97,16 +103,6 @@ export function StudentsList({ view }: { view: "mosque" | "teacher" }) {
     );
   }
 
-  if (isError) {
-    return (
-      <div className="p-4 md:p-6">
-        <Card>
-          <CardContent className="py-12 text-center text-destructive">{tCommon("error")}</CardContent>
-        </Card>
-      </div>
-    );
-  }
-
   const students = data?.data ?? [];
   const totalPages = data?.totalPages ?? 1;
 
@@ -123,10 +119,14 @@ export function StudentsList({ view }: { view: "mosque" | "teacher" }) {
         </div>
       </div>
 
-      <SearchInput value={searchTerm} onChange={onSearch} />
+      <SearchInput value={searchTerm} onChange={onSearch} busy={isFetching && !isLoading} />
 
-      {students.length > 0 ? (
-        <div className="space-y-3">
+      {isError ? (
+        // A failed load keeps the search box, with a way to try again
+        <ErrorState onRetry={() => void refetch()} retrying={isFetching} />
+      ) : students.length > 0 ? (
+        // The last list stays while the next search loads, dimmed and not pressable
+        <div className={cn("space-y-3 transition-opacity", isPlaceholderData && "pointer-events-none opacity-50")} aria-busy={isPlaceholderData}>
           {students.map((student) => (
             <Card key={student.id} className="transition-shadow hover:shadow-md">
               <CardContent className="p-4">

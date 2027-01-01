@@ -142,7 +142,7 @@ export function CreateCircleDialog({
       setOpen?.(false);
       form.reset();
     } catch (error: unknown) {
-      showError(error, isEditMode ? t("updateErrorDesc") : t("errorDesc"));
+      showError(error, t("saveFailed"));
     }
   };
 

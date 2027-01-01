@@ -36,6 +36,10 @@ export type Translator = (key: string, values?: Record<string, string | number>)
  */
 const KNOWN_MESSAGE_KEYS: Record<string, string> = {
   "You do not have permission to view this student": "forbiddenStudent",
+  // Staff accounts: an admin keeps their own account, and a mosque keeps one admin
+  "You can't change your own role": "ownRoleFixed",
+  "You can't remove your own account": "ownAccountKept",
+  "A mosque needs at least one admin": "lastAdmin",
   "Cannot move student to a circle you do not own": "forbiddenCircleMove",
   "لا يمكنك الوصول إلى ملف طالب آخر": "forbiddenStudent", // legacy/Arabic-thrown safety net
   // A level gift or a store item: what's wrong, and claiming it

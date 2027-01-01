@@ -96,7 +96,10 @@
     "storeStockWithRead": "الكمية الجديدة تُرسل مع الكمية التي قُرئت قبلها.",
     "network": "تعذّر الوصول إلى الخادم؛ تأكّد من الاتصال ثم حاول من جديد.",
     "timeout": "لم يصل جواب من الخادم في الوقت المحدد؛ حاول من جديد.",
-    "reminderOldKey": "حدّث الصفحة ثم حاول مرة أخرى"
+    "reminderOldKey": "حدّث الصفحة ثم حاول مرة أخرى",
+    "ownRoleFixed": "لا يمكنك تغيير دورك بنفسك",
+    "ownAccountKept": "لا يمكنك حذف حسابك بنفسك",
+    "lastAdmin": "يجب أن يبقى للمسجد مدير واحد على الأقل"
   },
   "Nav": {
     "overview": "نظرة عامة",
@@ -584,8 +587,6 @@
     "validationTeacher": "يرجى اختيار المعلم",
     "successTitle": "تم إنشاء الحلقة!",
     "successDesc": "تم إنشاء {name} بنجاح.",
-    "errorTitle": "خطأ",
-    "errorDesc": "فشل إنشاء الحلقة. يرجى المحاولة مرة أخرى.",
     "editCircle": "تعديل الحلقة",
     "editDialogTitle": "تعديل الحلقة",
     "editDialogDesc": "قم بتحديث تفاصيل الحلقة أدناه.",
@@ -593,7 +594,6 @@
     "updateCircle": "تحديث الحلقة",
     "updateSuccessTitle": "تم تحديث الحلقة!",
     "updateSuccessDesc": "تم تحديث {name} بنجاح.",
-    "updateErrorDesc": "فشل تحديث الحلقة. يرجى المحاولة مرة أخرى.",
     "details": "معلومات الحلقة",
     "location": "الموقع",
     "assignedTeacher": "المعلم المسؤول",
@@ -601,7 +601,8 @@
     "noStudentsInCircle": "لا يوجد طلاب في هذه الحلقة بعد",
     "addStudentsPrompt": "أضف طلاباً للبدء.",
     "failedToLoad": "فشل تحميل تفاصيل الحلقة. يرجى المحاولة مرة أخرى.",
-    "circleDeleted": "تم حذف حلقة \"{name}\""
+    "circleDeleted": "تم حذف حلقة \"{name}\"",
+    "saveFailed": "تعذّر حفظ الحلقة"
   },
   "Students": {
     "title": "الطلاب",

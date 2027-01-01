@@ -11,10 +11,10 @@ import { Search, BookOpen, CalendarDays } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { ResultBadge } from "@/components/exams/exam-result";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
 import { SearchInput } from "@/components/shared/search-input";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -46,7 +46,13 @@ export default function ExamsPage() {
   } = useSearchStudentsForExam(debouncedSearch);
 
   // Recent Exams
-  const { data: recentExams, isLoading: isRecentLoading } = useRecentExams();
+  const {
+    data: recentExams,
+    isLoading: isRecentLoading,
+    isError: recentFailed,
+    refetch: loadRecentAgain,
+    isFetching: loadingRecent,
+  } = useRecentExams();
 
   const students = searchResults || [];
 
@@ -127,7 +133,9 @@ export default function ExamsPage() {
             {t("recentExams")}
           </h2>
 
-          {isRecentLoading ? (
+          {recentFailed ? (
+            <ErrorState onRetry={() => void loadRecentAgain()} retrying={loadingRecent} />
+          ) : isRecentLoading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {[1, 2, 3].map((i) => (
                 <Skeleton key={i} className="h-32" />
@@ -143,15 +151,9 @@ export default function ExamsPage() {
                         <CardTitle className="text-base font-medium truncate">
                           {exam.student?.name ?? t("unknownStudent")}
                         </CardTitle>
-                        <Badge
-                          variant={exam.passed ? "default" : "destructive"}
-                          className={`text-xs ${exam.passed ? "bg-green-600 hover:bg-green-700" : ""}`}
-                        >
-                          {exam.finalScore !== null
-                            ? Math.round(exam.finalScore)
-                            : "-"}
-                          /100
-                        </Badge>
+                        <ResultBadge passed={exam.passed} className="text-xs">
+                          {exam.finalScore !== null ? Math.round(exam.finalScore) : "-"}/100
+                        </ResultBadge>
                       </div>
                       <CardDescription className="text-xs">
                         {formatDate(locale, exam.date)}

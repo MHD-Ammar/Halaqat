@@ -6,21 +6,14 @@ import { ArrowLeft, BookOpen, Calendar, CheckCircle2, Clock, FileText, Trophy, U
 import { useLocale, useTranslations } from "next-intl";
 import { use } from "react";
 
+import { ResultBadge, resultTextClass } from "@/components/exams/exam-result";
 import { StatsCard } from "@/components/stats-card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useStudentJuzExams, type Exam } from "@/hooks";
+import { useStudentJuzExams } from "@/hooks";
 import { Link } from "@/i18n/routing";
 import { cn, formatDate } from "@/lib/utils";
-
-function ResultBadge({ passed }: { passed: Exam["passed"] }) {
-  const t = useTranslations("Exams");
-  if (passed === true) return <Badge className="bg-green-600 hover:bg-green-700">{t("passed")}</Badge>;
-  if (passed === false) return <Badge variant="destructive">{t("failed")}</Badge>;
-  return <Badge variant="secondary">{t("pending")}</Badge>;
-}
 
 export default function JuzHistoryPage({ params }: { params: Promise<{ id: string; juzNumber: string }> }) {
   const { id: studentId, juzNumber } = use(params);
@@ -97,7 +90,7 @@ export default function JuzHistoryPage({ params }: { params: Promise<{ id: strin
                       <ResultBadge passed={exam.passed} />
                     </TableCell>
                     <TableCell>
-                      <span className={cn("font-mono font-bold", exam.passed === true ? "text-success" : exam.passed === false ? "text-destructive" : "text-muted-foreground")}>
+                      <span className={cn("font-mono font-bold", resultTextClass(exam.passed))}>
                         {exam.finalScore !== null ? `${Math.round(exam.finalScore)}%` : "-"}
                       </span>
                     </TableCell>
