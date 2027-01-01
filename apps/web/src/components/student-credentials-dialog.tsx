@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, Check, Key, AlertTriangle, Loader2, RefreshCw } from "lucide-react";
+import { Copy, Check, Key, AlertTriangle, RefreshCw } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -109,24 +109,10 @@ export function StudentCredentialsDialog({
               </Button>
               <Button
                 onClick={handleGenerate}
-                disabled={generateCredentials.isPending}
+                busy={generateCredentials.isPending}
               >
-                {generateCredentials.isPending ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin ltr:mr-2 rtl:ml-2" />
-                    {t("generating")}
-                  </>
-                ) : isReset ? (
-                  <>
-                    <RefreshCw className="h-4 w-4 ltr:mr-2 rtl:ml-2" />
-                    {t("resetCredentials")}
-                  </>
-                ) : (
-                  <>
-                    <Key className="h-4 w-4 ltr:mr-2 rtl:ml-2" />
-                    {t("generateCredentials")}
-                  </>
-                )}
+                {isReset ? <RefreshCw /> : <Key />}
+                {isReset ? t("resetCredentials") : t("generateCredentials")}
               </Button>
             </div>
           </div>

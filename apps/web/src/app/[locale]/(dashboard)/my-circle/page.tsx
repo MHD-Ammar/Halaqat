@@ -397,20 +397,11 @@ export default function DashboardPage() {
           <CardFooter>
             <Button
               onClick={handleStartSession}
-              disabled={startSessionMutation.isPending}
               className="w-full sm:w-auto gap-2"
+              busy={startSessionMutation.isPending}
             >
-              {startSessionMutation.isPending ? (
-                <>
-                  <RefreshCw className="h-4 w-4 animate-spin" />
-                  {tCommon("loading")}
-                </>
-              ) : (
-                <>
-                  <PlayCircle className="h-4 w-4" />
-                  {tSession("startAction")}
-                </>
-              )}
+              <PlayCircle className="h-4 w-4" />
+              {tSession("startAction")}
             </Button>
           </CardFooter>
         </Card>
@@ -547,25 +538,16 @@ export default function DashboardPage() {
           <Button
             size="lg"
             onClick={hasChanges ? handleSave : () => setConfirmFor(session?.id ?? null)}
-            disabled={updateMutation.isPending}
             className="shadow-lg min-w-[200px]"
+            busy={updateMutation.isPending}
           >
-            {updateMutation.isPending ? (
+            <Save className="w-4 h-4" />
+            {hasChanges ? (
               <>
-                <RefreshCw className="w-4 h-4 me-2 animate-spin" />
-                {tCommon("saving")}
+                {t("saveChanges")} (<span dir="ltr">{Object.keys(localChanges).length}</span>)
               </>
             ) : (
-              <>
-                <Save className="w-4 h-4 me-2" />
-                {hasChanges ? (
-                  <>
-                    {t("saveChanges")} (<span dir="ltr">{Object.keys(localChanges).length}</span>)
-                  </>
-                ) : (
-                  t("confirmAttendance")
-                )}
-              </>
+              t("confirmAttendance")
             )}
           </Button>
         </div>

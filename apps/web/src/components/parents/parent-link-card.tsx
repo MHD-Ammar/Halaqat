@@ -6,7 +6,7 @@
  * the parents see on the report.
  */
 
-import { Copy, KeyRound, Link2, Loader2, MessageCircle, RefreshCw, Trash2, Users } from "lucide-react";
+import { Copy, KeyRound, Link2, MessageCircle, RefreshCw, Trash2, Users } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
@@ -115,8 +115,8 @@ export function ParentLinkCard({ studentId, studentName, canEdit }: ParentLinkCa
           <div className="space-y-2">
             <p className="text-muted-foreground">{t("none")}</p>
             {canEdit && (
-              <Button className="h-11" onClick={makeLink} disabled={issue.isPending}>
-                {issue.isPending ? <Loader2 className="me-1.5 h-4 w-4 animate-spin" /> : <Link2 className="me-1.5 h-4 w-4" />}
+              <Button className="h-11" onClick={makeLink} busy={issue.isPending}>
+                <Link2 className="h-4 w-4" />
                 {t("make")}
               </Button>
             )}

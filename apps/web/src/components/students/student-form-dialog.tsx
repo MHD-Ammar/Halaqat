@@ -8,7 +8,7 @@
  */
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Check, ChevronsUpDown, GraduationCap, Loader2, Plus, Save } from "lucide-react";
+import { Check, ChevronsUpDown, GraduationCap, Plus, Save } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -270,13 +270,9 @@ export function StudentFormDialog(props: StudentFormDialogProps) {
               <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={saving}>
                 {tCommon("cancel")}
               </Button>
-              <Button type="submit" disabled={saving || circlesLoading || !circleId} className="min-w-[100px]">
-                {saving ? (
-                  <Loader2 className="h-4 w-4 me-2 animate-spin" />
-                ) : editing ? (
-                  <Save className="h-4 w-4 me-2" />
-                ) : null}
-                {saving ? tCommon("saving") : editing ? tCommon("save") : tCommon("add")}
+              <Button type="submit" disabled={circlesLoading || !circleId} busy={saving} className="min-w-[100px]">
+                {editing && <Save className="h-4 w-4" />}
+                {editing ? tCommon("save") : tCommon("add")}
               </Button>
             </DialogFooter>
           </form>
