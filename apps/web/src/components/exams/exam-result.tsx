@@ -22,10 +22,13 @@ export function ResultBadge({
   passed,
   children,
   className,
+  title,
 }: {
   passed: boolean | null | undefined;
   children?: ReactNode;
   className?: string;
+  /** A hint on hover (the attempt's date and result) */
+  title?: string;
 }) {
   const t = useTranslations("Exams");
   const tLab = useTranslations("ExamLab");
@@ -33,10 +36,11 @@ export function ResultBadge({
     passed === true
       ? "border-transparent bg-success text-success-foreground hover:bg-success/90"
       : passed === false
-        ? "border-transparent bg-attention text-attention-foreground hover:bg-attention/90"
+        ? // A tint with the normal text colour (docs/DESIGN.md: attention frames, never colours text on its tint)
+          "border-attention/50 bg-attention/15 text-foreground hover:bg-attention/25"
         : "border-transparent bg-muted text-muted-foreground";
   return (
-    <Badge className={cn(look, className)}>
+    <Badge className={cn(look, className)} title={title}>
       {children ?? (passed === true ? t("passed") : passed === false ? tLab("notYet") : t("pending"))}
     </Badge>
   );

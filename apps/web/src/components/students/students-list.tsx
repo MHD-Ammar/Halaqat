@@ -8,7 +8,7 @@
 
 import { Key, MoreVertical, Pencil, Trash2, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
@@ -67,9 +67,16 @@ export function StudentsList({ view }: { view: "mosque" | "teacher" }) {
     if (!next) setDialog(null);
   };
 
+  // The pager keeps the last known page count of this search, so a page that fails to load can still be left
+  const [knownPages, setKnownPages] = useState(1);
+  useEffect(() => {
+    if (data) setKnownPages(data.totalPages);
+  }, [data]);
+
   const onSearch = (value: string) => {
     setSearchTerm(value);
     setPage(1);
+    setKnownPages(1);
   };
 
   const confirmDelete = async () => {
@@ -84,10 +91,7 @@ export function StudentsList({ view }: { view: "mosque" | "teacher" }) {
   };
 
   const students = data?.data ?? [];
-  // The pager keeps the last known page count, so a page that fails to load can still be left
-  const knownPages = useRef(1);
-  if (data) knownPages.current = data.totalPages;
-  const totalPages = knownPages.current;
+  const totalPages = knownPages;
 
   return (
     <div className="space-y-6 p-4 md:p-6">
@@ -96,9 +100,9 @@ export function StudentsList({ view }: { view: "mosque" | "teacher" }) {
           <h1 className="text-2xl font-bold text-foreground">{isAdmin ? t("title") : t("myStudents")}</h1>
           {data ? (
             <p className="text-muted-foreground">{t("totalStudents", { count: data.total })}</p>
-          ) : (
+          ) : isLoading ? (
             <Skeleton className="mt-2 h-4 w-32" />
-          )}
+          ) : null}
         </div>
         <div className="flex flex-wrap gap-2">
           {isAdmin && <ImportStudentsDialog />}

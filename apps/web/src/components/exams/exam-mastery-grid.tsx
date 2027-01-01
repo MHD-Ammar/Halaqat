@@ -44,11 +44,9 @@ export function ExamMasteryGrid({ data, studentId }: ExamMasteryGridProps) {
         const tooltipText = `${formatDate(locale, attempt.date)} - ${result}`;
 
         return (
-            <ResultBadge key={attempt.examId} passed={attempt.passed} className="h-7 cursor-help px-2">
-                <span title={tooltipText} className="inline-flex items-center gap-1">
-                    {Icon && <Icon className="h-3 w-3" />}
-                    {attempt.score !== null ? attempt.score : "-"}
-                </span>
+            <ResultBadge key={attempt.examId} passed={attempt.passed} title={tooltipText} className="h-7 cursor-help gap-1 px-2">
+                {Icon && <Icon className="h-3 w-3" />}
+                {attempt.score !== null ? attempt.score : "-"}
             </ResultBadge>
         );
     };
